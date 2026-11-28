@@ -53,6 +53,59 @@ check("root causes the kept finding already had are not lost", !p.rootCauseCateg
 check("nothing that does not change is in the patch", mergePatch(a, [a], bodyOf(a)).description === undefined && Object.keys(mergePatch(a, [a], bodyOf(a))).length === 0);
 check("an observation merged with a non-compliance becomes a non-compliance", mergePatch(F("o", { findingType: "observation", description: "x" }), [F("o"), F("n", { findingType: "non-compliance" })], "x").findingType === "non-compliance");
 
+/* ---- citedDocs / rootCauseNote / rootCauseConfirmed / actionPlan — found
+   missing by the standing sync-integrity review: an absorbed finding is
+   soft-deleted on merge (same Finding.deletedAt removeFinding already
+   uses), so anything only it carried would otherwise vanish from the
+   hazard's SharePoint row and the workbook export the moment the merge
+   lands, with nothing to flag it. Same union/join shapes
+   findingRiskFieldsFor() already uses for the hazard-level aggregation
+   of these exact fields. ------------------------------------------------ */
+
+const bare = F("F-KEEP", { description: "x" });
+const withExtras = F("F-MEMBER", {
+  citedDocs: [{ doc: "B170", clause: "001M", title: null }],
+  rootCauseNote: "Drainage fault",
+  rootCauseConfirmed: true,
+  actionPlan: "Replace the fire water pump diesel engine",
+});
+const mergedIn = mergePatch(bare, [bare, withExtras], "x");
+check(
+  "a cited procedure only the absorbed finding carried is not lost",
+  mergedIn.citedDocs?.length === 1 && mergedIn.citedDocs[0].doc === "B170" && mergedIn.citedDocs[0].clause === "001M"
+);
+check("a root-cause note only the absorbed finding carried is not lost", mergedIn.rootCauseNote === "Drainage fault");
+check("root-cause confirmed carries over if ANY member was confirmed and the keeper wasn't", mergedIn.rootCauseConfirmed === true);
+check("an action plan only the absorbed finding carried is not lost", mergedIn.actionPlan === "Replace the fire water pump diesel engine");
+
+const bothExtras = F("F-KEEP2", {
+  citedDocs: [{ doc: "B170", clause: "001M", title: null }],
+  rootCauseNote: "Drainage fault",
+  actionPlan: "Install the missing fire suppression",
+});
+const otherExtras = F("F-MEMBER2", {
+  citedDocs: [{ doc: "B170", clause: "001M", title: null }, { doc: "J050", clause: null, title: null }],
+  rootCauseNote: "No maintenance log found",
+  actionPlan: "Install the missing fire suppression",
+});
+const mergedBoth = mergePatch(bothExtras, [bothExtras, otherExtras], "x");
+check(
+  "citedDocs the kept finding already had are kept, and the identical citation is not duplicated",
+  mergedBoth.citedDocs?.length === 2 && mergedBoth.citedDocs.some((d) => d.doc === "J050")
+);
+check(
+  "a root-cause note joins DISTINCT notes, not the one the kept finding already had alone",
+  mergedBoth.rootCauseNote === "Drainage fault | No maintenance log found"
+);
+check("an action plan identical on both members is not duplicated", mergedBoth.actionPlan === undefined);
+check(
+  "none of the four appear in the patch when nothing changes",
+  mergePatch(withExtras, [withExtras], bodyOf(withExtras)).citedDocs === undefined &&
+    mergePatch(withExtras, [withExtras], bodyOf(withExtras)).rootCauseNote === undefined &&
+    mergePatch(withExtras, [withExtras], bodyOf(withExtras)).rootCauseConfirmed === undefined &&
+    mergePatch(withExtras, [withExtras], bodyOf(withExtras)).actionPlan === undefined
+);
+
 /* ---- photos ---- */
 const s = photoSummary([a, b, F("F-E", { attachments: [A("p1"), { id: "v", kind: "voice", name: "v" }] })]);
 check("photo summary counts photographs and voice notes, and the identical files that would be dropped", s.photos === 3 && s.voice === 1 && s.sameFile === 1);
