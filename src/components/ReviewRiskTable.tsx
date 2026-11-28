@@ -64,6 +64,7 @@ import { ALL_DISCIPLINES, checksAt, systemsAt, systemsOf } from "@/lib/register"
 import { useFieldSaveStatus, useStore, useVisitId } from "@/lib/store";
 import { getBlob, useBlobUrl } from "@/lib/media";
 import { transcribe, useTranscribeAvailable } from "@/lib/assist";
+import DuplicateFinder from "@/components/DuplicateFinder";
 import { Pill, SaveStatusPill } from "@/components/ui/primitives";
 import { IconCamera, IconClipboard, IconEye, IconMic, IconSpark, IconTeam, IconTrash } from "@/components/ui/icons";
 import { checkRefOf } from "@/lib/reportText";
@@ -386,6 +387,7 @@ export default function ReviewRiskTable({
               </>
             )}
           </Menu>
+          <DuplicateFinder findings={findings} entityCode={entityCode} checksById={checksById} />
           <Menu
             label="Reports"
             width={210}

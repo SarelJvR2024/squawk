@@ -82,6 +82,7 @@ export type AssistTask =
   | "reassess"
   | "polish"
   | "triage"
+  | "dedupe"
   | "evidenceAnalysis"
   | "evidenceSummary";
 

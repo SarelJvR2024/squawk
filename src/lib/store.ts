@@ -27,6 +27,7 @@ import type {
   Contact,
   FeedbackNote,
   Finding,
+  MergeRecord,
   Hazard,
   AttendanceEntry,
   DiaryCategory,
@@ -645,6 +646,13 @@ interface State {
   removeFinding: (id: string) => void;
   /** Undo removeFinding — clears the deleted flag. */
   restoreFinding: (id: string) => void;
+  /** Fold duplicate findings into one. The kept finding takes `patch` and every
+   *  attachment of the absorbed ones; the absorbed ones are soft-deleted and
+   *  emptied (so one blob has one owner). Recorded on the kept finding, so
+   *  undoMerge can put everything back. */
+  mergeFindings: (keepId: string, absorbedIds: string[], patch: Partial<Finding>) => boolean;
+  /** Undo the merge recorded at `at` on the kept finding. */
+  undoMerge: (keepId: string, at: number) => boolean;
 
   /** Hazards, flat across the programme like findings, each carrying its own
    *  entity and originVisit. Same reason: a hazard raised in September is what
@@ -1775,6 +1783,72 @@ export const useStore = create<State>()(
               x.id === id ? { ...x, deletedAt: Date.now(), deletedBy: s.auditor } : x
             ),
           }));
+        },
+
+        mergeFindings: (keepId, absorbedIds, patch) => {
+          const st = get();
+          const keep = st.findings.find((f) => f.id === keepId && !f.deletedAt);
+          const gone = absorbedIds
+            .filter((id) => id !== keepId)
+            .map((id) => st.findings.find((f) => f.id === id && !f.deletedAt))
+            .filter((f): f is Finding => !!f);
+          if (!keep || gone.length === 0) return false;
+          const at = Date.now();
+          const before: Partial<Finding> = {};
+          for (const k of Object.keys(patch) as (keyof Finding)[]) {
+            (before as Record<string, unknown>)[k] = keep[k];
+          }
+          /* A photograph keeps its bytes (blobKey) and gets a reference in the
+             kept finding's own sequence, so exports never see two P01s. */
+          let moved: Attachment[] = [...(keep.attachments ?? [])];
+          const movedIds: string[] = [];
+          const seen = new Set(moved.map((a) => a.blobKey).filter(Boolean));
+          for (const g of gone) {
+            for (const a of g.attachments ?? []) {
+              if (a.blobKey && seen.has(a.blobKey)) continue; /* the same file twice */
+              if (a.blobKey) seen.add(a.blobKey);
+              moved = [...moved, { ...a, ...(a.kind === "photo" ? { ref: nextPhotoRef(keepId, moved) } : {}) }];
+              movedIds.push(a.id);
+            }
+          }
+          const record: MergeRecord = { at, by: st.auditor, absorbed: gone, survivorBefore: before, movedAttachmentIds: movedIds };
+          const goneIds = new Set(gone.map((g) => g.id));
+          set((s) => ({
+            findings: s.findings.map((f) =>
+              f.id === keepId
+                ? { ...f, ...patch, attachments: moved, mergedFrom: [...(f.mergedFrom ?? []), record], updatedAt: at }
+                : goneIds.has(f.id)
+                  ? { ...f, attachments: [], deletedAt: at, deletedBy: s.auditor, mergedInto: keepId, updatedAt: at }
+                  : f
+            ),
+            lastSavedAt: at,
+          }));
+          return true;
+        },
+
+        undoMerge: (keepId, at) => {
+          const keep = get().findings.find((f) => f.id === keepId);
+          const rec = keep?.mergedFrom?.find((m) => m.at === at);
+          if (!keep || !rec) return false;
+          const back = new Map(rec.absorbed.map((f) => [f.id, f]));
+          const movedOut = new Set(rec.movedAttachmentIds);
+          set((s) => ({
+            findings: s.findings.map((f) => {
+              if (f.id === keepId) {
+                return {
+                  ...f,
+                  ...rec.survivorBefore,
+                  attachments: (f.attachments ?? []).filter((a) => !movedOut.has(a.id)),
+                  mergedFrom: (f.mergedFrom ?? []).filter((m) => m.at !== at),
+                  updatedAt: Date.now(),
+                };
+              }
+              const orig = back.get(f.id);
+              return orig ? { ...orig, updatedAt: Date.now() } : f;
+            }),
+            lastSavedAt: Date.now(),
+          }));
+          return true;
         },
 
         restoreFinding: (id) =>

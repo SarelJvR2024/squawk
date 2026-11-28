@@ -22,7 +22,7 @@ import { assist, useAssistAvailable, useVisionOn, type AssistImage } from "@/lib
 import { entity as entityOf } from "@/lib/programme";
 import { fullPhotoBlob } from "@/lib/recordimage";
 import { checkRefOf } from "@/lib/reportText";
-import { buildTriageContext, parseTriage, patchFor, type TriageSuggestion } from "@/lib/triageSuggest";
+import { buildTriageContext, parseTriage, patchFor, wordingPatch, type TriageSuggestion } from "@/lib/triageSuggest";
 import { basicTidy, wordDiff } from "@/lib/wordDiff";
 import { Pill } from "@/components/ui/primitives";
 import { IconSpark } from "@/components/ui/icons";
@@ -139,7 +139,7 @@ export default function BulkTriageSuggest({
     const prop = proposals[f.id];
     if (prop?.basicText !== undefined) {
       const text = (edits[f.id] ?? prop.basicText).trim();
-      if (text) apply(f, { description: text });
+      if (text) apply(f, wordingPatch(f, text));
       return;
     }
     if (!prop?.suggestion) return;
@@ -312,7 +312,10 @@ export default function BulkTriageSuggest({
                             now={(f.rootCauseCategories ?? []).join(", ") || "not set"}
                             empty={s.rootCauses.length === 0 ? s.rootCauseQuestion || "Not enough in the notes to suggest one." : ""}
                             items={s.rootCauses.map((x) => ({ text: x.category, reason: x.reason, conf: x.confidence }))}
-                            onApply={s.rootCauses.length ? () => apply(f, { rootCauseCategories: Array.from(new Set([...(f.rootCauseCategories ?? []), ...s.rootCauses.map((x) => x.category)])) }, false) : undefined}
+                            have={f.rootCauseCategories ?? []}
+                            ask={s.rootCauseQuestion}
+                            onApplyItem={(c) => apply(f, { rootCauseCategories: Array.from(new Set([...(f.rootCauseCategories ?? []), c])) }, false)}
+                            onApply={s.rootCauses.length > 1 ? () => apply(f, { rootCauseCategories: Array.from(new Set([...(f.rootCauseCategories ?? []), ...s.rootCauses.map((x) => x.category)])) }, false) : undefined}
                           />
                           {/* IMPACT */}
                           <FieldRow
@@ -320,7 +323,9 @@ export default function BulkTriageSuggest({
                             now={(f.impactAreas ?? []).join(", ") || "not set"}
                             empty={s.impactAreas.length === 0 ? "Not enough in the notes to suggest one." : ""}
                             items={s.impactAreas.map((x) => ({ text: x.area, reason: x.reason, conf: x.confidence }))}
-                            onApply={s.impactAreas.length ? () => apply(f, { impactAreas: Array.from(new Set([...(f.impactAreas ?? []), ...s.impactAreas.map((x) => x.area)])) }, false) : undefined}
+                            have={f.impactAreas ?? []}
+                            onApplyItem={(a) => apply(f, { impactAreas: Array.from(new Set([...(f.impactAreas ?? []), a])) }, false)}
+                            onApply={s.impactAreas.length > 1 ? () => apply(f, { impactAreas: Array.from(new Set([...(f.impactAreas ?? []), ...s.impactAreas.map((x) => x.area)])) }, false) : undefined}
                           />
                           {/* TIMELINE */}
                           <FieldRow
@@ -379,7 +384,7 @@ export default function BulkTriageSuggest({
                         </button>
                         <button
                           type="button"
-                          onClick={() => apply(f, { description: suggested.trim() })}
+                          onClick={() => apply(f, wordingPatch(f, suggested.trim()))}
                           className="rounded-[7px] border px-3 py-1.5 text-[11px] font-semibold"
                           style={{ borderColor: "var(--line-2)", color: "var(--ink-2)" }}
                           disabled={!suggested.trim() || s?.finding.kind === "restates-check"}
@@ -409,12 +414,21 @@ function FieldRow({
   items,
   empty,
   onApply,
+  onApplyItem,
+  have,
+  ask,
 }: {
   label: string;
   now: string;
   items: { text: string; reason: string; conf: "high" | "medium" | "low" }[];
   empty: string;
   onApply?: () => void;
+  /** Tap one option to add just that tag. */
+  onApplyItem?: (text: string) => void;
+  /** Tags the finding already carries, so an option shows as Added. */
+  have?: string[];
+  /** The question that would settle it, shown under the options. */
+  ask?: string;
 }) {
   const [done, setDone] = useState(false);
   return (
@@ -426,12 +440,26 @@ function FieldRow({
         ) : (
           items.map((it, i) => (
             <div key={i} className="mb-0.5 last:mb-0">
-              <b>{it.text}</b>{" "}
+              {onApplyItem ? (
+                <button
+                  type="button"
+                  disabled={have?.includes(it.text)}
+                  onClick={() => onApplyItem(it.text)}
+                  className="mr-1 rounded-full border px-2 py-[1px] text-[11px] font-semibold disabled:opacity-60"
+                  style={{ borderColor: "var(--acc)", color: have?.includes(it.text) ? "var(--ink-3)" : "var(--acc)", background: have?.includes(it.text) ? "var(--acc-soft)" : "transparent" }}
+                  aria-label={`${have?.includes(it.text) ? "Added" : "Add"} ${label} ${it.text}`}
+                >
+                  {have?.includes(it.text) ? "✓ " : "+ "}{it.text}
+                </button>
+              ) : (
+                <b>{it.text}</b>
+              )}{" "}
               <Pill tone={CONF_TONE[it.conf]}>{it.conf}</Pill>
               {it.reason && <span style={{ color: "var(--ink-3)" }}> — {it.reason}</span>}
             </div>
           ))
         )}
+        {ask && items.length > 0 && <div className="mt-0.5 text-[10.5px]" style={{ color: "var(--ink-3)" }}>Ask: {ask}</div>}
         <div className="text-[10px]" style={{ color: "var(--ink-4)" }}>Now: {now}</div>
       </div>
       {onApply && (
@@ -445,7 +473,7 @@ function FieldRow({
           className="rounded-[6px] border px-2 py-1 text-[10.5px] font-semibold disabled:opacity-60"
           style={{ borderColor: "var(--line-2)", color: "var(--acc)" }}
         >
-          {done ? "Applied" : "Apply"}
+          {done ? "Applied" : onApplyItem ? "Add all" : "Apply"}
         </button>
       )}
     </div>

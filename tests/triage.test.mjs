@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildTriageContext, parseTriage, patchFor, shortlistChecks } from "../src/lib/triageSuggest.ts";
+import { buildTriageContext, parseTriage, patchFor, shortlistChecks, titleFollowsWording, wordingPatch } from "../src/lib/triageSuggest.ts";
 
 let failures = 0;
 const check = (name, ok) => {
@@ -97,5 +97,13 @@ check("a finding type outside the two values is dropped", parseTriage(withType("
 check("a restated check gets no finding type", parseTriage(withType("observation", { finding: { ...JSON.parse(good).finding, kind: "restates-check" } }), sl, "x").findingType === null);
 check("Accept all sets observation when the auditor has not chosen a type, but never overwrites one they chose", patchFor(parseTriage(withType("observation"), sl, "x"), F({ description: "x", findingType: undefined }), { onlyConfident: true }).findingType === "observation" && patchFor(parseTriage(withType("observation"), sl, "x"), F({ description: "x", findingType: "non-compliance" }), { onlyConfident: true }).findingType === undefined);
 check("the prompt defines non-compliance and observation against the requirement and the review card has a Type row with its own Apply", /FINDING TYPE \("findingType"\)/.test(prompts) && /departure from a stated requirement/.test(prompts) && /label="Type"/.test(ui));
+/* ---- the heading follows the cleaned wording; root causes are offered as options ---- */
+check("a heading that is the raw note (or a clipped part of it) follows the cleaned wording", titleFollowsWording({ title: "Perimeter road not good condition.", description: "Perimeter road not good condition. Project is planned. Not all signs in place." }) && titleFollowsWording({ title: "", description: "x" }));
+check("a short label that is a different thing is left alone", !titleFollowsWording({ title: "Fence", description: "The gate hinge was broken and the leaf dropped onto the road surface" }));
+check("wordingPatch puts the new text on the heading too when it should", wordingPatch({ title: "Road bad", description: "Road bad near the gate" }, "The road surface near the gate was damaged.").title === "The road surface near the gate was damaged." && wordingPatch({ title: "Fence", description: "The gate hinge was broken and the leaf dropped" }, "New.").title === undefined);
+check("Accept all replaces the old heading with the cleaned wording", patchFor(parseTriage(good, sl, "x"), F({ title: "old note", description: "old note, worse", findingType: undefined }), { onlyConfident: true }).title === parseTriage(good, sl, "x").finding.text);
+check("the prompt asks for two or three ranked root-cause options with low confidence where the text does not settle it, plus the question", /Offer the reviewer OPTIONS/.test(prompts) && /two or three categories/.test(prompts) && /rootCauseQuestion/.test(prompts));
+check("each root-cause and impact option is a tappable tag with its own Add, and shows Added once held", /onApplyItem=\{\(c\) => apply\(f, \{ rootCauseCategories/.test(ui) && /onApplyItem=\{\(a\) => apply\(f, \{ impactAreas/.test(ui) && /Added/.test(ui));
+check("every wording path updates the heading, in the table cleanup and in the single-finding panel", /wordingPatch\(f, text\)/.test(ui) && /wordingPatch\(f, suggested\.trim\(\)\)/.test(ui) && /wordingPatch\(finding,/.test(fs.readFileSync(path.join(here, "..", "src", "components", "ReviewRiskPanel.tsx"), "utf8")));
 console.log(failures === 0 ? "\nAI TRIAGE OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
