@@ -237,13 +237,36 @@ export function parseTriage(raw: string, shortlist: Check[], original: string): 
 /** What Accept applies without a second look: the wording, and every other
  *  suggestion at medium or high confidence. Low-confidence suggestions are
  *  shown and left for the reviewer to accept one by one. */
+const words = (t: string) =>
+  t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2);
+
+/** Whether the finding's heading is just its own raw note (or a clipped part of
+ *  it), and so should become the cleaned wording. The table and the report show
+ *  `title` first, so a cleaned description under an old heading looks as if
+ *  nothing happened. A deliberately different short label is left alone. */
+export function titleFollowsWording(f: Pick<Finding, "title" | "description">): boolean {
+  const t = (f.title ?? "").trim();
+  if (!t) return true;
+  const d = (f.description ?? "").trim();
+  if (!d || t === d) return true;
+  const tw = words(t);
+  if (!tw.length) return true;
+  const dw = new Set(words(d));
+  return tw.filter((w) => dw.has(w)).length / tw.length >= 0.6;
+}
+
+/** The patch that puts `text` on a finding as its new wording — the description,
+ *  and the heading too when the heading was only its own raw note. */
+export function wordingPatch(f: Pick<Finding, "title" | "description">, text: string): Partial<Finding> {
+  return titleFollowsWording(f) ? { description: text, title: text } : { description: text };
+}
+
 export function patchFor(s: TriageSuggestion, f: Finding, opts: { onlyConfident: boolean }): Partial<Finding> {
   const ok = (c: Confidence) => !opts.onlyConfident || c !== "low";
   const patch: Partial<Finding> = {};
   if (s.finding.changed && s.finding.kind !== "restates-check") {
     patch.description = s.finding.text;
-    const t = (f.title ?? "").trim();
-    if (!t || t === (f.description ?? "").trim()) patch.title = s.finding.text;
+    if (titleFollowsWording(f)) patch.title = s.finding.text;
   }
   const rc = s.rootCauses.filter((x) => ok(x.confidence)).map((x) => x.category);
   if (rc.length) patch.rootCauseCategories = Array.from(new Set([...(f.rootCauseCategories ?? []), ...rc]));

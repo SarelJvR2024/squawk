@@ -38,7 +38,7 @@ import {
 } from "@/lib/reviewRisk";
 import { evidenceAxisFor, reviewCombinedCompliance } from "@/lib/review";
 import { assist, useAssistAvailable } from "@/lib/assist";
-import { buildTriageContext, parseTriage } from "@/lib/triageSuggest";
+import { buildTriageContext, parseTriage, wordingPatch } from "@/lib/triageSuggest";
 import { TRACKING_LABEL, trackingStage } from "@/lib/evidence";
 import { entity as entityOf } from "@/lib/programme";
 import { checksAt, checksOf, disciplinesAt, systemsOf } from "@/lib/register";
@@ -335,6 +335,7 @@ export default function ReviewRiskPanel({
      unmounts this anyway), so "revert" never reaches back past the
      suggestion that is actually on screen. */
   const [preAcceptDescription, setPreAcceptDescription] = useState<string | null>(null);
+  const [preAcceptTitle, setPreAcceptTitle] = useState<string | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
 
   async function runPolish() {
@@ -785,8 +786,9 @@ export default function ReviewRiskPanel({
                 <button
                   type="button"
                   onClick={() => {
-                    onChange({ description: preAcceptDescription });
+                    onChange({ description: preAcceptDescription, ...(preAcceptTitle !== null ? { title: preAcceptTitle } : {}) });
                     setPreAcceptDescription(null);
+                    setPreAcceptTitle(null);
                     setShowOriginal(false);
                   }}
                   className="text-[10.5px] font-semibold underline"
@@ -853,8 +855,9 @@ export default function ReviewRiskPanel({
                   /* The revert strip's own compare point — what Accept is
                      about to overwrite, remembered before it's gone. */
                   setPreAcceptDescription(finding.description);
+                  setPreAcceptTitle(finding.title);
                   setShowOriginal(false);
-                  onChange({ description: editingSuggestion ? suggestionEditText : suggestion });
+                  onChange(wordingPatch(finding, editingSuggestion ? suggestionEditText : suggestion));
                   setSuggestion(null);
                   setEditingSuggestion(false);
                 }}
