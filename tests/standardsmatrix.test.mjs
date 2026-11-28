@@ -29,7 +29,7 @@ check("the relevance split matches the 28 Nov matrix: Direct 75, Supporting 89, 
 check("every Direct check carries its specifications, sections and a caution note", Object.values(matrix).filter((e) => rel(e) === "Direct").every((e) => e.specs.length > 0 && e.secs.length > 0 && e.caution));
 check("every document link points at a file or folder in the ICAO library list", Object.values(matrix).every((e) => e.secs.every((s) => s.file === null || ids.has(s.file))));
 check("Annex 14 clauses link to the Annex 14 Vol I file", Object.values(matrix).every((e) => e.secs.filter((s) => s.doc === "Annex 14 Vol I").every((s) => s.file === "1Q1eGpDrWizWt0hBOWh6p2_tFTr8cMVGl")));
-check("at least 190 checks cite Annex 14 Vol I and every cited clause list is non-empty", Object.values(matrix).filter((e) => e.secs.some((s) => s.doc === "Annex 14 Vol I")).length >= 190 && Object.values(matrix).every((e) => e.secs.every((s) => s.refs.length > 0)));
+check("most of the matrix cites Annex 14 Vol I and every cited clause list is non-empty", Object.values(matrix).filter((e) => e.secs.some((s) => s.doc === "Annex 14 Vol I")).length >= 190 && Object.values(matrix).every((e) => e.secs.every((s) => s.refs.length > 0)));
 check("the ICAO library list has no duplicate ids", ids.size === docs.length);
 check("the 'measure or see on site' text is carried for checks that have it (61 ICAO measures plus ACSA values)", Object.values(matrix).filter((e) => e.measure).length >= 150);
 
