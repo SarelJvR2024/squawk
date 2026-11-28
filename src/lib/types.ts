@@ -267,6 +267,18 @@ export interface PriorFinding {
 
 /* ---------- instance data ---------- */
 
+/** One merge of duplicate findings into a kept one — see Finding.mergedFrom. */
+export interface MergeRecord {
+  at: number;
+  by: string;
+  /** The findings that were folded in, exactly as they were. */
+  absorbed: Finding[];
+  /** The kept finding's own fields before the merge changed them. */
+  survivorBefore: Partial<Finding>;
+  /** Ids of the photographs/voice notes that were moved onto the kept finding. */
+  movedAttachmentIds: string[];
+}
+
 export interface Attachment {
   id: string;
   kind: "photo" | "voice" | "file";
@@ -1162,6 +1174,14 @@ export interface Finding {
    *  can be restored. The record, its photos and its voice notes are kept. */
   deletedAt?: number;
   deletedBy?: string;
+  /** DUPLICATES — set on the finding that was KEPT when others were merged
+   *  into it. Each record holds the whole absorbed findings and the kept
+   *  finding's own fields as they were, so a merge can be undone completely,
+   *  photographs included. Sarel, 28 Nov 2026. */
+  mergedFrom?: MergeRecord[];
+  /** Set on a finding that was merged away: the id of the finding it went into.
+   *  The record itself is soft-deleted (deletedAt) like any other removal. */
+  mergedInto?: string;
   /** SAFETY — same shape and same place as `critical` just above. "The
    *  Safety tag here is only for the report" (the build prompt's own
    *  words) — distinct from, and never to be confused with, an Immediate

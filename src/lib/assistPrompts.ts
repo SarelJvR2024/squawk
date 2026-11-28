@@ -57,6 +57,7 @@ export type Task =
   | "consolidate"      // group findings that describe one physical thing
   | "reassess"         // re-read a hazard after the walkthrough
   | "polish"           // rewrite an existing note/caption, technical and grammatical
+  | "dedupe"           // findings in one discipline that record the same defect twice
   | "triage"           // one finding in full context: wording, root cause, impact, timeline, type, check link
   | "evidenceAnalysis" // opinion on what a piece of evidence shows, rated
   | "evidenceSummary"; // plain-language summary of what attached files contain
@@ -74,6 +75,7 @@ export type Task =
  *  proposal an auditor accepts, edits or ignores. */
 export const JUDGEMENT: Task[] = [
   "triage",
+  "dedupe",
   "rating",
   "rootcause",
   "hazard",
@@ -174,6 +176,23 @@ export const TRIAGE_VOCAB = [
   list(TIMELINES, TIMELINE_MEANING),
 ].join("\n");
 
+const DEDUPE_PROMPT = `Below are the findings recorded in ONE discipline of one airport audit. Find the ones that record the SAME defect on the SAME asset in the SAME place more than once, so the reviewer can merge them.
+
+How duplicates happen: the auditor typed a finding and also recorded a voice note; two auditors walked the same area; a finding was raised from the check and again from the walk; the same photo note was captured twice. They are usually worded differently, so match on what is described (asset, location, defect, measurement), not on the words.
+
+NOT duplicates, whatever the wording: the same KIND of defect in different places (potholes at two gates, lights out at stand 4 and stand 6, cracks on two taxiways). Those are separate findings with separate locations. If you think a reviewer might still want them together, return them with kind "same-pattern" and say plainly in "reason" that merging would lose the separate locations. Never return them as "duplicate".
+
+Rules:
+- Each finding id appears in at most one cluster. Leave a finding out rather than forcing it. A cluster has at least two findings. Returning no clusters is a good answer.
+- Use only the ids given. Never invent one.
+- "keep" is the finding to keep: the one with the most specific facts (measurement, location, asset), then the one linked to an audit check, then the one with the most photographs.
+- "mergedText" is the single finding text to keep. Carry across every distinct fact, measurement, location and asset named in ANY of the members, once each. Do not add a cause, an opinion, a rating or anything the members do not say. Do not name the airport. Third person, past tense, one to four sentences, no codes or ids. If members disagree on a fact (two different measurements), keep both and say so.
+- "photoAdvice" is one or two sentences on the photographs of the members, from their captions and locations: whether they show different places or angles (keep all), or look like the same shot twice (the reviewer should drop the repeats). Say if there are no photographs. Do not describe photographs you cannot see.
+- "confidence" is high only where the same asset, place and defect are clearly stated in both; medium where it is very likely but a detail is missing; low otherwise.
+- "reason" is one sentence naming what matches (asset, place, defect), and anything that does not.
+Return JSON and nothing else:
+{"clusters":[{"members":["<id>","<id>"],"keep":"<id>","kind":"<duplicate|same-pattern>","confidence":"<high|medium|low>","reason":"<one sentence>","mergedText":"<text>","photoAdvice":"<one or two sentences>"}]}`;
+
 const TRIAGE_PROMPT = `You are triaging ONE audit finding for a Thabile-Pridin JV auditor. Below is everything known about it: the airport, the discipline, the asset system, the audit check it came from (or a shortlist of checks it might belong to), what the auditor typed or dictated, the photograph captions, and what has already been set.
 
 WHAT A FINDING IS. A finding states what was OBSERVED at the asset that departs from what the audit check requires: the condition, where it is, and how much of it. It is not the requirement, not the cause, not the fix and not the rating. "Fire curtain not in a functional state" is a finding. "Assess surface condition of concrete" is a QUESTION, not a finding.
@@ -251,6 +270,7 @@ export const TASK_PROMPT: Record<Task, string> = {
   polish:
     "Rewrite the note below for the formal audit record. It was typed quickly on site and needs to read as a finished, technical entry in a compliance audit — not a redraft of what happened, a cleaner statement of the same thing.\n\nRules for this task specifically:\n- Carry across every fact, measurement, location, quantity and item named below, exactly as given. Changing or dropping one is the worst thing you can do here.\n- Fix grammar, spelling and sentence structure only. Do not add a finding, a cause, a severity or an opinion the original text does not contain.\n- Name the asset system given below explicitly in the rewrite, where it reads naturally — a reader of this one entry, outside of its original context, should be able to tell what it is about.\n- Where an Audit check requirement is given below, write in terms that actually answer it — technical, specific to what ACSA asked for — rather than a generic tidy-up that could apply to any check. Never state that the requirement was or was not met; that is the compliance marking's job, not this rewrite's.\n- Where the material below names a specific ACSA document, drawing, procedure or clause number, keep it verbatim. Do NOT invent, guess at or supply a clause, standard or document reference that is not already given to you — see house rule 1.\n- If the material plainly describes a defect, non-conformance or deficiency, the rewrite may use the word 'non-compliant' or 'non-conforming' once, factually, if it is not already implied by the register's own compliance marking — never invent the underlying fact to justify using it.\n- Proper prose, not a fragment padded out, and not a sprawl either: a full note or finding rewrites to one to four sentences, one short paragraph — see house rule 6 for the shorter observation/finding case. If the text given is already a short fragment (a caption rather than a full observation), keep the rewrite to one line of the same kind — do not expand a caption into paragraphs.\n- If the text is too sparse or unclear to rewrite without guessing, return it unchanged rather than inventing detail.\nReturn the rewritten text alone, with no preamble, heading or quotation marks.",
   triage: TRIAGE_PROMPT,
+  dedupe: DEDUPE_PROMPT,
   evidenceAnalysis:
     `Below is one piece of evidence requested from the airport during this audit — its title, any notes captured so far, and the audit check it bears on, if it bears on a specific one. Photographs of the document, where supplied, follow the same house rules as every other image this feature is shown. Give your opinion on what it shows and, where it supports one, a finding.\n\n${B170_SCALES}\n\nRules:\n- Work only from the request's own title/notes and whatever photographs are actually supplied. If nothing was supplied to read — no notes, no photograph — say so plainly in \`reason\` rather than inventing what the document shows.\n- \`findingText\` is one sentence stating what was found, in the same style as any other finding on this audit (factual, third person, past tense). Leave it empty if the material does not support a finding — evidence that simply confirms compliance is a good, ordinary outcome and does not need one invented.\n- Only set severity/likelihood where you set a \`findingText\` — an opinion, not a verdict; the audit team rates as a group and may well disagree.\n- \`reason\` is one sentence.\nReturn JSON and nothing else:\n{"findingText":"<one sentence, or empty>","severity":"<letter, or empty>","likelihood":"<number, or empty>","reason":"<one sentence>"}`,
   evidenceSummary:
