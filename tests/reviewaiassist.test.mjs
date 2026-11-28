@@ -38,7 +38,7 @@ const check = (name, cond, detail = "") => {
 
 check(
   "the panel calls the \"triage\" task through the same context builder as the bulk review, not a separate prompt",
-  /import \{ buildTriageContext, parseTriage \} from "@\/lib\/triageSuggest"/.test(panel) && /assist\("triage", context\)/.test(panel)
+  /import \{ buildTriageContext, parseTriage, wordingPatch \} from "@\/lib\/triageSuggest"/.test(panel) && /assist\("triage", context\)/.test(panel)
 );
 check(
   "the context carries the airport name, the finding, its linked check (or a shortlist), the desk note, photo captions and voice transcripts",
@@ -102,7 +102,7 @@ check(
 );
 check(
   "Accept writes exactly the shown text (or the edited version) to description, through the SAME onChange every other field here uses",
-  /onChange\(\{ description: editingSuggestion \? suggestionEditText : suggestion \}\);/.test(panel)
+  /onChange\(wordingPatch\(finding, editingSuggestion \? suggestionEditText : suggestion\)\);/.test(panel)
 );
 check(
   "Reject only clears local state — it never calls onChange, so the original description is untouched",
@@ -128,7 +128,7 @@ check(
 
 check(
   "Accept remembers what it's about to overwrite, before overwriting it",
-  /setPreAcceptDescription\(finding\.description\);\s*\n\s*setShowOriginal\(false\);\s*\n\s*onChange\(\{ description: editingSuggestion \? suggestionEditText : suggestion \}\);/.test(
+  /setPreAcceptDescription\(finding\.description\);\s*\n\s*setPreAcceptTitle\(finding\.title\);\s*\n\s*setShowOriginal\(false\);\s*\n\s*onChange\(wordingPatch\(finding, editingSuggestion \? suggestionEditText : suggestion\)\);/.test(
     panel
   )
 );
@@ -138,7 +138,7 @@ check(
 );
 check(
   "Revert writes the remembered pre-accept text back, through the same onChange, then clears the remembered state",
-  /onClick=\{\(\) => \{\s*\n\s*onChange\(\{ description: preAcceptDescription \}\);\s*\n\s*setPreAcceptDescription\(null\);\s*\n\s*setShowOriginal\(false\);\s*\n\s*\}\}/.test(
+  /onClick=\{\(\) => \{\s*\n\s*onChange\(\{ description: preAcceptDescription, \.\.\.\(preAcceptTitle !== null \? \{ title: preAcceptTitle \} : \{\}\) \}\);\s*\n\s*setPreAcceptDescription\(null\);\s*\n\s*setPreAcceptTitle\(null\);\s*\n\s*setShowOriginal\(false\);\s*\n\s*\}\}/.test(
     panel
   )
 );
