@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { planCombine, stageNotesFor, stageOfFinding } from "../src/lib/triageCombine.ts";
+import { planCombine, planPullIn, stageNotesFor, stageOfFinding } from "../src/lib/triageCombine.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (...p) => fs.readFileSync(path.join(here, "..", "src", ...p), "utf8");
@@ -85,7 +85,36 @@ check("the banner says what was combined and offers Undo, and an undone check st
 check("the store merges through the existing reversible mergeFindings, and can undo", /combineByCheck: \(plans\)/.test(store) && /get\(\)\.mergeFindings\(p\.keep, p\.absorb, patch\)/.test(store) && /undoCombine: \(undo\)/.test(store));
 
 const table = src("components/ReviewRiskTable.tsx");
-check("a combined row shows every labelled note (not just the lead title) and a badge per stage", /combinedRow \? f\.description/.test(table) && /data-testid="stage-badge"/.test(table) && /STAGE_LABEL\[st\]/.test(table));
+check("a combined (or Compliant) row shows every labelled note (not just the lead title) and a badge per stage", /combinedRow \? f\.description/.test(table) && /data-testid="stage-badge"/.test(table) && /STAGE_LABEL\[st\]/.test(table));
+
+
+/* ---- COMPLIANT: pull in every internal note and the notes on checks that are fine ---- */
+const pull = (o) => planPullIn({ compliant: [], responses: {}, checkInfo: info, ...o });
+check("every check's internal note is pulled in as one Compliant row", (() => {
+  const p = pull({ responses: { C1: R({ internalNote: "Ask Thabile for the 2024 register" }), C2: R() } });
+  return p.length === 1 && p[0].checkId === "C1" && p[0].keep === null && /Internal note: Ask Thabile/.test(p[0].description);
+})());
+check("an internal note is pulled in even when the check is non-compliant (it is never an issue)", pull({ responses: { C1: R({ compliance: "NC", internalNote: "chase" }) } }).length === 1);
+check("notes on a check that is fine are pulled in with their stage; a problem note is left to the issue row", (() => {
+  const p = pull({ responses: { C1: R({ compliance: "C", observation: "MOC in place", fieldObservation: "Walk fine", internalNote: "x" }), C2: R({ compliance: "NC", observation: "Missing" }) } });
+  return p.length === 1 && p[0].checkId === "C1" && /Audit check: MOC in place/.test(p[0].description) && /Walkabout: Walk fine/.test(p[0].description);
+})());
+check("pulling in twice adds nothing; a new note extends the same row", (() => {
+  const first = pull({ responses: { C1: R({ internalNote: "one" }) } })[0];
+  const row = F("F-9", "C1", first.title, { findingType: "compliant", internalOnly: true, description: first.description, combinedNoteKeys: first.keys });
+  const again = pull({ compliant: [row], responses: { C1: R({ internalNote: "one" }) } });
+  const more = pull({ compliant: [row], responses: { C1: R({ internalNote: "one", observation: "two" }) } });
+  return again.length === 0 && more.length === 1 && more[0].keep === "F-9" && /one/.test(more[0].description) && /Audit check: two/.test(more[0].description);
+})());
+
+const types = src("lib/types.ts");
+const rr = src("lib/reviewRisk.ts");
+const cells = src("components/TriageCells.tsx");
+check("Compliant is a fourth Type: in the finding type, the label map, the type menu and the panel", /"needs-evidence" \| "compliant"/.test(types) && /compliant: "Compliant"/.test(rr) && /"needs-evidence", "compliant"\] as const/.test(cells) && /"needs-evidence", "compliant"\] as const/.test(src("components/ReviewRiskPanel.tsx")));
+check("choosing Compliant makes the note internal; leaving it puts it back in the reports", /p\.findingType === "compliant"\) next\.internalOnly = true/.test(store) && /f\.findingType === "compliant" && p\.internalOnly === undefined\) next\.internalOnly = false/.test(store));
+check("every findings hook except useCompliantFindings leaves Compliant rows out, so counts, reports, sync and carry-forward never see them", (store.match(/f\.findingType !== "compliant"/g) ?? []).length >= 2 && /export function useCompliantFindings/.test(store));
+check("Triage has a Compliant filter chip with its own list, and Pull in notes there; the CSV export is off for it", /compliant: "Compliant"/.test(page) && /issuesFilter === "compliant"\s*\?\s*compliantFindings/.test(page.replace(/\n\s*/g, " ")) && /data-testid="pull-in-notes"/.test(page) && /issuesFilter === "compliant"\)? \|\||\|\| issuesFilter === "compliant"/.test(page));
+check("pulled-in rows are created compliant + internal, and the report already drops internalOnly rows", /findingType: "compliant",\s*internalOnly: true/.test(store) && /filter\(\(f\) => !f\.internalOnly\)/.test(src("components/ReviewRiskReport.tsx")));
 
 console.log(failures === 0 ? "\nTRIAGE COMBINE OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
 process.exit(failures === 0 ? 0 : 1);

@@ -25,7 +25,7 @@ import { FINDING_TYPE_LABEL, TIMELINES, priorityFor } from "@/lib/reviewRisk";
 import { LIKELIHOODS, SEVERITIES, sevLetter, likeNumber } from "@/lib/risk";
 import type { Finding, Likelihood, Severity } from "@/lib/types";
 
-type FindingType = "non-compliance" | "observation" | "needs-evidence";
+type FindingType = "non-compliance" | "observation" | "needs-evidence" | "compliant";
 
 /** A menu anchored under its trigger. Closes on Escape or an outside click. */
 export function Menu({
@@ -86,6 +86,7 @@ const TYPE_STYLE: Record<FindingType, { cls: string; icon: string; short: string
   "non-compliance": { cls: "bg-red-50 text-red-700 border-red-200", icon: "\u{1F534}", short: "Non-compliance" },
   observation: { cls: "bg-amber-50 text-amber-700 border-amber-200", icon: "\u{1F7E1}", short: "Observation" },
   "needs-evidence": { cls: "bg-blue-50 text-blue-700 border-blue-200", icon: "\u{1F535}", short: "Evidence" },
+  compliant: { cls: "bg-green-50 text-green-700 border-green-200", icon: "\u{1F7E2}", short: "Compliant" },
 };
 
 /** The active type as one pill; click for a menu to change it. */
@@ -114,7 +115,7 @@ export function TypePill({ type, label, onChange }: { type: FindingType; label: 
       )}
     >
       {(close) =>
-        (["non-compliance", "observation", "needs-evidence"] as const).map((t) => (
+        (["non-compliance", "observation", "needs-evidence", "compliant"] as const).map((t) => (
           <button
             key={t}
             type="button"

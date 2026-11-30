@@ -166,3 +166,70 @@ export function planCombine(input: {
   }
   return plans;
 }
+
+/* ------------------------------------------------------------------------
+ * PULL IN THE OTHER NOTES — Sarel, 30 Nov 2026: "allow pulling in all audit
+ * checks and other notes; if it is an internal note then tag the note as
+ * internal and compliant so that we can review and clean it up in triage but
+ * it does not go into a report."
+ *
+ * Everything planCombine leaves alone — each check's internal note, and the
+ * desk / walkabout / evidence notes on checks that are NOT a problem — becomes
+ * ONE "Compliant" row per check (findingType "compliant", internalOnly), so it
+ * can be read and tidied in Triage but is never an issue, never in a report,
+ * never synced as a finding. Idempotent by key, like planCombine. */
+
+export interface PullPlan {
+  checkId: string;
+  keep: string | null;
+  notes: { label: string; text: string; key: string }[];
+  title: string;
+  description: string;
+  keys: string[];
+  discipline: string;
+  system: string;
+}
+
+export function planPullIn(input: {
+  /** The compliant findings that already exist for this visit. */
+  compliant: Finding[];
+  responses: Record<string, Response>;
+  checkInfo: (checkId: string) => { discipline: string; system: string } | null;
+}): PullPlan[] {
+  const byCheck = new Map<string, Finding>();
+  for (const f of input.compliant) if (f.checkId && !byCheck.has(f.checkId)) byCheck.set(f.checkId, f);
+  const plans: PullPlan[] = [];
+  for (const [checkId, r] of Object.entries(input.responses)) {
+    const info = input.checkInfo(checkId);
+    if (!info) continue;
+    const found: { label: string; text: string }[] = [];
+    const add = (label: string, text: string | undefined) => {
+      const t = clean(text);
+      if (t) found.push({ label, text: t });
+    };
+    add("Internal note", r.internalNote);
+    if (!bad(r.compliance)) add("Audit check", r.observation);
+    if (!(bad(r.fieldCompliance) || bad(r.siteInspection) || r.compliance === "NC")) add("Walkabout", r.fieldObservation);
+    if (!bad(r.evidenceVerdict)) add("Evidence review", r.evidenceProves);
+    if (found.length === 0) continue;
+    const keep = byCheck.get(checkId) ?? null;
+    const had = new Set(keep?.combinedNoteKeys ?? []);
+    const notes = found
+      .map((n) => ({ ...n, key: `pull|${n.label}|${norm(n.text).slice(0, 240)}` }))
+      .filter((n) => !had.has(n.key));
+    if (notes.length === 0) continue;
+    const lines = notes.map((n) => `${n.label}: ${n.text}`);
+    const description = [clean(keep?.description), ...lines].filter(Boolean).join("\n");
+    plans.push({
+      checkId,
+      keep: keep?.id ?? null,
+      notes,
+      title: keep?.title || notes[0].text.slice(0, 90),
+      description,
+      keys: [...(keep?.combinedNoteKeys ?? []), ...notes.map((n) => n.key)],
+      discipline: info.discipline,
+      system: info.system,
+    });
+  }
+  return plans;
+}

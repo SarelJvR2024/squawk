@@ -7,6 +7,7 @@ import {
   useEntity,
   useEntityCode,
   useEntityFindings,
+  useCompliantFindings,
   useEvidenceItems,
   useDeletedFindings,
   useResponses,
@@ -48,7 +49,7 @@ import {
 } from "@/components/ui/icons";
 import { AttachmentStrip, FileButton, PhotoButton, VoiceNoteButton } from "@/components/Capture";
 import type { Finding, VerificationOutcome } from "@/lib/types";
-import { planCombine } from "@/lib/triageCombine";
+import { planCombine, planPullIn } from "@/lib/triageCombine";
 import type { CombineUndo } from "@/lib/store";
 import ReviewRiskTable from "@/components/ReviewRiskTable";
 import { FINDING_TYPE_LABEL, findingTypeFor, priorityFor } from "@/lib/reviewRisk";
@@ -86,7 +87,7 @@ import RaiseFindingSheet from "@/components/RaiseFindingSheet";
  *  anyway — folding Cleanup's distinct tool in is that prompt's call to
  *  make, not a guess this one should make for it. */
 
-type IssuesFilter = "all" | "toReview" | "carried" | "critical" | "safety" | "closed" | "deleted";
+type IssuesFilter = "all" | "toReview" | "carried" | "critical" | "safety" | "closed" | "compliant" | "deleted";
 
 const ISSUES_FILTER_LABEL: Record<IssuesFilter, string> = {
   all: "All",
@@ -95,6 +96,7 @@ const ISSUES_FILTER_LABEL: Record<IssuesFilter, string> = {
   critical: "Critical",
   safety: "Safety",
   closed: "Closed",
+  compliant: "Compliant",
   deleted: "Deleted",
 };
 
@@ -381,6 +383,7 @@ function IssuesRiskView({
     critical: "No issues tagged Critical.",
     safety: "No issues tagged Safety.",
     closed: "Nothing closed yet.",
+    compliant: "No compliant notes yet. Use \"Pull in notes\" to bring in every audit check's internal and other notes.",
     deleted: "Nothing deleted.",
   };
 
@@ -513,6 +516,7 @@ function IssuesPageInner() {
   const evidenceItemsAll = useEvidenceItems();
   const combineByCheck = useStore((s) => s.combineByCheck);
   const undoCombine = useStore((s) => s.undoCombine);
+  const pullInNotes = useStore((s) => s.pullInNotes);
   const [combined, setCombined] = useState<{ undo: CombineUndo[]; notes: number; checks: number; ids: string[] } | null>(null);
   const keepSeparate = useRef<Set<string>>(
     (() => {
@@ -580,6 +584,7 @@ function IssuesPageInner() {
     [entityFindings],
   );
   const deletedFindings = useDeletedFindings();
+  const compliantFindings = useCompliantFindings();
   const criticalFindings = useMemo(() => allOpenFindings.filter((f) => f.critical), [allOpenFindings]);
   const safetyFindings = useMemo(() => allOpenFindings.filter((f) => f.safetyTag), [allOpenFindings]);
   const riskViewFindings: Finding[] =
@@ -591,7 +596,9 @@ function IssuesPageInner() {
           ? safetyFindings
           : issuesFilter === "closed"
             ? closedFindings
-            : allOpenFindings;
+            : issuesFilter === "compliant"
+              ? compliantFindings
+              : allOpenFindings;
   /* CODE REVIEW ON THIS BRANCH — every other chip's count is exactly what
      tapping it shows by default; "Carried" used to read `outstanding.length`
      (every carried-forward item, including ones rated Acceptable — "context
@@ -610,6 +617,7 @@ function IssuesPageInner() {
     critical: criticalFindings.length,
     safety: safetyFindings.length,
     closed: closedFindings.length,
+    compliant: compliantFindings.length,
     deleted: deletedFindings.length,
   };
 
@@ -877,6 +885,29 @@ function IssuesPageInner() {
             </div>
           </div>
           <div className="flex items-center gap-[6px]">
+            {issuesFilter === "compliant" && (
+              <Btn
+                className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
+                data-testid="pull-in-notes"
+                title="Bring in every audit check's internal note, and the desk / walkabout / evidence notes on checks that are fine, as internal Compliant rows. They stay out of every report."
+                onClick={() => {
+                  const checks = new Map(checksOf(entityCode).map((c) => [c.id, c]));
+                  const n = pullInNotes(
+                    planPullIn({
+                      compliant: compliantFindings,
+                      responses,
+                      checkInfo: (id) => {
+                        const c = checks.get(id);
+                        return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
+                      },
+                    }),
+                  );
+                  say(n > 0 ? `Pulled in ${n} note${n === 1 ? "" : "s"} as internal, compliant rows — not in any report` : "Nothing new to pull in");
+                }}
+              >
+                Pull in notes
+              </Btn>
+            )}
             <Btn variant="primary" className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]" onClick={() => setAddOpen(true)}>
               <IconPlus width={14} height={14} />
               Log finding
@@ -884,7 +915,7 @@ function IssuesPageInner() {
             <Btn
               className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
               onClick={() => exportFindingsCsv(riskViewFindings, entity.short, ISSUES_FILTER_LABEL[issuesFilter])}
-              disabled={riskViewFindings.length === 0 || issuesFilter === "carried" || issuesFilter === "deleted"}
+              disabled={riskViewFindings.length === 0 || issuesFilter === "carried" || issuesFilter === "deleted" || issuesFilter === "compliant"}
               title="Download the findings under the selected status as a spreadsheet (CSV)"
             >
               Export list

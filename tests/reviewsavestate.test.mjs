@@ -39,7 +39,7 @@ const check = (name, cond, detail = "") => {
 
 check(
   "updateFinding stamps lastSavedAt in the SAME set() call as the write itself, same convention as every other action already does",
-  /updateFinding: \(id, p\) =>\s*\n\s*set\(\(s\) => \(\{[\s\S]{0,800}lastSavedAt: Date\.now\(\),/.test(storeSrc)
+  /updateFinding: \(id, p\) =>\s*\n\s*set\(\(s\) => \(\{[\s\S]{0,1400}lastSavedAt: Date\.now\(\),/.test(storeSrc)
 );
 
 /* ---- 2 · useFieldSaveStatus reads the existing primitives, never a

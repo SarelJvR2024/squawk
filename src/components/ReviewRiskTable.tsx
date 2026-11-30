@@ -542,7 +542,7 @@ export default function ReviewRiskTable({
               ];
               /* A row that combines notes from several stages (triage's one row per
                  audit check) shows ALL of them, labelled, not just the lead title. */
-              const combinedRow = (f.stages?.length ?? 0) > 0;
+              const combinedRow = (f.stages?.length ?? 0) > 0 || f.findingType === "compliant";
               const text = combinedRow ? f.description || f.title || f.id : f.title || f.description || f.id;
               const needsTidy = FILLER_WORDS.test(`${f.title} ${f.description}`);
               return (

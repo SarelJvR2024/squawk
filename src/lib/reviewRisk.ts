@@ -85,14 +85,15 @@ export function hasRootCauseContent(f: Pick<Finding, "rootCauseCategories" | "ro
  *  place decides the default so nothing renders a blank where a tag belongs. */
 export function findingTypeFor(
   f: Pick<Finding, "findingType">
-): "non-compliance" | "observation" | "needs-evidence" {
+): "non-compliance" | "observation" | "needs-evidence" | "compliant" {
   return f.findingType ?? "non-compliance";
 }
 
-export const FINDING_TYPE_LABEL: Record<"non-compliance" | "observation" | "needs-evidence", string> = {
+export const FINDING_TYPE_LABEL: Record<"non-compliance" | "observation" | "needs-evidence" | "compliant", string> = {
   "non-compliance": "Non-compliance",
   observation: "Observation",
   "needs-evidence": "Requires evidence to verify",
+  compliant: "Compliant",
 };
 
 export type ReviewRiskFilter =
@@ -104,7 +105,7 @@ export type ReviewRiskFilter =
   | { kind: "unconfirmed" }
   | { kind: "discipline"; discipline: string }
   | { kind: "system"; system: string }
-  | { kind: "type"; type: "non-compliance" | "observation" | "needs-evidence" };
+  | { kind: "type"; type: "non-compliance" | "observation" | "needs-evidence" | "compliant" };
 
 export function matchesReviewRiskFilter(f: Finding, filter: ReviewRiskFilter): boolean {
   switch (filter.kind) {

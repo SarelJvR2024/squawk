@@ -456,7 +456,7 @@ export default function ReviewRiskPanel({
           it here or there writes through the identical onChange. */}
       <div className="mb-2 font-display text-[11px] font-semibold">Type</div>
       <div className="mb-3.5 flex flex-wrap gap-[6px]">
-        {(["non-compliance", "observation", "needs-evidence"] as const).map((t) => (
+        {(["non-compliance", "observation", "needs-evidence", "compliant"] as const).map((t) => (
           <Chip key={t} selected={type === t} onClick={() => onChange({ findingType: t })}>
             {FINDING_TYPE_LABEL[t]}
           </Chip>

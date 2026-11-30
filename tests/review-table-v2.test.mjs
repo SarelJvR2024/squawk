@@ -122,11 +122,12 @@ check(
  * between observation and non-compliance and require evidence to
  * verify." */
 check(
-  "FINDING_TYPE_LABEL carries exactly the three tags, labelled for a reader",
+  "FINDING_TYPE_LABEL carries the three finding tags plus Compliant, labelled for a reader",
   R.FINDING_TYPE_LABEL["non-compliance"] === "Non-compliance" &&
     R.FINDING_TYPE_LABEL.observation === "Observation" &&
     R.FINDING_TYPE_LABEL["needs-evidence"] === "Requires evidence to verify" &&
-    Object.keys(R.FINDING_TYPE_LABEL).length === 3
+    R.FINDING_TYPE_LABEL.compliant === "Compliant" &&
+    Object.keys(R.FINDING_TYPE_LABEL).length === 4
 );
 check(
   "neither issueIndex nor adHoc is read as the Type tag — findingTypeFor only reads findingType",
@@ -372,8 +373,8 @@ check(
     /analysisNote: string;/.test(types)
 );
 check(
-  "Finding carries findingType, optional, now a three-value tag",
-  /findingType\?:\s*"non-compliance" \| "observation" \| "needs-evidence";/.test(types)
+  "Finding carries findingType, optional, now a four-value tag (Compliant added 30 Nov 2026)",
+  /findingType\?:\s*"non-compliance" \| "observation" \| "needs-evidence" \| "compliant";/.test(types)
 );
 check(
   "the version bumped again, to at least 41",
