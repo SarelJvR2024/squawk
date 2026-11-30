@@ -92,8 +92,8 @@ check(
     /onClick=\{\(\) => setSheet\("walkabout"\)\}/.test(src)
 );
 check(
-  "the Issues row only opens its Sheet when there is something to show",
-  /onClick=\{\(\) => checkFindings\.length > 0 && setSheet\("findings"\)\}/.test(src)
+  "the Issues count only opens its Sheet when there is something raised to show",
+  /checkFindings\.length > 0 \? \(\s*<button type="button" onClick=\{\(\) => setSheet\("findings"\)\}/.test(src)
 );
 
 console.log(`\n${failures === 0 ? "OK" : `${failures} FAILED`}`);

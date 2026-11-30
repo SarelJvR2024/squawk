@@ -18,8 +18,6 @@ import { portalIdFor } from "@/lib/sites";
 import { useAnswers } from "@/lib/answers";
 import {
   assist,
-  checkContext,
-  composeObservation,
   transcriptContext,
   useAssistAvailable,
 } from "@/lib/assist";
@@ -47,8 +45,6 @@ import {
   IconPin,
   IconPlus,
   IconRight,
-  IconSpark,
-  IconWand,
   IconX,
 } from "@/components/ui/icons";
 import { Btn, Chip, Pill } from "@/components/ui/primitives";
@@ -372,7 +368,7 @@ export default function CheckDetail({
   const visitId = useStore((s) => s.visit);
   /* QUICK ISSUE — the line in the Issues row. Type, press Enter, done. */
   const [quickText, setQuickText] = useState("");
-  const [quickType, setQuickType] = useState<"non-compliance" | "observation">("non-compliance");
+
   const setCompliance = useStore((s) => s.setCompliance);
   const setWalkabout = useStore((s) => s.setWalkabout);
   /* Which of interview / evidence / walk this check needs — set in Setup.
@@ -384,7 +380,6 @@ export default function CheckDetail({
   /* Written in Setup, not per-visit — same reasoning as channelConfig just
      above. Build prompt 4 ("How to ask" notes). */
   const howToAskNote = useStore((s) => s.howToAsk[check.id]) ?? "";
-  const appendObservation = useStore((s) => s.appendObservation);
   const patch = useStore((s) => s.patch);
   const addAttachment = useStore((s) => s.addAttachment);
   const removeAttachment = useStore((s) => s.removeAttachment);
@@ -394,8 +389,6 @@ export default function CheckDetail({
   const patchSystem = useStore((s) => s.patchSystem);
 
   const aiOn = useAssistAvailable();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [thinking, setThinking] = useState<null | "observation">(null);
   const [titleOpen, setTitleOpen] = useState(false);
   /* WHICH SHEET IS OPEN, by key, or null for none (build prompt 3, "the
    *  check, one screen" redesign, 21 Nov 2026). Replaces the single
@@ -427,7 +420,6 @@ export default function CheckDetail({
    *  still there. */
   const scrollRef = useRef<HTMLDivElement>(null);
   const [stuck, setStuck] = useState(false);
-  const obsRef = useRef<HTMLTextAreaElement>(null);
   const a = useAnswers(check.id);
   const entityCode = useEntityCode();
   /* Findings already raised against this check, in full — not a link out to
@@ -453,8 +445,6 @@ export default function CheckDetail({
   const [shownFor, setShownFor] = useState(check.id);
   if (shownFor !== check.id) {
     setShownFor(check.id);
-    setDraft(null);
-    setThinking(null);
     setTitleOpen(false);
     setSheet(null);
   }
@@ -1513,30 +1503,6 @@ export default function CheckDetail({
                 none yet
               </span>
             )}
-            <span className="ml-auto flex items-center gap-[4px]" role="radiogroup" aria-label="Type of issue">
-              {(
-                [
-                  ["non-compliance", "Non-compliance"],
-                  ["observation", "Observation"],
-                ] as const
-              ).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={quickType === k}
-                  onClick={() => setQuickType(k)}
-                  className="rounded-full border px-[9px] py-[4px] text-[10.5px] font-semibold"
-                  style={
-                    quickType === k
-                      ? { background: "var(--acc-bg)", borderColor: "var(--acc)", color: "var(--acc)" }
-                      : { background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-3)" }
-                  }
-                >
-                  {label}
-                </button>
-              ))}
-            </span>
           </div>
           <form
             className="flex items-center gap-[6px]"
@@ -1565,7 +1531,6 @@ export default function CheckDetail({
                 adHoc: true,
                 createdBy: auditor,
                 attachments: [],
-                findingType: quickType,
               });
               setQuickText("");
               onSaved(`${id} raised on ${portalId}`);
@@ -1584,6 +1549,20 @@ export default function CheckDetail({
             <Btn type="submit" variant="primary" disabled={!quickText.trim()} className="min-h-[38px]! px-3! py-1! text-[11.5px]">
               Add
             </Btn>
+            <PhotoButton
+              inline
+              onCaptured={(m) => {
+                addAttachment(check.id, { ...m, channel: "check", createdBy: auditor });
+                onSaved(`Photo attached to ${portalId}`);
+              }}
+            />
+            <VoiceNoteButton
+              inline
+              onCaptured={(m) => {
+                addAttachment(check.id, { ...m, channel: "check", createdBy: auditor });
+                onSaved(m.transcript ? "Voice note attached with transcript" : "Voice note attached");
+              }}
+            />
             <button
               type="button"
               onClick={() => setRaiseOpen(true)}
@@ -1854,7 +1833,7 @@ export default function CheckDetail({
            reference panel, where the Observation block's own
            lg:overflow-y-auto does the scrolling at that width instead —
            this rule must not fight that one. */
-        className="sticky bottom-0 z-[7] flex min-h-0 max-h-[25vh] flex-col overflow-hidden has-[.obs-pane:focus-within]:max-h-[70vh] lg:max-h-none lg:min-h-[150px] lg:flex-1 lg:has-[.obs-pane:focus-within]:max-h-none"
+        className="sticky bottom-0 z-[7] mt-auto flex min-h-0 max-h-[45vh] flex-col overflow-hidden"
         style={{
           background: "var(--panel)",
           boxShadow: "0 -6px 18px -10px rgba(22,16,40,.2)",
@@ -1866,60 +1845,35 @@ export default function CheckDetail({
              this block has always been the one that gives (the answer bar
              below it, shrink-0, never has), now true at every width, not
              only from lg. */}
+        {(r.observation.trim() || r.attachments.length > 0) && (
         <div
-          className="obs-pane flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain border-t px-5 pt-[9px] pb-[9px]"
+          className="obs-pane flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain border-t px-5 pt-[7px] pb-[7px]"
           style={{ borderColor: "var(--line)" }}
         >
-          <div className="mb-[6px] hidden items-center justify-between gap-3 sm:flex">
-            <b className="font-display text-[11px] font-semibold">Observation</b>
-            {/* It used to read "type · speak · photograph", naming the three
-                ways in. The tools are in the box now and say that themselves,
-                so this says what is ALREADY HERE instead — which is the thing
-                the label could not tell you before. */}
-            <span className="font-mono text-[9px]" style={{ color: "var(--ink-4)" }}>
-              {voice || photos > 0
-                ? [
-                    voice ? "voice note attached" : "",
-                    photos > 0 ? `${photos} photo${photos > 1 ? "s" : ""}` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : "nothing attached yet"}
-            </span>
-          </div>
-
-          {draft !== null && (
-            /* A draft is a proposal. It sits beside the record until the
-               auditor puts it in — nothing writes itself into the audit.
-               Neutral, not accent: same box Capture.tsx's identical
-               "revised" proposal uses, since a pending suggestion is not a
-               status and nothing here is a selection or a primary action
-               either — item 4 of Sarel's second visual-hierarchy pass. */
-            <div
-              className="mb-[7px] max-h-[28vh] overflow-y-auto rounded-[11px] border p-3"
-              style={{ borderColor: "var(--line-2)", background: "var(--sunken)" }}
-            >
-              <div className="label-xs mb-1.5" style={{ color: "var(--ink-3)" }}>
-                Suggested wording · yours to accept, edit or ignore
+          {/* THE OBSERVATION BOX IS GONE (Sarel, 30 Nov 2026: "issue and
+              observation is the same — it will be classified by the
+              non-compliance / observation category later"). What an auditor
+              had already typed on a check is not thrown away: it shows here
+              until it is made into an issue or cleared. */}
+          {r.observation.trim() && (
+            <div className="mb-[7px] rounded-[9px] border p-2.5" style={{ borderColor: "var(--line-2)", background: "var(--sunken)" }} data-testid="earlier-observation">
+              <div className="label-xs mb-1" style={{ color: "var(--ink-3)" }}>
+                Earlier observation on this check
               </div>
-              <div className="text-[12.5px] leading-[1.55]">{draft}</div>
-              <div className="chip-row mt-2.5 flex flex-wrap gap-[6px]">
+              <div className="whitespace-pre-wrap text-[12.5px] leading-[1.5]">{r.observation}</div>
+              <div className="mt-2 flex gap-[6px]">
                 <Btn
+                  className="min-h-[34px]! px-3! py-1! text-[11.5px]"
                   onClick={() => {
-                    patch(check.id, { observation: draft });
-                    setDraft(null);
-                    obsRef.current?.focus();
+                    setQuickText(r.observation.trim());
+                    patch(check.id, { observation: "" });
                   }}
                 >
-                  Use it
-                </Btn>
-                <Btn variant="ghost" onClick={() => setDraft(null)}>
-                  Discard
+                  Make it an issue
                 </Btn>
               </div>
             </div>
           )}
-
           {r.attachments.some((a) => a.kind !== "photo" && channelOf(a) === "check") && (
             /* Bounded, because this bar is pinned: four photographs and a voice
                note being written up must not grow until they own the screen.
@@ -1949,156 +1903,14 @@ export default function CheckDetail({
                    it: an auditor who has already typed something has not
                    asked for it to be thrown away. */
                 onAccept={(text) => {
-                  appendObservation(check.id, text);
-                  onSaved("Written up into the observation");
+                  /* There is no separate observation box any more: a written-up
+                     recording goes into the issue line, ready to raise. */
+                  setQuickText((q) => (q.trim() ? `${q.trim()} ${text}` : text));
+                  onSaved("Written up — press Enter on the issue line to raise it");
                 }}
               />
             </div>
           )}
-
-          {/* THE WRITING TOOLS SIT IN THE BOX THEY WRITE INTO.
-              Sarel, 2026-09-12: "Move mic icon and choose from taps and draft
-              with ai as small icons in the text box on the right."
-
-              They were three labelled buttons in the bar below, which put the
-              three ways of filling this field in a different place from the
-              field, and cost the row that the compliance answer now uses. In
-              the box they are where the hand already is.
-
-              Photo deliberately stays a full 44px labelled button in the bar.
-              It is the one of the four used in gloves on an apron, and a 34px
-              icon in a text field is the wrong target for that. */}
-          <div className="relative lg:flex lg:min-h-[64px] lg:flex-1">
-            <textarea
-              ref={obsRef}
-              value={r.observation}
-              onChange={(e) => patch(check.id, { observation: e.target.value })}
-              placeholder="Type, or use the tools on the right…"
-              aria-label="Observation"
-              /* 44px at rest, 112px once the cursor is in it, and full height
-                 from sm. A phone that pins a six-line box has two lines of check
-                 left above it; one that pins a single line has nowhere to write.
-                 It grows when there is something to write in it.
-
-                 FROM lg THE CAP COMES OFF. Below that the box shares the
-                 screen with the register panel above it and max-h-[26vh]
-                 is what keeps it from pushing that panel out of reach — but
-                 from lg the two sit side by side in their own columns (see
-                 the sticky wrapper's own note above), so the only thing
-                 bounding this box on a laptop was itself, not the register.
-                 lg:flex-1 lets it take whatever the column has left instead
-                 of stopping at a fraction of the viewport with the rest of
-                 the panel sitting empty beneath it.
-
-                 pr-[260px], not 164px — Sarel, screenshot of the live app:
-                 "These buttons are in the way." 164px cleared the cluster
-                 at REST (Compose from taps, Draft with AI when aiOn,
-                 Photo, Voice — four 34px squares and three 4px gaps), but
-                 VoiceNoteButton's own `inline` form deliberately drops its
-                 fixed width while recording to carry the running timer
-                 (see that component's own doc comment: "while recording
-                 it still widens... because a recording that does not show
-                 it is running is how an auditor loses a note"), and grows
-                 a Discard button beside it too — the exact two elements
-                 the screenshot shows sitting on top of already-typed text.
-                 260px is sized for that worst case with dictation OFF
-                 (wand 34 + sparkle 34 + camera 34 + 3×4px gaps + the
-                 voice cluster's own recording-pill-plus-discard, itself
-                 measured from VoiceNoteButton's `inline`/`recording`
-                 classes), not merely the four-icons-at-rest width — and
-                 with a few px of slack past that for the clock's own
-                 "0:03"→"10:07" jump: useRecorder has no duration cap, so
-                 a long dictated observation can push the timer to a
-                 second minute digit, which is exactly the kind of
-                 width-the-pill-didn't-have overlap this PR exists to
-                 close, just at a longer recording instead of at rest.
-                 The live-dictation transcript readout (opt-in, off by
-                 default) can still run wider than this on its own — a
-                 separate, pre-existing, much rarer case this does not
-                 chase. The padding is on the RIGHT rather than the bottom
-                 because the box is 44px at rest — a bottom gutter would
-                 leave a single line of writing nowhere to sit. */
-              className="max-h-[26vh] min-h-[44px] w-full resize-y rounded-[11px] border lg:h-full lg:max-h-none lg:min-h-[64px] py-2 pr-[260px] pl-3 text-[12.5px] leading-[1.55] outline-none transition-[var(--t)] focus:min-h-[112px] focus:border-[var(--acc)] sm:min-h-[68px] sm:py-2.5"
-              style={{ background: "var(--focus-surface)", borderColor: "var(--line-2)" }}
-            />
-            {/* top-right, not centred: the box grows to 112px on focus and a
-                vertically centred cluster would walk down the field as it
-                does. Pinned to the top it stays where the eye left it. */}
-            <div className="absolute top-[5px] right-[5px] flex items-center gap-[4px]">
-              <button
-                type="button"
-                onClick={() => {
-                  const text = composeObservation(check, r, a);
-                  if (text) setDraft(text);
-                  else onSaved("Nothing tapped yet to compose from");
-                }}
-                aria-label="Compose from taps"
-                title="Compose from taps — builds a sentence from the buttons you have tapped. Works offline, no model needed."
-                className="flex h-[34px] w-[34px] items-center justify-center rounded-[8px] border transition-[var(--t)] active:translate-y-[1px]"
-                style={{ background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }}
-              >
-                <IconWand width={14} height={14} />
-              </button>
-              {aiOn && (
-                <button
-                  type="button"
-                  disabled={thinking === "observation"}
-                  onClick={async () => {
-                    setThinking("observation");
-                    try {
-                      setDraft(await assist("observation", checkContext(check, r, a)));
-                    } catch (err) {
-                      onSaved(err instanceof Error ? err.message : "The assistant is unavailable");
-                    } finally {
-                      setThinking(null);
-                    }
-                  }}
-                  aria-label={thinking === "observation" ? "Drafting…" : "Draft with AI"}
-                  title="Draft with AI — drafts the observation from this check's own material. Advisory, you decide."
-                  className="flex h-[34px] w-[34px] items-center justify-center rounded-[8px] border transition-[var(--t)] active:translate-y-[1px] disabled:opacity-40"
-                  style={
-                    thinking === "observation"
-                      ? { background: "var(--acc-bg)", borderColor: "var(--acc)", color: "var(--acc)" }
-                      : { background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }
-                  }
-                >
-                  <IconSpark width={14} height={14} />
-                </button>
-              )}
-              {/* CAMERA, REACHABLE WITHOUT A TAB SWITCH — field-capture mobile
-                 pass. Photo used to live only in the Evidence status panel
-                 (see that panel's own note — a deliberate move, Sarel: "all
-                 photos and evidence will be uploaded in the evidence
-                 section"), which meant the one control used most on a walk
-                 was one tab away from the only part of this screen that is
-                 always on screen without scrolling. Writes into the exact
-                 same r.attachments array via the exact same addAttachment
-                 call the Evidence panel's own PhotoButton already uses — a
-                 photo taken here and one taken there are the same thing,
-                 just two places to reach for it now. The photo count pill
-                 in the bar below already says how many are attached; this
-                 does not duplicate it with a second count. */}
-              <PhotoButton
-                inline
-                onCaptured={(m) => {
-                  addAttachment(check.id, { ...m, channel: "check", createdBy: auditor });
-                  onSaved(`Photo attached to ${portalId}`);
-                }}
-              />
-              <VoiceNoteButton
-                inline
-                onCaptured={(m) => {
-                  addAttachment(check.id, { ...m, channel: "check", createdBy: auditor });
-                  /* The transcript is attached to the note, not spliced into
-                     the observation. An auditor writes the observation; the
-                     recording is evidence beside it. */
-                  onSaved(
-                    m.transcript ? "Voice note attached with transcript" : "Voice note attached"
-                  );
-                }}
-              />
-            </div>
-          </div>
 
           {/* A NOTE PER PHOTO, BELOW THE ONE GENERAL NOTE ABOVE — Sarel,
              field-capture mobile pass: a general note for the check and a
@@ -2125,6 +1937,7 @@ export default function CheckDetail({
             </div>
           )}
         </div>
+        )}
 
         {/* THE ANSWER, AND WHAT COMMITS IT, IN THE SAME PINNED BAR.
 
