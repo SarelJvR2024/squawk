@@ -243,7 +243,8 @@ const words = (t: string) =>
 /** Whether the finding's heading is just its own raw note (or a clipped part of
  *  it), and so should become the cleaned wording. The table and the report show
  *  `title` first, so a cleaned description under an old heading looks as if
- *  nothing happened. A deliberately different short label is left alone. */
+ *  nothing happened. (No longer decides what Accept writes: cleaned wording
+ *  now always goes in the heading too, so one field explains the issue.) */
 export function titleFollowsWording(f: Pick<Finding, "title" | "description">): boolean {
   const t = (f.title ?? "").trim();
   if (!t) return true;
@@ -258,7 +259,8 @@ export function titleFollowsWording(f: Pick<Finding, "title" | "description">): 
 /** The patch that puts `text` on a finding as its new wording — the description,
  *  and the heading too when the heading was only its own raw note. */
 export function wordingPatch(f: Pick<Finding, "title" | "description">, text: string): Partial<Finding> {
-  return titleFollowsWording(f) ? { description: text, title: text } : { description: text };
+  void f;
+  return { description: text, title: text };
 }
 
 export function patchFor(s: TriageSuggestion, f: Finding, opts: { onlyConfident: boolean }): Partial<Finding> {
@@ -266,7 +268,7 @@ export function patchFor(s: TriageSuggestion, f: Finding, opts: { onlyConfident:
   const patch: Partial<Finding> = {};
   if (s.finding.changed && s.finding.kind !== "restates-check") {
     patch.description = s.finding.text;
-    if (titleFollowsWording(f)) patch.title = s.finding.text;
+    patch.title = s.finding.text;
   }
   const rc = s.rootCauses.filter((x) => ok(x.confidence)).map((x) => x.category);
   if (rc.length) patch.rootCauseCategories = Array.from(new Set([...(f.rootCauseCategories ?? []), ...rc]));

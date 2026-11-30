@@ -1316,61 +1316,46 @@ export default function CheckDetail({
               {check.question}
             </span>
           </div>
-          <div className="mt-[6px] flex flex-wrap gap-[6px]">
-            {/* "HOW TO ASK" — build prompt 4 ("How to ask notes", Setup
-                section, bulk apply, voice input) owns the real feature. This
-                button is the structural placeholder prompt 3 asks for: it
-                opens, and says honestly that there is nothing here yet
-                rather than pretending to be prompt 4 early. */}
-            <Btn onClick={() => setSheet("howToAsk")} className="text-[11px]">
-              How to ask
-            </Btn>
-            <Btn onClick={() => setSheet("standard")} className="text-[11px]">
-              ACSA requirement
-            </Btn>
-            {/* "⋯ MORE" — Flag for review, ACSA wording, and the
-                carried-forward prior finding, folded into one overflow
-                Sheet rather than left as tabs of their own (confirmed with
-                Sarel: nothing here is deleted, just no longer competing for
-                space with the three channel rows below). */}
-            <Btn icon onClick={() => setSheet("more")} aria-label="More — Flag for review, ACSA wording, prior finding">
-              <IconMore width={14} height={14} />
-            </Btn>
-            {/* "+" — build prompt 5, the one unified add-anything entry
-                point. Pre-filled with this check's own id/system/discipline,
-                so Evidence/Issue never ask for what this screen already
-                knows. */}
-            <Btn icon onClick={() => setSheet("add")} aria-label="Add — photo, voice note, evidence or an issue, for this check">
-              <IconPlus width={14} height={14} />
-            </Btn>
-          </div>
         </div>
       )}
 
-      {/* REFERENCE ROW — always shown, whether or not the check has a TPJV
-          question. The ACSA requirement, ICAO and other standards, and the
-          evidence list are read for EVERY check; the row above only exists
-          for checks with a question, so on the rest of them these were not
-          reachable at all. "ACSA requirement" is repeated here only when
-          that row is absent, so it never appears twice. */}
+      {/* ONE TOOLBAR, NOT TWO ROWS OF BIG BUTTONS (28 Nov 2026, Sarel: "the row
+          to indicate the evidence checks and audit check buttons or icons
+          takes up a lot of space. Clean that up"). How to ask, ACSA
+          requirement, Reference, ICAO, Evidence list, More and Add were two
+          wrapped rows of 44px buttons (now 34px, the size of the icons in
+          the observation box); they are the same seven Sheets, now one
+          compact line that scrolls sideways on a phone rather than wrapping. */}
       <div
-        className="flex flex-wrap gap-[6px] border-b px-5 py-[7px]"
+        className="no-scrollbar flex flex-nowrap items-center gap-[5px] overflow-x-auto border-b px-5 py-[5px] [&>*]:shrink-0"
         style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+        data-testid="check-toolbar"
       >
-        {!(check.question && channels.interview) && (
-          <Btn onClick={() => setSheet("standard")} className="text-[11px]">
-            ACSA requirement
+        {check.question && channels.interview && (
+          <Btn onClick={() => setSheet("howToAsk")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
+            How to ask
           </Btn>
         )}
-        <Btn onClick={() => setSheet("reference")} className="text-[11px]">
+        <Btn onClick={() => setSheet("standard")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
+          ACSA requirement
+        </Btn>
+        <Btn onClick={() => setSheet("reference")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
           Reference &amp; specs
         </Btn>
-        <Btn onClick={() => setSheet("icao")} className="text-[11px]">
+        <Btn onClick={() => setSheet("icao")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
           ICAO &amp; standards
         </Btn>
-        <Btn onClick={() => setSheet("evidenceList")} className="text-[11px]">
+        <Btn onClick={() => setSheet("evidenceList")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
           Evidence list
         </Btn>
+        <span className="ml-auto flex items-center gap-[5px]">
+          <Btn icon onClick={() => setSheet("more")} aria-label="More — Flag for review, ACSA wording, prior finding" className="h-[34px]! w-[34px]! min-h-0! min-w-0! p-0!">
+            <IconMore width={14} height={14} />
+          </Btn>
+          <Btn icon onClick={() => setSheet("add")} aria-label="Add — photo, voice note, evidence or an issue, for this check" className="h-[34px]! w-[34px]! min-h-0! min-w-0! p-0!">
+            <IconPlus width={14} height={14} />
+          </Btn>
+        </span>
       </div>
 
       {/* THE THREE CHANNEL ROWS, FIXED ORDER, SAME COLOURS EVERY TIME — build
@@ -1383,9 +1368,9 @@ export default function CheckDetail({
           exact body rather than rebuilding it. */}
       {/* One row on a wide screen, three side by side, instead of three full-width
             rows each leaving the middle empty; stacked on a phone. */}
-      <div className="grid grid-cols-1 gap-x-5 gap-y-[1px] border-b px-5 py-[7px] md:grid-cols-3" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+      <div className="grid grid-cols-1 gap-x-5 gap-y-0 border-b px-5 py-[3px] md:grid-cols-2 xl:grid-cols-4" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
         {channels.interview && (
-          <div className="flex min-h-[40px] items-center justify-between gap-2 py-[5px]">
+          <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
             <span className="text-[12.5px] font-semibold">Interview</span>
             <div className="flex items-center gap-[6px]">
               <button
@@ -1411,7 +1396,7 @@ export default function CheckDetail({
           </div>
         )}
         {channels.evidence && (
-          <div className="flex min-h-[40px] items-center justify-between gap-2 py-[5px]">
+          <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
             <button
               type="button"
               onClick={() => setSheet("evidenceStatus")}
@@ -1466,7 +1451,7 @@ export default function CheckDetail({
           </div>
         )}
         {channels.walk && (
-          <div className="flex min-h-[40px] items-center justify-between gap-2 py-[5px]">
+          <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
             <button
               type="button"
               onClick={() => setSheet("walkabout")}
@@ -1499,16 +1484,11 @@ export default function CheckDetail({
             </div>
           </div>
         )}
-      </div>
-
-      {/* ISSUES — "Open issues on this check shown as a row" (build prompt
-          3). Shown even at zero, same reasoning the row above it gives an
-          auditor "nothing attached yet" rather than disappearing: a row
-          that only exists once there is something in it looks like it was
-          never built. Opens the exact FindingDetail content the old
-          "Findings" tab showed, when there is something to open. */}
-      <div className="flex min-h-[40px] w-full items-center justify-between gap-2 border-b px-5 py-[7px]" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
-        <button
+        {/* ISSUES — "Open issues on this check shown as a row" (build prompt 3),
+            now the fourth cell of the status strip rather than a row of its own
+            (28 Nov 2026): shown even at zero, with Capture finding beside it. */}
+        <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
+          <button
           type="button"
           onClick={() => checkFindings.length > 0 && setSheet("findings")}
           disabled={checkFindings.length === 0}
@@ -1539,24 +1519,28 @@ export default function CheckDetail({
         >
           + Capture finding
         </button>
+        </div>
       </div>
 
       {/* INTERNAL NOTE — this check's own, for this audit; never printed,
           never synced. See Response.internalNote's own doc comment for why
           this sits beside, not instead of, the asset-system-wide internal
           note (still reachable under "More"). */}
-      <div className="border-b px-5 py-[9px]" style={{ borderColor: "var(--line)" }}>
-        <div className="mb-[5px] flex items-center gap-[6px] text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>
-          <IconInfo width={12} height={12} />
-          Internal note — never printed in any report
+      <div className="flex items-start gap-3 border-b px-5 py-[6px]" style={{ borderColor: "var(--line)" }}>
+        <div className="flex w-[86px] shrink-0 items-center gap-[5px] pt-[8px] text-[10.5px] leading-[1.2] font-semibold sm:w-[170px]" style={{ color: "var(--ink-3)" }}>
+          <IconInfo width={12} height={12} className="shrink-0" />
+          <span className="sm:hidden">Internal note</span>
+          <span className="hidden sm:inline">Internal note — never printed in any report</span>
         </div>
+        {/* ONE LINE AT REST, THREE LINES WHEN YOU CLICK IN: the note is for the
+            team and used to hold a 70px box open on every check. */}
         <textarea
           value={r.internalNote ?? ""}
           onChange={(e) => patch(check.id, { internalNote: e.target.value })}
-          rows={2}
+          rows={1}
           aria-label="Internal note for this check"
           placeholder="A note for the team, this audit only"
-          className="w-full resize-y rounded-[8px] border px-3 py-2 text-[12.5px]"
+          className="h-[34px] min-w-0 flex-1 resize-none rounded-[8px] border px-3 py-[6px] text-[12.5px] leading-[1.45] transition-[height] focus:h-[84px]"
           style={{ background: "var(--bg)", borderColor: "var(--line-2)" }}
         />
       </div>
@@ -1796,7 +1780,7 @@ export default function CheckDetail({
            reference panel, where the Observation block's own
            lg:overflow-y-auto does the scrolling at that width instead —
            this rule must not fight that one. */
-        className="sticky bottom-0 z-[7] flex min-h-0 max-h-[25vh] flex-col overflow-hidden has-[.obs-pane:focus-within]:max-h-[70vh]"
+        className="sticky bottom-0 z-[7] flex min-h-0 max-h-[25vh] flex-col overflow-hidden has-[.obs-pane:focus-within]:max-h-[70vh] lg:max-h-none lg:min-h-[300px] lg:flex-1 lg:has-[.obs-pane:focus-within]:max-h-none"
         style={{
           background: "var(--panel)",
           boxShadow: "0 -6px 18px -10px rgba(22,16,40,.2)",
@@ -1910,7 +1894,7 @@ export default function CheckDetail({
               Photo deliberately stays a full 44px labelled button in the bar.
               It is the one of the four used in gloves on an apron, and a 34px
               icon in a text field is the wrong target for that. */}
-          <div className="relative">
+          <div className="relative lg:flex lg:min-h-[140px] lg:flex-1">
             <textarea
               ref={obsRef}
               value={r.observation}
@@ -1960,7 +1944,7 @@ export default function CheckDetail({
                  chase. The padding is on the RIGHT rather than the bottom
                  because the box is 44px at rest — a bottom gutter would
                  leave a single line of writing nowhere to sit. */
-              className="max-h-[26vh] min-h-[44px] w-full resize-y rounded-[11px] border py-2 pr-[260px] pl-3 text-[12.5px] leading-[1.55] outline-none transition-[var(--t)] focus:min-h-[112px] focus:border-[var(--acc)] sm:min-h-[68px] sm:py-2.5"
+              className="max-h-[26vh] min-h-[44px] w-full resize-y rounded-[11px] border lg:h-full lg:max-h-none lg:min-h-[140px] py-2 pr-[260px] pl-3 text-[12.5px] leading-[1.55] outline-none transition-[var(--t)] focus:min-h-[112px] focus:border-[var(--acc)] sm:min-h-[68px] sm:py-2.5"
               style={{ background: "var(--focus-surface)", borderColor: "var(--line-2)" }}
             />
             {/* top-right, not centred: the box grows to 112px on focus and a
@@ -2187,7 +2171,7 @@ export default function CheckDetail({
               thing. Prev stays — the only one of the four with a job this
               button doesn't do (go backward), and it commits too (onPrev,
               above). */}
-          <div className="flex w-full items-center justify-center gap-[7px]">
+          <div className="flex w-full items-center justify-center gap-[7px] sm:w-auto">
             <Btn icon onClick={onPrev} aria-label="Previous">
               <IconLeft width={14} height={14} />
             </Btn>
