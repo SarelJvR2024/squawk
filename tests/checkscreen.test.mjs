@@ -208,6 +208,13 @@ check(
   "the data stays; only the box to type new ones in went"
 );
 
+check(
+  "the earlier-observation card also offers Save as internal note: appended to the check's internal note (never overwriting it) and the observation cleared",
+  /data-testid="observation-to-internal-note"/.test(detail) &&
+    /Save as internal note/.test(detail) &&
+    /internalNote: prev \? `\$\{prev\}\\n\$\{note\}` : note, observation: ""/.test(detail)
+);
+
 /* ---- "Make it an issue" must not clear Response.observation before the
    replacement issue is actually submitted — found by the standing
    sync-integrity review: clearing it on the button click lost the text for
