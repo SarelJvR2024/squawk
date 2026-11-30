@@ -289,7 +289,20 @@ export default function EvidenceReviewPanel({
             )}
           </span>
         </div>
-        <h3 className="mb-2 text-[14.5px] font-bold leading-snug">{item.title || item.id}</h3>
+        {/* The evidence itself is editable here — Sarel, 28 Nov 2026: "in the
+            evidence log, make sure I can edit the actual evidence in there as
+            well." Title, document number, revision, date on the document and
+            who it was asked of or received from. Every keystroke saves, like
+            the notes box below. */}
+        <input
+          value={item.title}
+          onChange={(e) => patch(item.id, { title: e.target.value })}
+          aria-label={`Title of evidence ${item.id}`}
+          placeholder="What the evidence is"
+          data-testid="evidence-title-edit"
+          className="mb-2 w-full rounded-[8px] border px-2 py-1.5 text-[14.5px] font-bold leading-snug"
+          style={inputStyle}
+        />
         <div className="flex flex-wrap items-center gap-[6px]">
           <Pill tone={STAGE_TONE[stage]}>{TRACKING_LABEL[stage]}</Pill>
           {item.complianceRating && (
@@ -301,6 +314,58 @@ export default function EvidenceReviewPanel({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
+        <Field label="WHAT IT IS" hint="edit anything — it saves as you type">
+          <div className="mb-2 flex flex-wrap gap-2">
+            <input
+              value={item.documentNo}
+              onChange={(e) => patch(item.id, { documentNo: e.target.value })}
+              aria-label={`Document number for ${item.id}`}
+              placeholder="Document no."
+              className={`${inputCls} min-w-[150px] flex-1`}
+              style={inputStyle}
+            />
+            <input
+              value={item.revision}
+              onChange={(e) => patch(item.id, { revision: e.target.value })}
+              aria-label={`Revision of ${item.id}`}
+              placeholder="Rev."
+              className={`${inputCls} w-[100px]`}
+              style={inputStyle}
+            />
+          </div>
+          <label className="mb-2 block font-mono text-[9px]" style={{ color: "var(--ink-4)" }}>
+            DATE ON THE DOCUMENT
+            <input
+              type="date"
+              value={item.documentDate ? new Date(item.documentDate).toLocaleDateString("en-CA") : ""}
+              onChange={(e) =>
+                patch(item.id, { documentDate: e.target.value ? new Date(`${e.target.value}T12:00:00`).getTime() : null })
+              }
+              aria-label={`Date on document ${item.id}`}
+              className={`mt-1 ${inputCls}`}
+              style={inputStyle}
+            />
+          </label>
+          <input
+            value={item.requestedFrom}
+            onChange={(e) => patch(item.id, { requestedFrom: e.target.value })}
+            aria-label={`Who ${item.id} was requested from`}
+            placeholder="Asked of (name and role)"
+            className={`mb-2 ${inputCls}`}
+            style={inputStyle}
+          />
+          {item.receivedAt ? (
+            <input
+              value={item.receivedFrom}
+              onChange={(e) => patch(item.id, { receivedFrom: e.target.value })}
+              aria-label={`Who handed over ${item.id}`}
+              placeholder="Received from (the person)"
+              className={inputCls}
+              style={inputStyle}
+            />
+          ) : null}
+        </Field>
+
         {/* 4.2 — Linked to */}
         <Field label="LINKED TO">
           <div className="flex flex-col gap-2">
