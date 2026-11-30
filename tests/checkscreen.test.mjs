@@ -208,6 +208,13 @@ check(
   "the data stays; only the box to type new ones in went"
 );
 
+check(
+  "the earlier-observation card also offers Save as internal note: appended to the check's internal note (never overwriting it) and the observation cleared",
+  /data-testid="observation-to-internal-note"/.test(detail) &&
+    /Save as internal note/.test(detail) &&
+    /internalNote: prev \? `\$\{prev\}\\n\$\{note\}` : note, observation: ""/.test(detail)
+);
+
 /* ---- "Make it an issue" must not clear Response.observation before the
    replacement issue is actually submitted — found by the standing
    sync-integrity review: clearing it on the button click lost the text for
@@ -471,6 +478,14 @@ check(
 check(
   "Previous and Next check sit on the same row as the four answers from sm up",
   /sm:w-auto">\s*\n\s*<Btn icon onClick=\{onPrev\} aria-label="Previous">/.test(detail)
+);
+
+check(
+  "a transcribed voice note on a check can be used as an issue OR saved as the check's internal note (appended, never overwriting)",
+  /acceptLabel="Use as an issue"/.test(detail) &&
+    /onAcceptInternal=\{\(text\) =>/.test(detail) &&
+    /internalNote: prev \? `\$\{prev\}\\n\$\{text\.trim\(\)\}` : text\.trim\(\)/.test(detail) &&
+    /data-testid="voice-save-internal"/.test(src("components/Capture.tsx"))
 );
 
 /* ------------------------------------------------------------------ result */

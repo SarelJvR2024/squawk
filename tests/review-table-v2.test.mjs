@@ -225,8 +225,8 @@ check(
  * Hierarchy (that stays Discipline + Asset system only, still dense),
  * but as the first line of the Finding cell, above the desk note. */
 check(
-  "the Finding cell shows NO audit-check reference code, only the defect text clamped to two lines; the check's own question stays reachable in the drawer",
-  /line-clamp-2/.test(table) && !/\{f\.checkId\}/.test(table) && !/KSIA-/.test(table) && /\.requirement/.test(panel)
+  "the Finding cell shows NO audit-check reference code, only the defect text clamped to three lines; the check's own question stays reachable in the drawer",
+  /line-clamp-3/.test(table) && !/\{f\.checkId\}/.test(table) && !/KSIA-/.test(table) && /\.requirement/.test(panel)
 );
 check(
   "portalIdFor is not called anywhere in this file any more — the ref-code column dropped it",
@@ -701,14 +701,15 @@ check(
     !/Evidence review\s*<\/div>/.test(table)
 );
 check(
-  "the Finding cell reads: the finding text clamped to two lines, then its tag badges / + Tag — no reference code; the desk note and evidence notes live in the drawer",
+  "the Finding cell reads: the finding text clamped to three lines, then its tag badges / + Tag UNDER it (not beside it, where they cut the wording off) — no reference code; the desk note and evidence notes live in the drawer",
   (() => {
-    const cell = table.slice(table.indexOf("Finding: at most two lines"), table.indexOf("<MultiPill"));
+    const cell = table.slice(table.indexOf("Finding: the whole width"), table.indexOf("<MultiPill"));
     return (
       cell.length > 0 &&
       !cell.includes("{f.checkId}") &&
       cell.lastIndexOf("{text}") < cell.indexOf("<TagsMenu") &&
-      /line-clamp-2/.test(cell) &&
+      /line-clamp-3/.test(cell) &&
+      /mt-\[3px\] flex flex-wrap/.test(cell) &&
       /FILLER_WORDS/.test(table)
     );
   })()
@@ -783,7 +784,7 @@ check(
 check(
   "Location wraps instead of truncating: no 'truncate' class in the Location cell, discipline medium on line 1, asset system text-xs muted on line 2",
   (() => {
-    const cell = table.slice(table.indexOf("Location: discipline"), table.indexOf("Finding: at most two lines"));
+    const cell = table.slice(table.indexOf("Location: discipline"), table.indexOf("Finding: the whole width"));
     return cell.length > 0 && !/truncate/.test(cell) && /break-words text-\[13px\] font-medium/.test(cell) && /break-words text-xs/.test(cell) && /w-\[210px\][^>]*>Location/.test(table);
   })()
 );
