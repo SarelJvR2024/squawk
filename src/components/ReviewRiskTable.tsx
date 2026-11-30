@@ -614,11 +614,15 @@ export default function ReviewRiskTable({
                     })()}
                   </td>
 
-                  {/* Finding: at most two lines, the rest in the drawer. */}
+                  {/* Finding: the whole width of the column for the text (up to
+                      three lines, full text on hover and in the drawer); the
+                      tag control sits UNDER it. Beside it, "+ Tag" took a
+                      fixed slice of a narrow column and cut the wording off
+                      after a handful of words. */}
                   <td className="px-2 py-1 align-middle">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <span className="line-clamp-2 break-words text-[12.5px] leading-[16px]" style={{ color: "var(--ink)" }} title={text}>
+                        <span className="line-clamp-3 break-words text-[12.5px] leading-[16px]" style={{ color: "var(--ink)" }} title={text}>
                           {text}
                         </span>
                       </div>
@@ -640,9 +644,9 @@ export default function ReviewRiskTable({
                           <IconSpark width={12} height={12} />
                         </button>
                       )}
-                      <div className="flex max-w-[150px] shrink-0 flex-col items-end gap-[3px]" onClick={(e) => e.stopPropagation()}>
-                        <TagsMenu f={f} onChange={(patch) => onChange(f.id, patch)} />
-                      </div>
+                    </div>
+                    <div className="mt-[3px] flex flex-wrap items-center gap-[3px]" onClick={(e) => e.stopPropagation()}>
+                      <TagsMenu f={f} onChange={(patch) => onChange(f.id, patch)} />
                     </div>
                   </td>
 
