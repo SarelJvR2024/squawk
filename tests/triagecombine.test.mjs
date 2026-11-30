@@ -1,0 +1,91 @@
+/* TRIAGE — ONE ROW PER AUDIT CHECK (Sarel, 30 Nov 2026): notes about one
+ * check from the audit check, the evidence review and the walkabout are one
+ * row; a general item with no audit check never merges. Pure planner is run;
+ * store and screen are pinned.
+ * Run: node --import ./tests/alias.mjs tests/triagecombine.test.mjs */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { planCombine, stageNotesFor, stageOfFinding } from "../src/lib/triageCombine.ts";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = (...p) => fs.readFileSync(path.join(here, "..", "src", ...p), "utf8");
+let failures = 0;
+const check = (name, cond, detail = "") => {
+  if (cond) console.log(`PASS  ${name}`);
+  else {
+    failures++;
+    console.log(`FAIL  ${name}${detail ? `  [${detail}]` : ""}`);
+  }
+};
+
+const F = (id, checkId, title, o = {}) => ({
+  id, checkId, entity: "FAOR", discipline: "Electrical", system: "AGL", area: "", title, description: title,
+  createdAt: Number(id.replace(/\D/g, "")) || 1, attachments: [], ...o,
+});
+const R = (o = {}) => ({
+  compliance: null, fieldCompliance: null, siteInspection: null, evidenceStatus: null, evidenceVerdict: null,
+  observation: "", fieldObservation: "", evidenceStatusNote: "", evidencePendingNote: "", evidenceProves: "", ...o,
+});
+const E = (id, o = {}) => ({ id, title: "DoEL register", checkIds: ["C1"], insufficientAt: null, insufficientReason: "", unavailableAt: null, unavailableReason: "", ...o });
+const info = () => ({ discipline: "Electrical", system: "AGL" });
+const plan = (o) => planCombine({ findings: [], responses: {}, evidence: [], checkInfo: info, ...o });
+
+/* ---- several findings on one check become one row ---- */
+const two = plan({ findings: [F("F-1", "C1", "Cracked gland"), F("F-2", "C1", "No label on DB-3")] });
+check("two findings on one audit check become a single plan", two.length === 1 && two[0].keep === "F-1" && two[0].absorb.join() === "F-2");
+check("the merged description carries both notes", /Cracked gland/.test(two[0].description) && /No label on DB-3/.test(two[0].description));
+check("a lone finding on a check is left alone", plan({ findings: [F("F-1", "C1", "Cracked gland")] }).length === 0);
+
+/* ---- a general item for an asset system never falls in ---- */
+const gen = plan({ findings: [F("F-1", null, "General: no spares list"), F("F-2", null, "General: no spares policy"), F("F-3", "C1", "Cracked gland")] });
+check("findings with no audit check are never merged, even in the same system", gen.length === 0);
+const mixed = plan({ findings: [F("F-1", null, "General item"), F("F-2", "C1", "A"), F("F-3", "C1", "B")] });
+check("a general item beside a merging check is not absorbed", mixed.length === 1 && !mixed[0].absorb.includes("F-1") && mixed[0].keep !== "F-1");
+check("different checks are different rows", plan({ findings: [F("F-1", "C1", "A"), F("F-2", "C2", "B")] }).length === 0);
+
+/* ---- the three stages ---- */
+const resp = { C1: R({ compliance: "NC", observation: "Interview: no DoEL register on site", fieldCompliance: "NC", fieldObservation: "Walk: DB-3 door missing", evidenceStatus: "specificNotAvailable", evidenceStatusNote: "Calibration certificates not produced" }) };
+const all = plan({ findings: [F("F-1", "C1", "Cracked gland")], responses: resp });
+check("audit-check, walkabout and evidence notes fold into the check's one finding", all.length === 1 && all[0].keep === "F-1" && all[0].add.length === 3);
+check("each carries its stage label", /Audit check: .*no DoEL register/.test(all[0].description) && /Walkabout: .*DB-3 door missing/.test(all[0].description) && /Evidence review: .*Calibration certificates/.test(all[0].description));
+check("the row lists all three stages", all[0].stages.join() === "check,evidence,walk");
+check("a check with notes but no finding gets one new row carrying them", (() => {
+  const p = plan({ responses: resp });
+  return p.length === 1 && p[0].keep === null && p[0].add.length === 3 && p[0].system === "AGL";
+})());
+check("a compliant check's note is context, not an issue: no row", plan({ responses: { C1: R({ compliance: "C", observation: "MOC in place and includes hira review" }) } }).length === 0);
+check("a walkabout note only counts when the walk or site inspection found a problem", stageNotesFor(R({ fieldCompliance: "C", fieldObservation: "all fine" }), []).length === 0);
+check("an evidence item declared insufficient or unavailable adds its reason", (() => {
+  const n = stageNotesFor(undefined, [E("D1", { insufficientAt: 5, insufficientReason: "wrong revision" }), E("D2", { title: "Logbook", unavailableAt: 6, unavailableReason: "not kept" }), E("D3")]);
+  return n.length === 2 && n.every((x) => x.stage === "evidence") && /wrong revision/.test(n[0].text);
+})());
+check("a Requires-evidence finding is the evidence review's; walk-tagged photos make it the walkabout's; otherwise the audit check's", stageOfFinding(F("F-1", "C1", "x", { findingType: "needs-evidence" })) === "evidence" &&
+  stageOfFinding(F("F-2", "C1", "x", { attachments: [{ id: "a", kind: "photo", channel: "walk" }] })) === "walk" && stageOfFinding(F("F-3", "C1", "x")) === "check");
+
+/* ---- idempotent: applying the plan and planning again changes nothing ---- */
+(() => {
+  const p = plan({ findings: [F("F-1", "C1", "Cracked gland"), F("F-2", "C1", "No label")], responses: resp })[0];
+  const merged = F("F-1", "C1", "Cracked gland", { description: p.description, stages: p.stages, combinedNoteKeys: p.keys });
+  check("planning again after a combine finds nothing to do", plan({ findings: [merged], responses: resp }).length === 0);
+  const again = plan({ findings: [merged], responses: { C1: R({ ...resp.C1, fieldObservation: "Walk: DB-3 door missing AND pole leaning" }) } });
+  check("a note edited later is added once, without repeating the old lines", again.length === 1 && again[0].add.length === 1 && again[0].add[0].stage === "walk");
+  const deleted = F("F-1", "C1", "Cracked gland", { description: "Cracked gland", stages: ["check"], combinedNoteKeys: p.keys });
+  check("a note an auditor deleted from the text is not put back", plan({ findings: [deleted], responses: resp }).length === 0);
+})();
+check("a check the auditor un-combined (skip list) is left alone", plan({ findings: [F("F-1", "C1", "A"), F("F-2", "C1", "B")], skip: new Set(["C1"]) }).length === 0);
+check("deleted findings are ignored", plan({ findings: [F("F-1", "C1", "A"), F("F-2", "C1", "B", { deletedAt: 9 })] }).length === 0);
+
+/* ---- wiring ---- */
+const page = src("app/(app)/issues/page.tsx");
+const store = src("lib/store.ts");
+check("triage plans the combine on open from findings, responses and evidence items", /planCombine\(\{[\s\S]*findings,[\s\S]*responses,[\s\S]*evidence: evidenceItemsAll/.test(page));
+check("the banner says what was combined and offers Undo, and an undone check stays separate", /data-testid="combined-banner"/.test(page) && /undoCombineNow/.test(page) && /squawk-combine-separate/.test(page));
+check("the store merges through the existing reversible mergeFindings, and can undo", /combineByCheck: \(plans\)/.test(store) && /get\(\)\.mergeFindings\(p\.keep, p\.absorb, patch\)/.test(store) && /undoCombine: \(undo\)/.test(store));
+
+const table = src("components/ReviewRiskTable.tsx");
+check("a combined row shows every labelled note (not just the lead title) and a badge per stage", /combinedRow \? f\.description/.test(table) && /data-testid="stage-badge"/.test(table) && /STAGE_LABEL\[st\]/.test(table));
+
+console.log(failures === 0 ? "\nTRIAGE COMBINE OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
+process.exit(failures === 0 ? 0 : 1);

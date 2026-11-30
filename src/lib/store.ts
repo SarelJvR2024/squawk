@@ -15,6 +15,13 @@ import {
 import { useMemo } from "react";
 import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
 import { clearAllMedia, delBlob, delBlobs } from "./media";
+import type { CombinePlan } from "./triageCombine";
+
+/** What it takes to take one combineByCheck step back. */
+export type CombineUndo =
+  | { kind: "merged"; keep: string; at: number }
+  | { kind: "updated"; id: string; prev: Partial<Finding> }
+  | { kind: "created"; id: string };
 import type {
   LibraryPhoto,
   AdHocItem,
@@ -680,6 +687,10 @@ interface State {
    *  emptied (so one blob has one owner). Recorded on the kept finding, so
    *  undoMerge can put everything back. */
   mergeFindings: (keepId: string, absorbedIds: string[], patch: Partial<Finding>) => boolean;
+  /** TRIAGE — one row per audit check. Applies plans from lib/triageCombine
+   *  and returns what is needed to undo each one. */
+  combineByCheck: (plans: CombinePlan[]) => CombineUndo[];
+  undoCombine: (undo: CombineUndo[]) => void;
   /** Undo the merge recorded at `at` on the kept finding. */
   undoMerge: (keepId: string, at: number) => boolean;
 
@@ -1856,6 +1867,61 @@ export const useStore = create<State>()(
             lastSavedAt: at,
           }));
           return true;
+        },
+
+        combineByCheck: (plans) => {
+          const undo: CombineUndo[] = [];
+          for (const p of plans) {
+            const patch: Partial<Finding> = { description: p.description, stages: p.stages, combinedNoteKeys: p.keys };
+            if (p.keep) {
+              if (p.absorb.length > 0) {
+                if (get().mergeFindings(p.keep, p.absorb, patch)) {
+                  const at = get().findings.find((f) => f.id === p.keep)?.mergedFrom?.slice(-1)[0]?.at;
+                  if (at) undo.push({ kind: "merged", keep: p.keep, at });
+                }
+              } else {
+                const cur = get().findings.find((f) => f.id === p.keep);
+                if (!cur) continue;
+                const prev: Partial<Finding> = { description: cur.description, stages: cur.stages, combinedNoteKeys: cur.combinedNoteKeys };
+                get().updateFinding(p.keep, patch);
+                undo.push({ kind: "updated", id: p.keep, prev });
+              }
+            } else {
+              const id = get().addFinding({
+                checkId: p.checkId,
+                discipline: p.discipline,
+                system: p.system,
+                area: "",
+                title: p.title,
+                description: p.description,
+                issueIndex: null,
+                severity: null,
+                likelihood: null,
+                ratingConfirmed: false,
+                rootCause: "",
+                actions: [],
+                actionStatus: "Open",
+                originVisit: get().visit,
+                priorRating: null,
+                suggestedEvent: "",
+                progress: [],
+                adHoc: true,
+                createdBy: get().auditor,
+                attachments: [],
+                ...patch,
+              });
+              undo.push({ kind: "created", id });
+            }
+          }
+          return undo;
+        },
+
+        undoCombine: (undo) => {
+          for (const u of undo.slice().reverse()) {
+            if (u.kind === "merged") get().undoMerge(u.keep, u.at);
+            else if (u.kind === "updated") get().updateFinding(u.id, u.prev);
+            else get().removeFinding(u.id);
+          }
         },
 
         undoMerge: (keepId, at) => {

@@ -73,6 +73,7 @@ import { evidenceChannelStatus, inspectionStatus, interviewStatus, TONE_COLOUR, 
 import EvidenceQuickCapture from "@/components/EvidenceQuickCapture";
 import { PhotoHoverPreview, PhotoLightbox, useHoverPreview, type LightboxPhoto } from "@/components/PhotoLightbox";
 import { Menu, MultiPill, TagsMenu, TimelineSelect, TypePill } from "@/components/TriageCells";
+import { STAGE_LABEL } from "@/lib/triageCombine";
 import type { Attachment, Check, Finding, Response } from "@/lib/types";
 
 /** The sort key an empty/absent Asset system sorts under — see `visible`'s
@@ -539,7 +540,10 @@ export default function ReviewRiskTable({
                 { key: "e", Icon: IconClipboard, name: "Evidence", st: evidenceChannelStatus(chk) },
                 { key: "s", Icon: IconEye, name: "Inspection", st: inspectionStatus(chk) },
               ];
-              const text = f.title || f.description || f.id;
+              /* A row that combines notes from several stages (triage's one row per
+                 audit check) shows ALL of them, labelled, not just the lead title. */
+              const combinedRow = (f.stages?.length ?? 0) > 0;
+              const text = combinedRow ? f.description || f.title || f.id : f.title || f.description || f.id;
               const needsTidy = FILLER_WORDS.test(`${f.title} ${f.description}`);
               return (
                 <tr
@@ -622,9 +626,18 @@ export default function ReviewRiskTable({
                   <td className="px-2 py-1 align-middle">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
-                        <span className="line-clamp-3 break-words text-[12.5px] leading-[16px]" style={{ color: "var(--ink)" }} title={text}>
+                        <span className={`${combinedRow ? "line-clamp-5 whitespace-pre-line" : "line-clamp-3"} break-words text-[12.5px] leading-[16px]`} style={{ color: "var(--ink)" }} title={text}>
                           {text}
                         </span>
+                        {(f.stages?.length ?? 0) > 1 && (
+                          <span className="mt-[3px] flex flex-wrap gap-[3px]">
+                            {f.stages!.map((st) => (
+                              <span key={st} data-testid="stage-badge" className="rounded-full border px-[6px] py-[1px] text-[10px] font-semibold" style={{ borderColor: "var(--line-2)", color: "var(--ink-3)", background: "var(--sunken)" }}>
+                                {STAGE_LABEL[st]}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </div>
                       {needsTidy && (
                         <button

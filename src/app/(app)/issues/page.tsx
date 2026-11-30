@@ -7,6 +7,7 @@ import {
   useEntity,
   useEntityCode,
   useEntityFindings,
+  useEvidenceItems,
   useDeletedFindings,
   useResponses,
   useStore,
@@ -47,6 +48,8 @@ import {
 } from "@/components/ui/icons";
 import { AttachmentStrip, FileButton, PhotoButton, VoiceNoteButton } from "@/components/Capture";
 import type { Finding, VerificationOutcome } from "@/lib/types";
+import { planCombine } from "@/lib/triageCombine";
+import type { CombineUndo } from "@/lib/store";
 import ReviewRiskTable from "@/components/ReviewRiskTable";
 import { FINDING_TYPE_LABEL, findingTypeFor, priorityFor } from "@/lib/reviewRisk";
 import ReviewRiskPanel from "@/components/ReviewRiskPanel";
@@ -502,6 +505,57 @@ function IssuesPageInner() {
   const updateFinding = useStore((s) => s.updateFinding);
   const entity = useEntity();
   const entityCode = useEntityCode();
+  /* ONE ROW PER AUDIT CHECK. Notes about the same check from the audit check,
+     the evidence review and the walkabout are folded into one row as soon as
+     triage is open (lib/triageCombine.ts has the rules; general items with no
+     audit check are never touched). Reversible: the banner below undoes it,
+     and a check that was un-combined stays separate from then on. */
+  const evidenceItemsAll = useEvidenceItems();
+  const combineByCheck = useStore((s) => s.combineByCheck);
+  const undoCombine = useStore((s) => s.undoCombine);
+  const [combined, setCombined] = useState<{ undo: CombineUndo[]; notes: number; checks: number; ids: string[] } | null>(null);
+  const keepSeparate = useRef<Set<string>>(
+    (() => {
+      try {
+        return new Set<string>(JSON.parse(localStorage.getItem("squawk-combine-separate") ?? "[]"));
+      } catch {
+        return new Set<string>();
+      }
+    })(),
+  );
+  useEffect(() => {
+    const checks = new Map(checksOf(entityCode).map((c) => [c.id, c]));
+    const plans = planCombine({
+      findings,
+      responses,
+      evidence: evidenceItemsAll,
+      checkInfo: (id) => {
+        const c = checks.get(id);
+        return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
+      },
+      skip: keepSeparate.current,
+    });
+    if (plans.length === 0) return;
+    const undo = combineByCheck(plans);
+    if (undo.length === 0) return;
+    setCombined((prev) => ({
+      undo: [...(prev?.undo ?? []), ...undo],
+      notes: (prev?.notes ?? 0) + plans.reduce((n, p) => n + p.absorb.length + p.add.length + (p.keep ? 0 : 1), 0),
+      checks: (prev?.checks ?? 0) + plans.length,
+      ids: [...(prev?.ids ?? []), ...plans.map((p) => p.checkId)],
+    }));
+  }, [findings, responses, evidenceItemsAll, entityCode, combineByCheck]);
+  const undoCombineNow = () => {
+    if (!combined) return;
+    undoCombine(combined.undo);
+    for (const id of combined.ids) keepSeparate.current.add(id);
+    try {
+      localStorage.setItem("squawk-combine-separate", JSON.stringify([...keepSeparate.current]));
+    } catch {
+      /* best effort */
+    }
+    setCombined(null);
+  };
   const visitId = useVisitId();
 
   /* Everything an earlier visit at this entity left open — the seeded 2025
@@ -838,6 +892,25 @@ function IssuesPageInner() {
           </div>
         </div>
       </div>
+
+      {combined && (
+        <div
+          data-testid="combined-banner"
+          role="status"
+          className="mx-5 mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[9px] border px-3 py-[7px] text-[12px]"
+          style={{ borderColor: "var(--line-2)", background: "var(--acc-soft)", color: "var(--ink)" }}
+        >
+          <span>
+            Combined {combined.notes} note{combined.notes === 1 ? "" : "s"} from the audit check, evidence review and walkabout into one row for each of {combined.checks} audit check{combined.checks === 1 ? "" : "s"}.
+          </span>
+          <button type="button" onClick={undoCombineNow} className="font-semibold underline" style={{ color: "var(--acc)" }}>
+            Undo
+          </button>
+          <button type="button" onClick={() => setCombined(null)} className="ml-auto text-[11px]" style={{ color: "var(--ink-3)" }}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {issuesFilter === "deleted" ? (
         <DeletedList findings={deletedFindings} />
