@@ -139,6 +139,17 @@ check("pulling in audit-check rows is ONE store write for the whole pass (319 wr
   const body = store.slice(store.indexOf("pullInNotes: (plans) => {"), store.indexOf("undoCombine: (undo) => {"));
   return (body.match(/(?<![.\w])set\(/g) ?? []).length === 1 && !/get\(\)\.addFinding|get\(\)\.updateFinding/.test(body) && /existing\.get\(p\.checkId\)/.test(body) && /freshCompliant\(\)/.test(page);
 })());
+check("a walkabout Non-compliant (or any problem verdict) with NO issue row still reaches triage: state, and its note, come in on the audit-check row", (() => {
+  const p = planPullIn({ compliant: [], responses: { C1: R({ fieldCompliance: "NC", fieldObservation: "Corroded busbar" }), C2: R({ fieldCompliance: "NV", fieldObservation: "Could not open panel" }), C3: R({ compliance: "NV" }) }, checkInfo: info, checks: ["C1", "C2", "C3"].map(CHK), hasIssue: () => false });
+  const by = (id) => p.find((x) => x.checkId === id);
+  return by("C1").state === "nc" && /Walkabout: Corroded busbar/.test(by("C1").description) && by("C2").state === "evidence" && /Could not open/.test(by("C2").description) && by("C3").state === "evidence" && rowCompliance({ findingType: "compliant", checkState: "evidence" }) === "evidence";
+})());
+check("…but when an issue row already carries a problem note, it is not repeated on the audit-check row", (() => {
+  const p = planPullIn({ compliant: [], responses: { C1: R({ compliance: "NC", observation: "Missing", fieldCompliance: "NC", fieldObservation: "Seen" }) }, checkInfo: info, checks: ["C1"].map(CHK), hasIssue: () => true });
+  return p.length === 0;
+})());
+check("Deleted does not list the originals triage folded into a combined row (they are only soft-deleted so the merge can be undone)", /f\.deletedAt && !f\.mergedInto/.test(store));
+check("the Triage search also matches the audit check code, so typing ELE-006 finds the row whatever its text says", /\$\{f\.checkId \?\? ""\} \$\{f\.title\}/.test(src("components/ReviewRiskTable.tsx")));
 const types = src("lib/types.ts");
 const rr = src("lib/reviewRisk.ts");
 const cells = src("components/TriageCells.tsx");

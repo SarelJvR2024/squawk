@@ -216,7 +216,8 @@ export default function ReviewRiskTable({
         if (p !== fx.priority) return false;
       }
       if (q) {
-        const hay = `${f.title} ${f.description} ${f.discipline} ${f.system} ${f.actionPlan ?? ""}`.toLowerCase();
+        /* the audit check code too (search "ELE-006"): rows whose text is the check's question never contained it */
+        const hay = `${f.checkId ?? ""} ${f.title} ${f.description} ${f.discipline} ${f.system} ${f.actionPlan ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
