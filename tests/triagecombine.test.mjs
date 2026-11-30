@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { planCombine, planPullIn, stageNotesFor, stageOfFinding } from "../src/lib/triageCombine.ts";
+import { planCombine, planPullIn, rowCompliance, stageNotesFor, stageOfFinding } from "../src/lib/triageCombine.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = (...p) => fs.readFileSync(path.join(here, "..", "src", ...p), "utf8");
@@ -141,8 +141,9 @@ check("choosing Compliant makes the note internal; leaving it puts it back in th
 check("every findings hook except useCompliantFindings leaves Compliant rows out, so counts, reports, sync and carry-forward never see them", (store.match(/f\.findingType !== "compliant"/g) ?? []).length >= 2 && /export function useCompliantFindings/.test(store));
 check("Triage has a Compliant filter chip with its own list, and Pull in notes there; the CSV export is off for it", /compliant: "Compliant"/.test(page) && /f === "compliant" \? compliantFindings/.test(page.replace(/\n\s*/g, " ")) && /data-testid="pull-in-notes"/.test(page) && /\|\| issuesFilters\.includes\("compliant"\)/.test(page));
 check("Triage filters are multi-select: chips toggle, none selected = All, Carried/Deleted stand alone", /const \[issuesFilters, setIssuesFilters\]/.test(page) && /toggleIssuesFilter/.test(page) && /role="checkbox"/.test(page) && /f === "carried" \|\| f === "deleted"\) return cur\.includes\(f\) \? \[\] : \[f\]/.test(page));
-check("a Compliance filter offers every option (C, NC, N/A, NV), multi-select, matched on the linked check's compliance", /COMPLIANCE_FILTER_LABEL: Record<Compliance, string>/.test(page) && /"N\/A": "N\/A"/.test(page) && /data-testid="compliance-filter"/.test(page) && /responses\[f\.checkId\]\?\.compliance/.test(page) && /complianceFilters\.includes\(c\)/.test(page));
-check("the Compliant chip pulls the notes in by itself, once per visit, so they show up in triage without the button", /autoPulled/.test(page) && /issuesFilters\.includes\("compliant"\) \|\| autoPulled\.current === entityCode/.test(page));
+check("a Compliance filter offers every option, multi-select, and matches on the ROW (its own Type), not the check's desk verdict — so Compliant never shows Non-compliance rows", /rowCompliance\(f\)/.test(page) && /data-testid="compliance-filter"/.test(page) && /complianceFilters\.includes\(rowCompliance\(f\)\)/.test(page) && !/responses\[f\.checkId\]\?\.compliance/.test(page) && /ROW_COMPLIANCE_LABEL\)/.test(page));
+check("rowCompliance reads the row: Non-compliance, Observation and Requires evidence by Type; Compliant rows by their check state (Discussed → Compliant, N/A, otherwise Not set)", rowCompliance({ findingType: "non-compliance" }) === "non-compliant" && rowCompliance({ findingType: "observation" }) === "observation" && rowCompliance({ findingType: "needs-evidence" }) === "evidence" && rowCompliance({ findingType: "compliant", checkState: "discussed" }) === "compliant" && rowCompliance({ findingType: "compliant", checkState: "na" }) === "na" && rowCompliance({ findingType: "compliant", checkState: "internal" }) === "notset" && rowCompliance({ findingType: "compliant" }) === "notset");
+check("Triage creates a row for every audit check as soon as it opens (no chip or button needed), and the All view lists them with the open issues", /\}, \[entityCode, responses, compliantFindings\]\);/.test(page) && !/autoPulled/.test(page) && /const allShown = useMemo\(\(\) => \[\.\.\.allOpenFindings, \.\.\.compliantFindings\]/.test(page) && /all: allShown\.length/.test(page));
 check("pulled-in rows are created compliant + internal, and the report already drops internalOnly rows", /findingType: "compliant",\s*internalOnly: true/.test(store) && /filter\(\(f\) => !f\.internalOnly\)/.test(src("components/ReviewRiskReport.tsx")));
 
 console.log(failures === 0 ? "\nTRIAGE COMBINE OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);

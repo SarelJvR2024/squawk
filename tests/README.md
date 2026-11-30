@@ -94,7 +94,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `reviewreport.test.mjs` | no | 62 |
 | `reporttext.test.mjs` | no | 26 |
 | `triage.test.mjs` | no | 41 |
-| `triagecombine.test.mjs` | no | 40 |
+| `triagecombine.test.mjs` | no | 41 |
 | `dedupe.test.mjs` | no | 33 |
 | `photolibrary.test.mjs` | no | 19 |
 | `standardsmatrix.test.mjs` | no | 17 |
@@ -180,7 +180,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `shared.js` | starts its own | 64 |
 | `a11y.js` | yes | 71 |
 
-**4,789 assertions in total**, every count above verified by running the suite,
+**4,790 assertions in total**, every count above verified by running the suite,
 not by remembering what it used to be. Two in this table were wrong the first
 time that was done; **eight more had gone stale by 2026-09-10, one suite was
 missing from the table entirely, and the total was understated by 223** —

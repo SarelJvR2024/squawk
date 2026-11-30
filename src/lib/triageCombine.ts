@@ -273,3 +273,26 @@ export function planPullIn(input: {
   }
   return plans;
 }
+
+/** THE COMPLIANCE OPTIONS A TRIAGE ROW CAN HAVE — read from the row itself, so
+ *  the filter always agrees with the Type column beside it (Sarel, 30 Nov
+ *  2026: filtering Compliant showed Non-compliance rows, because it had read
+ *  the audit check's own desk verdict instead of the row). */
+export type RowCompliance = "compliant" | "non-compliant" | "observation" | "evidence" | "na" | "notset";
+
+export const ROW_COMPLIANCE_LABEL: Record<RowCompliance, string> = {
+  compliant: "Compliant",
+  "non-compliant": "Non-compliant",
+  observation: "Observation",
+  evidence: "Requires evidence",
+  na: "N/A",
+  notset: "Not set",
+};
+
+export function rowCompliance(f: Pick<Finding, "findingType" | "checkState">): RowCompliance {
+  const t = f.findingType ?? "non-compliance";
+  if (t === "non-compliance") return "non-compliant";
+  if (t === "observation") return "observation";
+  if (t === "needs-evidence") return "evidence";
+  return f.checkState === "discussed" ? "compliant" : f.checkState === "na" ? "na" : "notset";
+}
