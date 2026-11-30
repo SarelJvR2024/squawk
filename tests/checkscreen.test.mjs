@@ -473,6 +473,14 @@ check(
   /sm:w-auto">\s*\n\s*<Btn icon onClick=\{onPrev\} aria-label="Previous">/.test(detail)
 );
 
+check(
+  "a transcribed voice note on a check can be used as an issue OR saved as the check's internal note (appended, never overwriting)",
+  /acceptLabel="Use as an issue"/.test(detail) &&
+    /onAcceptInternal=\{\(text\) =>/.test(detail) &&
+    /internalNote: prev \? `\$\{prev\}\\n\$\{text\.trim\(\)\}` : text\.trim\(\)/.test(detail) &&
+    /data-testid="voice-save-internal"/.test(src("components/Capture.tsx"))
+);
+
 /* ------------------------------------------------------------------ result */
 
 console.log(failures === 0 ? "\nCHECK SCREEN OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);

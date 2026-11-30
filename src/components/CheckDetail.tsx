@@ -1944,6 +1944,14 @@ export default function CheckDetail({
                   setQuickText((q) => (q.trim() ? `${q.trim()} ${text}` : text));
                   onSaved("Written up — press Enter on the issue line to raise it");
                 }}
+                acceptLabel="Use as an issue"
+                /* Not every recording is an issue: keep it as this check's
+                   internal note instead (appended, never overwriting). */
+                onAcceptInternal={(text) => {
+                  const prev = (r.internalNote ?? "").trim();
+                  patch(check.id, { internalNote: prev ? `${prev}\n${text.trim()}` : text.trim() });
+                  onSaved("Saved as an internal note — never printed in any report");
+                }}
               />
             </div>
           )}
