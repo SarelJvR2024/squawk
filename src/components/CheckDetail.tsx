@@ -1574,6 +1574,23 @@ export default function CheckDetail({
               Details…
             </button>
           </form>
+          {checkFindings.length > 0 && (
+            <ul data-testid="raised-issues" className="mt-[8px] flex flex-col gap-[4px]">
+              {checkFindings.map((f) => (
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    onClick={() => setSheet("findings")}
+                    className="flex w-full items-baseline gap-2 rounded-[8px] border px-3 py-[7px] text-left text-[12.5px]"
+                    style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+                  >
+                    <span className="shrink-0 font-mono text-[10.5px]" style={{ color: "var(--ink-4)" }}>{f.id}</span>
+                    <span className="min-w-0 flex-1 truncate">{f.title}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         {/* INTERNAL NOTE — this check's own, for this audit; never printed,
             never synced. See Response.internalNote's own doc comment for why
