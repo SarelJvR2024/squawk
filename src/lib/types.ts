@@ -1228,6 +1228,16 @@ export interface Finding {
    *  route for something urgent enough to act on today; this is a report
    *  tag on an ordinary Finding, set after the fact during classification. */
   safetyTag?: boolean;
+  /** TRIAGE — ONE ROW PER AUDIT CHECK (Sarel, 30 Nov 2026). Notes about the
+   *  same check arrive from three stages — the audit check (desk/interview),
+   *  the evidence review and the walkabout — and triage must show them as ONE
+   *  row. `stages` lists which stages this row now carries (drives the small
+   *  badges), and `combinedNoteKeys` remembers which response/evidence notes
+   *  have already been folded into the description, so a note an auditor
+   *  later deleted from the text is not put back by the next pass. Both are
+   *  optional and absent-means-none, so no migration. */
+  stages?: ("check" | "evidence" | "walk")[];
+  combinedNoteKeys?: string[];
   /** CITE A PROCEDURE — build prompt 9 (Library, 22 Nov 2026). Which ACSA
    *  document(s)/clause(s) this finding is actually about, set explicitly
    *  by whoever classifies it (ReviewRiskPanel's "Procedure" section) —
