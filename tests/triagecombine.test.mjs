@@ -135,6 +135,10 @@ check("a second pass adds nothing until a check's state or notes change", (() =>
 const pg = src("app/(app)/issues/page.tsx");
 check("Triage hands planPullIn the whole check list, and the table tags each row (Discussed / Internal note / Not applicable / Nothing recorded)", /checks: checkRows\(\)/.test(pg) && /CHECK_STATE_LABEL\[f\.checkState\]/.test(src("components/ReviewRiskTable.tsx")) && /discussed: "Discussed – no issues"/.test(src("lib/triageCombine.ts")));
 
+check("pulling in audit-check rows is ONE store write for the whole pass (319 writes made Triage slow and crash), and never creates a second row for a check that already has one", (() => {
+  const body = store.slice(store.indexOf("pullInNotes: (plans) => {"), store.indexOf("undoCombine: (undo) => {"));
+  return (body.match(/(?<![.\w])set\(/g) ?? []).length === 1 && !/get\(\)\.addFinding|get\(\)\.updateFinding/.test(body) && /existing\.get\(p\.checkId\)/.test(body) && /freshCompliant\(\)/.test(page);
+})());
 const types = src("lib/types.ts");
 const rr = src("lib/reviewRisk.ts");
 const cells = src("components/TriageCells.tsx");

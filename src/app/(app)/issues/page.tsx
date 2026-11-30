@@ -693,18 +693,25 @@ function IssuesPageInner() {
       system: c.system ?? "",
       label: `${c.id} — ${(c.requirement || c.question || "").slice(0, 80)}`.trim(),
     }));
+  /** Read from the store at the moment of the pass, not from this render's
+   *  copy, so a pass can never plan against a stale list. */
+  const issueCheckIds = useMemo(() => new Set(entityFindings.map((f) => f.checkId).filter(Boolean) as string[]), [entityFindings]);
+  const freshCompliant = () => {
+    const st = useStore.getState();
+    return st.findings.filter((f) => f.entity === st.entity && f.originVisit === st.visit && !f.deletedAt && f.findingType === "compliant");
+  };
   useEffect(() => {
     const checks = new Map(checksOf(entityCode).map((c) => [c.id, c]));
     const n = pullInNotes(
       planPullIn({
-        compliant: compliantFindings,
+        compliant: freshCompliant(),
         responses,
         checkInfo: (id) => {
           const c = checks.get(id);
           return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
         },
         checks: checkRows(),
-        hasIssue: (id) => entityFindings.some((f) => f.checkId === id),
+        hasIssue: (id) => issueCheckIds.has(id),
       }),
     );
     if (n > 0) say(`Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report`);
@@ -993,7 +1000,7 @@ function IssuesPageInner() {
                         return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
                       },
                       checks: checkRows(),
-                      hasIssue: (id) => entityFindings.some((f) => f.checkId === id),
+                      hasIssue: (id) => issueCheckIds.has(id),
                     }),
                   );
                   say(n > 0 ? `Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report` : "Nothing new to add");
