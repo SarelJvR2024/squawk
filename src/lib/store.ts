@@ -5721,7 +5721,10 @@ export function useDeletedFindings(): Finding[] {
   const all = useStore((s) => s.findings);
   const entity = useStore((s) => s.entity);
   return useMemo(
-    () => all.filter((f) => f.entity === entity && f.deletedAt).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
+    /* Not the originals that triage folded into a combined row: they are
+       soft-deleted so the merge can be undone, but nobody deleted them, and
+       "Deleted 1" after a merge read as if something had been lost. */
+    () => all.filter((f) => f.entity === entity && f.deletedAt && !f.mergedInto).sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0)),
     [all, entity]
   );
 }

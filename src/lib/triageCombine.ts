@@ -179,13 +179,14 @@ export function planCombine(input: {
  * can be read and tidied in Triage but is never an issue, never in a report,
  * never synced as a finding. Idempotent by key, like planCombine. */
 
-export type CheckState = "discussed" | "internal" | "na" | "nc" | "none";
+export type CheckState = "discussed" | "internal" | "na" | "nc" | "evidence" | "none";
 
 export const CHECK_STATE_LABEL: Record<CheckState, string> = {
   discussed: "Discussed – no issues",
   internal: "Internal note",
   na: "Not applicable",
   nc: "Non-compliance – no issue raised yet",
+  evidence: "Requires evidence to verify",
   none: "Nothing recorded",
 };
 
@@ -235,29 +236,36 @@ export function planPullIn(input: {
   for (const { id: checkId, label, info } of visit) {
     if (!info) continue;
     const r = input.responses[checkId];
-    const isNC = r?.compliance === "NC";
     const found: { label: string; text: string }[] = [];
     const add = (lab: string, text: string | undefined) => {
       const t = clean(text);
       if (t) found.push({ label: lab, text: t });
     };
+    /* A problem note (Non-compliance / Requires evidence) is left to the issue
+       row that carries it — but ONLY when there is one. With no issue row for
+       the check, the note would reach triage nowhere (a walkabout "Non-
+       compliant" plus its note was lost exactly this way), so it comes in here. */
+    const issueRow = input.checks ? (input.hasIssue?.(checkId) ?? false) : true;
     if (r) {
       add("Internal note", r.internalNote);
-      if (!bad(r.compliance)) add("Audit check", r.observation);
-      if (!(bad(r.fieldCompliance) || bad(r.siteInspection))) add("Walkabout", r.fieldObservation);
-      if (!bad(r.evidenceVerdict)) add("Evidence review", r.evidenceProves);
+      if (!issueRow || !bad(r.compliance)) add("Audit check", r.observation);
+      if (!issueRow || !(bad(r.fieldCompliance) || bad(r.siteInspection))) add("Walkabout", r.fieldObservation);
+      if (!issueRow || !bad(r.evidenceVerdict)) add("Evidence review", r.evidenceProves);
     }
-    const state: CheckState = isNC
-      ? "nc"
-      : r?.compliance === "C" || r?.fieldCompliance === "C"
-        ? "discussed"
-        : r?.compliance === "N/A"
-          ? "na"
-          : clean(r?.internalNote)
-            ? "internal"
-            : "none";
+    const state: CheckState =
+      r?.compliance === "NC" || r?.fieldCompliance === "NC" || r?.siteInspection === "NC"
+        ? "nc"
+        : r?.compliance === "NV" || r?.fieldCompliance === "NV" || r?.evidenceVerdict === "NV"
+          ? "evidence"
+          : r?.compliance === "C" || r?.fieldCompliance === "C"
+            ? "discussed"
+            : r?.compliance === "N/A"
+              ? "na"
+              : clean(r?.internalNote)
+                ? "internal"
+                : "none";
     if (!input.checks && found.length === 0) continue;
-    if (isNC && input.checks && (input.hasIssue?.(checkId) ?? false) && found.length === 0) continue;
+    if ((state === "nc" || state === "evidence") && issueRow && input.checks && found.length === 0) continue;
     const keep = byCheck.get(checkId) ?? null;
     const had = new Set(keep?.combinedNoteKeys ?? []);
     const notes = found
@@ -302,5 +310,6 @@ export function rowCompliance(f: Pick<Finding, "findingType" | "checkState">): R
   if (t === "observation") return "observation";
   if (t === "needs-evidence") return "evidence";
   if (f.checkState === "nc") return "non-compliant";
+  if (f.checkState === "evidence") return "evidence";
   return f.checkState === "discussed" ? "compliant" : f.checkState === "na" ? "na" : "notset";
 }
