@@ -15,7 +15,7 @@ import {
 import { useMemo } from "react";
 import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
 import { clearAllMedia, delBlob, delBlobs } from "./media";
-import type { CombinePlan } from "./triageCombine";
+import type { CombinePlan, PullPlan } from "./triageCombine";
 
 /** What it takes to take one combineByCheck step back. */
 export type CombineUndo =
@@ -691,6 +691,9 @@ interface State {
    *  and returns what is needed to undo each one. */
   combineByCheck: (plans: CombinePlan[]) => CombineUndo[];
   undoCombine: (undo: CombineUndo[]) => void;
+  /** Create / extend one Compliant (internal) row per audit check from its
+   *  internal and other notes. Returns how many notes were pulled in. */
+  pullInNotes: (plans: PullPlan[]) => number;
   /** Undo the merge recorded at `at` on the kept finding. */
   undoMerge: (keepId: string, at: number) => boolean;
 
@@ -1792,9 +1795,16 @@ export const useStore = create<State>()(
 
         updateFinding: (id, p) =>
           set((s) => ({
-            findings: s.findings.map((f) =>
-              f.id === id ? { ...f, ...p, updatedAt: Date.now() } : f
-            ),
+            findings: s.findings.map((f) => {
+              if (f.id !== id) return f;
+              const next = { ...f, ...p, updatedAt: Date.now() };
+              /* Compliant is never an issue and never in a report: choosing it
+                 makes the note internal; choosing anything else takes it out
+                 of Compliant and puts it back in the reports. */
+              if (p.findingType === "compliant") next.internalOnly = true;
+              else if (p.findingType && f.findingType === "compliant" && p.internalOnly === undefined) next.internalOnly = false;
+              return next;
+            }),
             /* PRIORITY 2 (review redesign) — every other action that
                touches persisted state already stamps lastSavedAt; this one
                had not, which is why the Review screen's own saving/saved/
@@ -1914,6 +1924,43 @@ export const useStore = create<State>()(
             }
           }
           return undo;
+        },
+
+        pullInNotes: (plans) => {
+          let n = 0;
+          for (const p of plans) {
+            if (p.keep) {
+              get().updateFinding(p.keep, { description: p.description, combinedNoteKeys: p.keys });
+            } else {
+              get().addFinding({
+                checkId: p.checkId,
+                discipline: p.discipline,
+                system: p.system,
+                area: "",
+                title: p.title,
+                description: p.description,
+                issueIndex: null,
+                severity: null,
+                likelihood: null,
+                ratingConfirmed: false,
+                rootCause: "",
+                actions: [],
+                actionStatus: "Open",
+                originVisit: get().visit,
+                priorRating: null,
+                suggestedEvent: "",
+                progress: [],
+                adHoc: true,
+                createdBy: get().auditor,
+                attachments: [],
+                findingType: "compliant",
+                internalOnly: true,
+                combinedNoteKeys: p.keys,
+              });
+            }
+            n += p.notes.length;
+          }
+          return n;
         },
 
         undoCombine: (undo) => {
@@ -5621,7 +5668,21 @@ export function useVisitFindings(): Finding[] {
   const entity = useStore((s) => s.entity);
   const visit = useStore((s) => s.visit);
   return useMemo(
-    () => all.filter((f) => f.entity === entity && f.originVisit === visit && !f.deletedAt),
+    () => all.filter((f) => f.entity === entity && f.originVisit === visit && !f.deletedAt && f.findingType !== "compliant"),
+    [all, entity, visit]
+  );
+}
+
+/** COMPLIANT notes at the entity and visit in view (Sarel, 30 Nov 2026): audit
+ *  check notes that are fine — kept for the team, shown only under Triage →
+ *  Compliant, never counted as findings and never in a report or sync. Every
+ *  other findings hook leaves them out so nothing else had to change. */
+export function useCompliantFindings(): Finding[] {
+  const all = useStore((s) => s.findings);
+  const entity = useStore((s) => s.entity);
+  const visit = useStore((s) => s.visit);
+  return useMemo(
+    () => all.filter((f) => f.entity === entity && f.originVisit === visit && !f.deletedAt && f.findingType === "compliant"),
     [all, entity, visit]
   );
 }
@@ -5641,7 +5702,7 @@ export function useDeletedFindings(): Finding[] {
 export function useEntityFindings(): Finding[] {
   const all = useStore((s) => s.findings);
   const entity = useStore((s) => s.entity);
-  return useMemo(() => all.filter((f) => f.entity === entity && !f.deletedAt), [all, entity]);
+  return useMemo(() => all.filter((f) => f.entity === entity && !f.deletedAt && f.findingType !== "compliant"), [all, entity]);
 }
 
 /** Every sync run ever recorded at the entity in view, across all visits,

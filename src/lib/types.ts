@@ -1196,7 +1196,10 @@ export interface Finding {
    *  elsewhere in this file) — that is the CHECK's verification state;
    *  this is the FINDING's own, and a finding can carry one with no
    *  linked check at all (Raise-a-finding, the walk's free-text path). */
-  findingType?: "non-compliance" | "observation" | "needs-evidence";
+  /** "compliant" (Sarel, 30 Nov 2026): not an issue at all — a note on an
+   *  audit check that is fine, kept for the team (always internalOnly, never in
+   *  a report, never synced as a finding). Lives under Triage → Compliant. */
+  findingType?: "non-compliance" | "observation" | "needs-evidence" | "compliant";
   /** CRITICAL — build prompt 8 (Issues screen, 22 Nov 2026): one of the
    *  Issues screen's own count-chip filters ("All, To review, Carried,
    *  Critical, Safety, Closed"). Set during classification (ReviewRiskPanel,

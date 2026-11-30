@@ -36,8 +36,8 @@ const issues = src("src", "app", "(app)", "issues", "page.tsx");
 
 /* ---------- the filter-chip row: six filters, each with a real count ---------- */
 
-check("IssuesFilter is the spec's six values plus Deleted", () => {
-  if (!/type IssuesFilter = "all" \| "toReview" \| "carried" \| "critical" \| "safety" \| "closed" \| "deleted";/.test(issues))
+check("IssuesFilter is the spec's six values plus Compliant (30 Nov 2026) and Deleted", () => {
+  if (!/type IssuesFilter = "all" \| "toReview" \| "carried" \| "critical" \| "safety" \| "closed" \| "compliant" \| "deleted";/.test(issues))
     throw new Error("filter union does not match");
 });
 check("each filter has a label and every label is rendered with its own count, read off issuesCounts", () => {
