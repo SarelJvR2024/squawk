@@ -208,6 +208,30 @@ check(
   "the data stays; only the box to type new ones in went"
 );
 
+/* ---- "Make it an issue" must not clear Response.observation before the
+   replacement issue is actually submitted — found by the standing
+   sync-integrity review: clearing it on the button click lost the text for
+   good (gone from the persisted field and every future sync) the moment the
+   auditor navigated away or a sync ran before Enter was pressed. ---------- */
+
+check(
+  "clicking Make it an issue only stages the text — it does not clear the persisted observation itself",
+  (() => {
+    const onClick = detail.match(/onClick=\{\(\) => \{[\s\S]*?\}\}\s*>\s*\n\s*Make it an issue/)?.[0] ?? "";
+    return !!onClick && /setQuickTextFromObservation\(true\)/.test(onClick) && !/observation:\s*""/.test(onClick);
+  })(),
+  "the clear belongs in the submit handler, once the issue is real — not on the click that only drafts it"
+);
+
+check(
+  "the observation is cleared in the quick-issue form's own onSubmit, once the replacement Finding actually exists, and only when it was staged from one",
+  (() => {
+    const submit = detail.match(/onSubmit=\{[\s\S]*?addFinding\(\{[\s\S]*?\}\);[\s\S]{0,200}/)?.[0] ?? "";
+    return /if \(quickTextFromObservation\) patch\(check\.id, \{ observation: "" \}\)/.test(submit);
+  })(),
+  "clearing unconditionally would wipe an observation that had nothing to do with this submission"
+);
+
 check(
   "THE MIC IS BESIDE THE ISSUE LINE; compose-from-taps and draft-with-AI went with the observation box they wrote into",
   !/aria-label="Compose from taps"/.test(codeOnly) &&
