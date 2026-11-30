@@ -704,6 +704,7 @@ function IssuesPageInner() {
           return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
         },
         checks: checkRows(),
+        hasIssue: (id) => entityFindings.some((f) => f.checkId === id),
       }),
     );
     if (n > 0) say(`Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report`);
@@ -992,6 +993,7 @@ function IssuesPageInner() {
                         return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
                       },
                       checks: checkRows(),
+                      hasIssue: (id) => entityFindings.some((f) => f.checkId === id),
                     }),
                   );
                   say(n > 0 ? `Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report` : "Nothing new to add");
