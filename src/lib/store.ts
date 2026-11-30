@@ -16,6 +16,7 @@ import { useMemo } from "react";
 import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
 import { clearAllMedia, delBlob, delBlobs } from "./media";
 import type {
+  LibraryPhoto,
   AdHocItem,
   ApologyEntry,
   Attachment,
@@ -82,6 +83,7 @@ import {
 import { needsDesk, needsField } from "./verification";
 import { portalIdFor } from "./sites";
 import { nextPhotoRef } from "./photos";
+import { blobHeldElsewhere } from "./photoLibrary";
 import { nextSignatureRef as nextInterviewSignatureRef, patchInvalidatesSignature as interviewPatchInvalidatesSignature } from "./interviews";
 import {
   localDate,
@@ -528,6 +530,33 @@ interface State {
   /** Toolbox talks, one per talk given — TK-003 form 6. Same "one per
    *  occasion" shape as ppeChecks and siteAccessLogs, for the same reason:
    *  two different briefings the same morning are two different records. */
+  /** PHOTO LIBRARY — photographs kept for later, tagged with a discipline and
+   *  an asset system, turned into a finding only if the auditor decides to.
+   *  See LibraryPhoto in types.ts. Flat across the programme. */
+  photoLibrary: LibraryPhoto[];
+  addLibraryPhoto: (
+    m: Omit<Attachment, "id" | "createdAt" | "createdBy" | "ref">,
+    ctx?: { discipline?: string; system?: string; checkId?: string | null }
+  ) => string;
+  updateLibraryPhoto: (
+    id: string,
+    patch: {
+      discipline?: string;
+      system?: string;
+      checkId?: string | null;
+      caption?: string;
+      location?: string;
+      assetName?: string;
+      assetRef?: string;
+    }
+  ) => void;
+  /** Hides it. Nothing is hard-deleted and the file is kept. */
+  removeLibraryPhoto: (id: string) => void;
+  restoreLibraryPhoto: (id: string) => void;
+  /** Attach library photos to a finding that already exists. The finding gets
+   *  its own attachment (its own F-xxxxx_P0n reference) pointing at the same
+   *  stored file; the library photo stays in the library. */
+  attachLibraryPhotos: (findingId: string, photoIds: string[]) => number;
   toolboxTalks: ToolboxTalk[];
   /** Incident / near-miss reports — TK-003 form 5, built against Annexure 1
    *  of the OHS Act. Flat, scoped by entity, one per incident. */
@@ -1256,6 +1285,7 @@ export const useStore = create<State>()(
         ppeChecks: [],
         siteAccessLogs: [],
         toolboxTalks: [],
+        photoLibrary: [],
         incidentReports: [],
         attendanceRegisters: [],
         contacts: [],
@@ -1718,7 +1748,9 @@ export const useStore = create<State>()(
           if (!f) return;
           const existing = f.attachments ?? [];
           const a = existing.find((x) => x.id === attachmentId);
-          if (a?.blobKey) void delBlob(a.blobKey);
+          /* A photograph that came from the photo library shares its file with
+             the library; never free a file another record still points at. */
+          if (a?.blobKey && !blobHeldElsewhere(a.blobKey, get().photoLibrary, get().findings, a.id)) void delBlob(a.blobKey);
           get().updateFinding(id, {
             attachments: existing.filter((x) => x.id !== attachmentId),
           });
@@ -1849,6 +1881,88 @@ export const useStore = create<State>()(
             lastSavedAt: Date.now(),
           }));
           return true;
+        },
+
+        addLibraryPhoto: (m, ctx) => {
+          const id = `LP-${uid().toUpperCase().slice(0, 5)}`;
+          const now = Date.now();
+          set((s) => ({
+            photoLibrary: [
+              ...s.photoLibrary,
+              {
+                id,
+                entity: s.entity,
+                originVisit: s.visit,
+                discipline: ctx?.discipline ?? "",
+                system: ctx?.system ?? "",
+                ...(ctx?.checkId ? { checkId: ctx.checkId } : {}),
+                attachment: { ...m, kind: "photo", id: uid(), createdAt: now, createdBy: s.auditor },
+                createdAt: now,
+                createdBy: s.auditor,
+              },
+            ],
+            lastSavedAt: now,
+          }));
+          return id;
+        },
+
+        updateLibraryPhoto: (id, patch) =>
+          set((s) => ({
+            photoLibrary: s.photoLibrary.map((p) => {
+              if (p.id !== id) return p;
+              const { discipline, system, checkId, ...media } = patch;
+              return {
+                ...p,
+                ...(discipline !== undefined ? { discipline } : {}),
+                ...(system !== undefined ? { system } : {}),
+                ...(checkId !== undefined ? { checkId } : {}),
+                attachment: { ...p.attachment, ...media },
+                updatedAt: Date.now(),
+              };
+            }),
+            lastSavedAt: Date.now(),
+          })),
+
+        removeLibraryPhoto: (id) =>
+          set((s) => ({
+            photoLibrary: s.photoLibrary.map((p) =>
+              p.id === id ? { ...p, deletedAt: Date.now(), deletedBy: s.auditor } : p
+            ),
+            lastSavedAt: Date.now(),
+          })),
+
+        restoreLibraryPhoto: (id) =>
+          set((s) => ({
+            photoLibrary: s.photoLibrary.map((p) => {
+              if (p.id !== id) return p;
+              const { deletedAt: _d, deletedBy: _b, ...rest } = p;
+              void _d;
+              void _b;
+              return rest;
+            }),
+          })),
+
+        attachLibraryPhotos: (findingId, photoIds) => {
+          const st = get();
+          const f = st.findings.find((x) => x.id === findingId && !x.deletedAt);
+          if (!f) return 0;
+          let n = 0;
+          for (const pid of photoIds) {
+            const p = st.photoLibrary.find((x) => x.id === pid && !x.deletedAt);
+            if (!p) continue;
+            /* One library photo is attached to a finding once. */
+            const have = (get().findings.find((x) => x.id === findingId)?.attachments ?? []).some(
+              (a) => a.fromLibraryId === pid
+            );
+            if (have) continue;
+            const { id: _i, createdAt: _c, ref: _r, ...rest } = p.attachment;
+            void _i;
+            void _c;
+            void _r;
+            get().addFindingAttachment(findingId, { ...rest, fromLibraryId: pid, createdBy: st.auditor });
+            n++;
+          }
+          return n;
         },
 
         restoreFinding: (id) =>
@@ -5305,6 +5419,7 @@ export const useStore = create<State>()(
         siteAccessLogs: s.siteAccessLogs,
         toolboxTalks: s.toolboxTalks,
         incidentReports: s.incidentReports,
+        photoLibrary: s.photoLibrary,
         attendanceRegisters: s.attendanceRegisters,
         contacts: s.contacts,
         lastSavedAt: s.lastSavedAt,

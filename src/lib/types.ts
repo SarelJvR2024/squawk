@@ -375,6 +375,11 @@ export interface Attachment {
    *  against, and nothing captured now is wasted. */
   assetName?: string;
   assetRef?: string;
+  /** Set on a photograph that was taken into the PHOTO LIBRARY first and
+   *  attached to this record afterwards: the library photo it came from. The
+   *  bytes (blobKey) are shared with that library photo, which is why a
+   *  library photo's file is never freed while a record still points at it. */
+  fromLibraryId?: string;
   /** Measured elapsed seconds. Absent for a photograph. */
   durationSec?: number;
   /** What was actually said, verbatim — typed by the auditor, heard by the
@@ -1010,6 +1015,40 @@ export interface PendingLabelFix {
   values: Record<string, unknown>;
   why: string;
   recordedAt: number;
+}
+
+/** A PHOTOGRAPH TAKEN AND KEPT, NOT YET A FINDING.
+ *
+ *  Sarel (28 Nov 2026): "there might be instances where you just want to take
+ *  a photo, but it's not necessarily non-compliance... later on decide if you
+ *  want to actually upload it as a non-compliance observation... still link it
+ *  to a discipline and to an asset system." A library photo is that: an
+ *  image with a caption, a place, a discipline and an asset system, held for
+ *  the audit it was taken at, and attached to a finding when (and if) the
+ *  auditor decides it is one.
+ *
+ *  Flat across the programme and tagged with its own entity and originVisit,
+ *  the same way findings and hazards are. Discipline is "" until chosen:
+ *  taking the photo must never be blocked on classifying it. Nothing is
+ *  hard-deleted — `deletedAt` hides it. Whether it has been used is DERIVED
+ *  from the findings (Attachment.fromLibraryId), never stored here, so it can
+ *  not drift from what the findings actually hold. */
+export interface LibraryPhoto {
+  id: string;
+  entity: string;
+  originVisit: string;
+  discipline: string;
+  system: string;
+  /** The check-point it was taken against, if it was taken from one. */
+  checkId?: string | null;
+  /** The image itself — kind "photo", with its blobKey, thumbnail, caption,
+   *  place and time. */
+  attachment: Attachment;
+  createdAt: number;
+  createdBy: string;
+  updatedAt?: number;
+  deletedAt?: number;
+  deletedBy?: string;
 }
 
 export interface Finding {

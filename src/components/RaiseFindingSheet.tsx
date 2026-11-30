@@ -9,7 +9,8 @@ import DisciplineChips from "@/components/DisciplineChips";
 import { adhocTranscriptContext, assist, useAssistAvailable } from "@/lib/assist";
 import { checksAt, disciplinesAt, systemsOf, useEntityCode, useStore } from "@/lib/store";
 import { portalIdFor } from "@/lib/sites";
-import type { Attachment } from "@/lib/types";
+import PhotoLibraryPicker from "@/components/PhotoLibraryPicker";
+import type { Attachment, LibraryPhoto } from "@/lib/types";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -55,6 +56,22 @@ export function carryMediaToRaiseForm(m: Omit<Attachment, "id" | "createdAt" | "
   carriedMedia = [...carriedMedia, m];
 }
 
+/** Hand-off from the Photo library screen: "Raise a finding" on a library
+ *  photograph opens this form with that photograph already attached (and its
+ *  discipline and asset system already chosen). Same module-level slot as
+ *  carriedMedia above, for the same reason. */
+let carriedLibraryIds: string[] = [];
+export function carryLibraryPhotosToRaiseForm(ids: string[]) {
+  carriedLibraryIds = [...carriedLibraryIds, ...ids];
+}
+
+/** A library photograph as the pending attachment this form holds: its own
+ *  attachment with `fromLibraryId`, which is what stops the file being freed
+ *  when it is taken off the form again. */
+function pendingFromLibrary(p: LibraryPhoto, auditor: string): Attachment {
+  return { ...p.attachment, fromLibraryId: p.id, createdBy: auditor, id: uid(), createdAt: Date.now() };
+}
+
 export default function RaiseFindingSheet({
   open,
   onClose,
@@ -81,6 +98,9 @@ export default function RaiseFindingSheet({
   const visitId = useStore((s) => s.visit);
   const addFinding = useStore((s) => s.addFinding);
   const addFindingAttachment = useStore((s) => s.addFindingAttachment);
+  const attachLibraryPhotos = useStore((s) => s.attachLibraryPhotos);
+  const photoLibrary = useStore((s) => s.photoLibrary);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const aiOn = useAssistAvailable();
 
   const disciplines = useMemo(() => disciplinesAt(entityCode), [entityCode]);
@@ -123,6 +143,18 @@ export default function RaiseFindingSheet({
         ...cur,
         ...taken.map((m) => ({ ...m, createdBy: auditor, id: uid(), createdAt: Date.now() }) as Attachment),
       ]);
+    }
+    if (carriedLibraryIds.length > 0) {
+      const ids = carriedLibraryIds;
+      carriedLibraryIds = [];
+      const taken = photoLibrary.filter((p) => ids.includes(p.id) && !p.deletedAt);
+      setPendingAttachments((cur) => [...cur, ...taken.map((p) => pendingFromLibrary(p, auditor))]);
+      /* The photograph already knows its discipline and system; use them as
+         the starting point, still editable. */
+      const first = taken[0];
+      if (first?.discipline) setDiscipline(first.discipline);
+      if (first?.system) setSystem(first.system);
+      if (first?.checkId) setCheckId(first.checkId);
     }
     if (presetDiscipline) setDiscipline(presetDiscipline);
     if (presetSystem) setSystem(presetSystem);
@@ -196,7 +228,7 @@ export default function RaiseFindingSheet({
     /* Never assigned anywhere, so never recorded anywhere else — the same
        forgetting AddItemSheet gives a capture that never becomes a real
        item. */
-    for (const a of pendingAttachments) void forgetMedia(a.blobKey);
+    for (const a of pendingAttachments) if (!a.fromLibraryId) void forgetMedia(a.blobKey);
     reset();
     onClose();
   };
@@ -244,11 +276,16 @@ export default function RaiseFindingSheet({
        Finding.attachments' own doc comment. addFindingAttachment generates
        each photo's own F-xxxxx_P01 reference the same way addAttachment
        always has for a check-point photo. */
+    const fromLibrary: string[] = [];
     for (const { id: _pid, createdAt: _pc, ...rest } of pendingAttachments) {
       void _pid;
       void _pc;
-      addFindingAttachment(id, rest);
+      if (rest.fromLibraryId) fromLibrary.push(rest.fromLibraryId);
+      else addFindingAttachment(id, rest);
     }
+    /* Library photographs are attached by the store, which gives each its own
+       reference on this finding and keeps the library's copy. */
+    if (fromLibrary.length > 0) attachLibraryPhotos(id, fromLibrary);
     onSaved?.(id, `${id} raised${checkId ? "" : " — not tied to a check-point"}`);
     reset();
     onClose();
@@ -310,7 +347,31 @@ export default function RaiseFindingSheet({
             setPendingAttachments((cur) => [...cur, { ...m, createdBy: auditor, id: uid(), createdAt: Date.now() }]);
           }}
         />
+        {/* THE APP'S OWN PHOTO LIBRARY: photographs taken earlier with no
+            finding behind them (More → Photo library, or the + button). */}
+        <Btn
+          className="min-h-[60px] flex-1 justify-center text-[13px] font-semibold"
+          onClick={() => setPickerOpen(true)}
+          data-testid="from-photo-library"
+        >
+          From photo library
+        </Btn>
       </div>
+      <PhotoLibraryPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        discipline={discipline}
+        system={system}
+        alreadyPicked={pendingAttachments.map((a) => a.fromLibraryId).filter((x): x is string => !!x)}
+        onPick={(picked) => {
+          setPendingAttachments((cur) => [...cur, ...picked.map((p) => pendingFromLibrary(p, auditor))]);
+          /* Start the form from the photograph's own discipline and system when
+             nothing has been chosen yet. */
+          const first = picked[0];
+          if (first && !discipline && first.discipline) setDiscipline(first.discipline);
+          if (first && !system && first.system) setSystem(first.system);
+        }}
+      />
       {pendingAttachments.length > 0 && (
         <div className="mt-2.5">
           <AttachmentStrip
@@ -318,7 +379,7 @@ export default function RaiseFindingSheet({
             thumbSize={40}
             onRemove={(id) => {
               const a = pendingAttachments.find((x) => x.id === id);
-              if (a) void forgetMedia(a.blobKey);
+              if (a && !a.fromLibraryId) void forgetMedia(a.blobKey);
               setPendingAttachments((cur) => cur.filter((x) => x.id !== id));
             }}
             onUpdate={(id, p) =>
