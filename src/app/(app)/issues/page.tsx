@@ -390,7 +390,7 @@ function IssuesRiskView({
     critical: "No issues tagged Critical.",
     safety: "No issues tagged Safety.",
     closed: "Nothing closed yet.",
-    compliant: "No compliant notes yet. Use \"Pull in notes\" to bring in every audit check's internal and other notes.",
+    compliant: "No audit checks here yet. Use \"Pull in notes\" to give every audit check a row.",
     deleted: "Nothing deleted.",
   };
 
@@ -691,6 +691,14 @@ function IssuesPageInner() {
      per visit, so nobody has to find the button first. Safe to repeat: notes
      already pulled in are remembered per check and skipped. The button stays
      for a manual re-run. They remain internal and never reach a report. */
+  /** Every audit check at this site, for the one-row-per-check Compliant list. */
+  const checkRows = () =>
+    checksOf(entityCode).map((c) => ({
+      id: c.id,
+      discipline: c.discipline,
+      system: c.system ?? "",
+      label: `${c.id} — ${(c.requirement || c.question || "").slice(0, 80)}`.trim(),
+    }));
   const autoPulled = useRef<string | null>(null);
   useEffect(() => {
     if (!issuesFilters.includes("compliant") || autoPulled.current === entityCode) return;
@@ -704,9 +712,10 @@ function IssuesPageInner() {
           const c = checks.get(id);
           return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
         },
+        checks: checkRows(),
       }),
     );
-    if (n > 0) say(`Pulled in ${n} note${n === 1 ? "" : "s"} as internal, compliant rows — not in any report`);
+    if (n > 0) say(`Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [issuesFilters, entityCode]);
 
@@ -977,7 +986,7 @@ function IssuesPageInner() {
               <Btn
                 className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
                 data-testid="pull-in-notes"
-                title="Bring in every audit check's internal note, and the desk / walkabout / evidence notes on checks that are fine, as internal Compliant rows. They stay out of every report."
+                title="Give every audit check a row here (except Non-compliance ones, which are issues): discussed with no issues, internal note only, not applicable, or nothing recorded, with the desk / walkabout / evidence notes. Internal only; nothing here goes in a report and no compliance is set."
                 onClick={() => {
                   const checks = new Map(checksOf(entityCode).map((c) => [c.id, c]));
                   const n = pullInNotes(
@@ -988,9 +997,10 @@ function IssuesPageInner() {
                         const c = checks.get(id);
                         return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
                       },
+                      checks: checkRows(),
                     }),
                   );
-                  say(n > 0 ? `Pulled in ${n} note${n === 1 ? "" : "s"} as internal, compliant rows — not in any report` : "Nothing new to pull in");
+                  say(n > 0 ? `Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report` : "Nothing new to add");
                 }}
               >
                 Pull in notes

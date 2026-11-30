@@ -692,7 +692,7 @@ interface State {
   combineByCheck: (plans: CombinePlan[]) => CombineUndo[];
   undoCombine: (undo: CombineUndo[]) => void;
   /** Create / extend one Compliant (internal) row per audit check from its
-   *  internal and other notes. Returns how many notes were pulled in. */
+   *  internal and other notes. Returns how many audit-check rows were created or updated. */
   pullInNotes: (plans: PullPlan[]) => number;
   /** Undo the merge recorded at `at` on the kept finding. */
   undoMerge: (keepId: string, at: number) => boolean;
@@ -1930,7 +1930,7 @@ export const useStore = create<State>()(
           let n = 0;
           for (const p of plans) {
             if (p.keep) {
-              get().updateFinding(p.keep, { description: p.description, combinedNoteKeys: p.keys });
+              get().updateFinding(p.keep, { description: p.description, combinedNoteKeys: p.keys, checkState: p.state });
             } else {
               get().addFinding({
                 checkId: p.checkId,
@@ -1956,9 +1956,10 @@ export const useStore = create<State>()(
                 findingType: "compliant",
                 internalOnly: true,
                 combinedNoteKeys: p.keys,
+                checkState: p.state,
               });
             }
-            n += p.notes.length;
+            n += 1;
           }
           return n;
         },

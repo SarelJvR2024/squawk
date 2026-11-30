@@ -1241,6 +1241,10 @@ export interface Finding {
    *  optional and absent-means-none, so no migration. */
   stages?: ("check" | "evidence" | "walk")[];
   combinedNoteKeys?: string[];
+  /** On a Compliant triage row: where the audit check stands — discussed with
+   *  no issues, only an internal note, not applicable, or nothing recorded.
+   *  Read from the check, shown as a tag, never written back to it. */
+  checkState?: "discussed" | "internal" | "na" | "none";
   /** CITE A PROCEDURE — build prompt 9 (Library, 22 Nov 2026). Which ACSA
    *  document(s)/clause(s) this finding is actually about, set explicitly
    *  by whoever classifies it (ReviewRiskPanel's "Procedure" section) —
