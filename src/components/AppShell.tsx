@@ -233,6 +233,9 @@ const OFF_NAV: Record<string, string> = {
      only, like Setup above; reached from the MoreItem below and from the
      deep links in AcsaRequirementPanel/ReviewRiskPanel/ReviewRiskTable. */
   "/library": "Library",
+  /* PHOTO LIBRARY — photographs kept without raising a finding. More-menu
+     only; Raise a finding also picks from it. */
+  "/photos": "Photo library",
 };
 
 /** Hidden for now — Sarel, 5 October 2026: official O.R. Tambo work has
@@ -1181,6 +1184,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                       hint="ACSA's procedures, as reference"
                       selected={pathname === "/library"}
                       onClick={() => { setMore(false); router.push("/library"); }}
+                    />
+                    <MoreItem
+                      icon={<IconCamera width={14} height={14} />}
+                      label="Photo library"
+                      hint="Keep photographs now, raise a finding from them later"
+                      selected={pathname === "/photos"}
+                      onClick={() => { setMore(false); router.push("/photos"); }}
                     />
                     <MoreItem
                       icon={<IconPlus width={14} height={14} />}
