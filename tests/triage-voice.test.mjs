@@ -18,7 +18,7 @@ check("a note with no transcript gets its own Transcribe button", /data-testid="
 check("a check's note is saved through updateAttachment, a finding's through updateFindingAttachment", /updateAttachment\(o\.checkId/.test(comp) && /updateFindingAttachment\(o\.id/.test(comp));
 check("a recording with no stored audio is labelled, not given a button", /no audio stored/.test(comp) && /!a\.unavailable/.test(comp));
 check("transcripts are stored verbatim, source 'service'", /transcriptSource: "service"/.test(comp));
-check("the table renders the voice notes under the finding text", /<CheckVoiceNotes f=\{f\} chk=\{chk\}/.test(table));
+check("the table renders the voice notes under the finding text", /<CheckVoiceNotes f=\{f\} chk=\{voiceOwner/.test(table));
 check("the Triage toolbar has a bulk transcribe button over the rows in view", /<TranscribeAllVoiceNotes rows=\{riskViewFindings\}/.test(page) && /data-testid="transcribe-all"/.test(comp));
 check("bulk counts each recording once", /seen\.has\(n\.a\.id\)/.test(comp));
 check("bulk has a double-fire guard", /guard\.current/.test(comp));
@@ -35,5 +35,6 @@ check("Triage icons read progress fields (interviewDone, fieldDoneAt, evidence i
 check("the open Evidence list and a half-typed request are remembered for the tab, so they cannot vanish", /readDraft\(`sheet\./.test(detail) && /evreq\./.test(src("components", "CheckStandardsSheets.tsx")) && /sessionStorage/.test(src("lib", "sessionDraft.ts")));
 check("the detailed note shows under the heading in the Triage Finding column and as its own paragraph in the report", /data-testid="finding-note"/.test(table) && /data-testid="report-finding-note"/.test(src("components", "ReviewRiskReport.tsx")));
 check("Export list produces an .xlsx workbook, not a CSV", /function exportFindingsXlsx/.test(page) && /downloadWorkbook\(/.test(page) && !/text\/csv/.test(page));
+check("a check's voice notes show once per check, not on every row that points at it", /voiceOwner/.test(table) && /m\.set\(f\.checkId, f\.id\)/.test(table));
 if (failures) { console.log(`\n${failures} FAILED`); process.exit(1); }
 console.log("\nTRIAGE VOICE OK");

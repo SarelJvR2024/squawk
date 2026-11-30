@@ -237,6 +237,17 @@ export default function ReviewRiskTable({
     });
   }, [findings, fx]);
 
+  /* A check's voice notes belong to the CHECK, not to each row that points at
+     it. Without this the same recording showed twice (the audit-check row and the
+     issue raised on it). They show once: on the check's own compliant row when
+     there is one in view, otherwise on the first row for that check. */
+  const voiceOwner = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const f of visible) if (f.checkId && f.findingType === "compliant") m.set(f.checkId, f.id);
+    for (const f of visible) if (f.checkId && !m.has(f.checkId)) m.set(f.checkId, f.id);
+    return m;
+  }, [visible]);
+
   /* Rows mounted: reset to the first page whenever a filter changes (React's
      "adjust state while rendering" pattern, not an effect). */
   const [shown, setShown] = useState(PAGE_SIZE_INITIAL);
@@ -687,7 +698,7 @@ export default function ReviewRiskTable({
                         </button>
                       )}
                     </div>
-                    <CheckVoiceNotes f={f} chk={chk} />
+                    <CheckVoiceNotes f={f} chk={voiceOwner.get(f.checkId ?? "") === f.id ? chk : undefined} />
                     <div className="mt-[3px] flex flex-wrap items-center gap-[3px]" onClick={(e) => e.stopPropagation()}>
                       <TagsMenu f={f} onChange={(patch) => onChange(f.id, patch)} />
                     </div>
