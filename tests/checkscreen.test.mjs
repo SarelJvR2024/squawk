@@ -332,7 +332,7 @@ check(
 
 check(
   "Issues shows a row even at zero, not a tab that only exists once there is something in it",
-  /No issues/.test(codeOnly) && /checkFindings\.length > 0/.test(codeOnly),
+  /none yet/.test(codeOnly) && /checkFindings\.length > 0/.test(codeOnly),
   "a row that disappears at zero looks like it was never built"
 );
 
@@ -433,16 +433,24 @@ check(
   /data-testid="check-toolbar"/.test(detail) && /flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail) && !/REFERENCE ROW — always shown/.test(detail)
 );
 check(
-  "Issues and Capture finding are the fourth cell of the Interview / Evidence / Walk strip (four across from xl), not a row of their own",
-  /md:grid-cols-2 xl:grid-cols-4/.test(detail) && !/min-h-\[40px\] w-full items-center justify-between gap-2 border-b px-5 py-\[7px\]/.test(detail)
+  "Interview / Evidence / Walk hug their content in one wrapping row (no wide empty gaps) and the strip cannot be squashed on a short window",
+  /md:flex-row md:flex-wrap md:items-center/.test(detail) && /flex shrink-0 flex-col gap-x-7/.test(detail) && /flex shrink-0 flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail)
+);
+check(
+  "an issue is typed in place: Enter raises it on this check as Non-compliance or Observation, no Add tap and no sheet first, and Details… still opens the full capture sheet",
+  /data-testid="quick-issue-input"/.test(detail) && /<form[\s\S]{0,200}onSubmit/.test(detail) && /findingType: quickType/.test(detail) && /checkId: check\.id/.test(detail) && /Details…/.test(detail) && /Non-compliance[\s\S]{0,40}Observation|"observation", "Observation"/.test(detail)
+);
+check(
+  "the Issues line and the internal note share one row from lg, and the raised issues are counted beside the line rather than hidden behind it",
+  /lg:grid-cols-2/.test(detail) && /\{checkFindings\.length\} raised/.test(detail)
 );
 check(
   "the internal note is one line at rest and opens to three on focus, beside its label, instead of a 70px box on every check",
-  /rows=\{1\}/.test(detail) && /focus:h-\[84px\]/.test(detail)
+  /rows=\{1\}/.test(detail) && /focus:h-\[96px\]/.test(detail)
 );
 check(
   "from lg the Observation block fills the leftover height of the screen and its box grows with it, so a long comment scrolls inside the box instead of being squeezed out",
-  /lg:max-h-none lg:min-h-\[300px\] lg:flex-1/.test(detail) && /lg:h-full lg:max-h-none lg:min-h-\[140px\]/.test(detail)
+  /lg:max-h-none lg:min-h-\[220px\] lg:flex-1/.test(detail) && /lg:h-full lg:max-h-none lg:min-h-\[140px\]/.test(detail)
 );
 check(
   "Previous and Next check sit on the same row as the four answers from sm up",

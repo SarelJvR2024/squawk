@@ -121,7 +121,7 @@ export const STATUSES: {
   {
     key: "C",
     hotkey: "1",
-    label: "Discussed",
+    label: "Discussed – no issues",
     short: "C",
     Icon: IconCheck,
     tone: "good",
@@ -368,6 +368,11 @@ export default function CheckDetail({
     flaggedForField: false,
   };
   const auditor = useStore((s) => s.auditor);
+  const addFinding = useStore((s) => s.addFinding);
+  const visitId = useStore((s) => s.visit);
+  /* QUICK ISSUE — the line in the Issues row. Type, press Enter, done. */
+  const [quickText, setQuickText] = useState("");
+  const [quickType, setQuickType] = useState<"non-compliance" | "observation">("non-compliance");
   const setCompliance = useStore((s) => s.setCompliance);
   const setWalkabout = useStore((s) => s.setWalkabout);
   /* Which of interview / evidence / walk this check needs — set in Setup.
@@ -1327,7 +1332,7 @@ export default function CheckDetail({
           the observation box); they are the same seven Sheets, now one
           compact line that scrolls sideways on a phone rather than wrapping. */}
       <div
-        className="no-scrollbar flex flex-nowrap items-center gap-[5px] overflow-x-auto border-b px-5 py-[5px] [&>*]:shrink-0"
+        className="no-scrollbar flex shrink-0 flex-nowrap items-center gap-[5px] overflow-x-auto border-b px-5 py-[5px] [&>*]:shrink-0"
         style={{ borderColor: "var(--line)", background: "var(--panel)" }}
         data-testid="check-toolbar"
       >
@@ -1368,9 +1373,9 @@ export default function CheckDetail({
           exact body rather than rebuilding it. */}
       {/* One row on a wide screen, three side by side, instead of three full-width
             rows each leaving the middle empty; stacked on a phone. */}
-      <div className="grid grid-cols-1 gap-x-5 gap-y-0 border-b px-5 py-[3px] md:grid-cols-2 xl:grid-cols-4" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
+      <div className="flex shrink-0 flex-col gap-x-7 gap-y-0 border-b px-5 py-[3px] md:flex-row md:flex-wrap md:items-center" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
         {channels.interview && (
-          <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
+          <div className="flex min-h-[36px] items-center justify-between gap-3 py-[3px] md:justify-start">
             <span className="text-[12.5px] font-semibold">Interview</span>
             <div className="flex items-center gap-[6px]">
               <button
@@ -1396,11 +1401,11 @@ export default function CheckDetail({
           </div>
         )}
         {channels.evidence && (
-          <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
+          <div className="flex min-h-[36px] items-center justify-between gap-3 py-[3px] md:justify-start">
             <button
               type="button"
               onClick={() => setSheet("evidenceStatus")}
-              className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+              className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left md:flex-none"
             >
               <span className="min-w-0">
                 <span className="text-[12.5px] font-semibold">Evidence</span>
@@ -1451,11 +1456,11 @@ export default function CheckDetail({
           </div>
         )}
         {channels.walk && (
-          <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
+          <div className="flex min-h-[36px] items-center justify-between gap-3 py-[3px] md:justify-start">
             <button
               type="button"
               onClick={() => setSheet("walkabout")}
-              className="flex flex-1 items-center gap-2 text-left"
+              className="flex flex-1 items-center gap-2 text-left md:flex-none"
             >
               <span className="text-[12.5px] font-semibold">Walk</span>
               {photos > 0 && (
@@ -1484,65 +1489,134 @@ export default function CheckDetail({
             </div>
           </div>
         )}
-        {/* ISSUES — "Open issues on this check shown as a row" (build prompt 3),
-            now the fourth cell of the status strip rather than a row of its own
-            (28 Nov 2026): shown even at zero, with Capture finding beside it. */}
-        <div className="flex min-h-[36px] items-center justify-between gap-2 py-[3px]">
-          <button
-          type="button"
-          onClick={() => checkFindings.length > 0 && setSheet("findings")}
-          disabled={checkFindings.length === 0}
-          className="flex min-h-[32px] flex-1 items-center justify-between gap-2 text-left disabled:opacity-60"
-        >
-          <span className="text-[12.5px] font-semibold">Issues</span>
-          {checkFindings.length > 0 ? (
-            <span className="flex items-center gap-[6px] font-mono text-[11px]" style={{ color: "var(--ink-3)" }}>
-              {checkFindings.length} issue{checkFindings.length > 1 ? "s" : ""}
-              <Pill tone="warn">Open</Pill>
-            </span>
-          ) : (
-            <span className="font-mono text-[11px]" style={{ color: "var(--ink-4)" }}>
-              No issues
-            </span>
-          )}
-        </button>
-        {/* Capture a finding against THIS check, right here: the same sheet the
-            + menu's "Issue" opens, already carrying this check, its system and
-            its discipline. */}
-        <button
-          type="button"
-          onClick={() => setRaiseOpen(true)}
-          className="shrink-0 rounded-[8px] border px-3 py-[6px] text-[11.5px] font-semibold"
-          style={{ borderColor: "var(--acc)", color: "var(--acc)", background: "var(--panel)" }}
-          aria-label="Capture a finding for this check"
-          data-testid="capture-finding"
-        >
-          + Capture finding
-        </button>
-        </div>
       </div>
 
-      {/* INTERNAL NOTE — this check's own, for this audit; never printed,
-          never synced. See Response.internalNote's own doc comment for why
-          this sits beside, not instead of, the asset-system-wide internal
-          note (still reachable under "More"). */}
-      <div className="flex items-start gap-3 border-b px-5 py-[6px]" style={{ borderColor: "var(--line)" }}>
-        <div className="flex w-[86px] shrink-0 items-center gap-[5px] pt-[8px] text-[10.5px] leading-[1.2] font-semibold sm:w-[170px]" style={{ color: "var(--ink-3)" }}>
-          <IconInfo width={12} height={12} className="shrink-0" />
-          <span className="sm:hidden">Internal note</span>
-          <span className="hidden sm:inline">Internal note — never printed in any report</span>
+      {/* ISSUES, TYPED IN PLACE — Sarel, 30 Nov 2026: "it should be quick to add
+          an issue without clicking add." The line is always there: type what you
+          saw, press Enter, and it is a finding on this check (Non-compliance or
+          Observation, whichever is selected) — no sheet, no Add tap first. The
+          issues already raised show as chips beside it so nothing is hidden
+          behind a count; "Details" still opens the full capture sheet for
+          photos, rating and root cause. Beside it, from lg, the internal note,
+          so the two short boxes share one row instead of two. */}
+      <div className="grid shrink-0 grid-cols-1 gap-x-5 gap-y-2 border-b px-5 py-[8px] lg:grid-cols-2" style={{ borderColor: "var(--line)" }}>
+        <div data-testid="quick-issue" className="min-w-0">
+          <div className="mb-[4px] flex flex-wrap items-center gap-[6px]">
+            <span className="text-[12.5px] font-semibold">Issues</span>
+            {checkFindings.length > 0 ? (
+              <button type="button" onClick={() => setSheet("findings")} className="flex items-center gap-[5px] font-mono text-[11px]" style={{ color: "var(--ink-3)" }}>
+                {checkFindings.length} raised
+                <Pill tone="warn">Open</Pill>
+              </button>
+            ) : (
+              <span className="font-mono text-[11px]" style={{ color: "var(--ink-4)" }}>
+                none yet
+              </span>
+            )}
+            <span className="ml-auto flex items-center gap-[4px]" role="radiogroup" aria-label="Type of issue">
+              {(
+                [
+                  ["non-compliance", "Non-compliance"],
+                  ["observation", "Observation"],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={quickType === k}
+                  onClick={() => setQuickType(k)}
+                  className="rounded-full border px-[9px] py-[4px] text-[10.5px] font-semibold"
+                  style={
+                    quickType === k
+                      ? { background: "var(--acc-bg)", borderColor: "var(--acc)", color: "var(--acc)" }
+                      : { background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-3)" }
+                  }
+                >
+                  {label}
+                </button>
+              ))}
+            </span>
+          </div>
+          <form
+            className="flex items-center gap-[6px]"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const t = quickText.trim();
+              if (!t) return;
+              const id = addFinding({
+                checkId: check.id,
+                discipline: check.discipline,
+                system: check.system ?? "",
+                area: "",
+                title: t,
+                description: t,
+                issueIndex: null,
+                severity: null,
+                likelihood: null,
+                ratingConfirmed: false,
+                rootCause: "",
+                actions: [],
+                actionStatus: "Open",
+                originVisit: visitId,
+                priorRating: null,
+                suggestedEvent: "",
+                progress: [],
+                adHoc: true,
+                createdBy: auditor,
+                attachments: [],
+                findingType: quickType,
+              });
+              setQuickText("");
+              onSaved(`${id} raised on ${portalId}`);
+            }}
+          >
+            <input
+              value={quickText}
+              onChange={(e) => setQuickText(e.target.value)}
+              placeholder="Type an issue and press Enter"
+              aria-label="Add an issue to this check"
+              data-testid="quick-issue-input"
+              enterKeyHint="done"
+              className="min-h-[38px] min-w-0 flex-1 rounded-[9px] border px-3 text-[12.5px] outline-none focus:border-[var(--acc)]"
+              style={{ background: "var(--focus-surface)", borderColor: "var(--line-2)" }}
+            />
+            <Btn type="submit" variant="primary" disabled={!quickText.trim()} className="min-h-[38px]! px-3! py-1! text-[11.5px]">
+              Add
+            </Btn>
+            <button
+              type="button"
+              onClick={() => setRaiseOpen(true)}
+              className="shrink-0 rounded-[8px] border px-2.5 py-[8px] text-[11px] font-semibold"
+              style={{ borderColor: "var(--line-2)", color: "var(--ink-2)", background: "var(--panel)" }}
+              aria-label="Capture a finding with photos and details"
+              data-testid="capture-finding"
+            >
+              Details…
+            </button>
+          </form>
         </div>
-        {/* ONE LINE AT REST, THREE LINES WHEN YOU CLICK IN: the note is for the
-            team and used to hold a 70px box open on every check. */}
-        <textarea
-          value={r.internalNote ?? ""}
-          onChange={(e) => patch(check.id, { internalNote: e.target.value })}
-          rows={1}
-          aria-label="Internal note for this check"
-          placeholder="A note for the team, this audit only"
-          className="h-[34px] min-w-0 flex-1 resize-none rounded-[8px] border px-3 py-[6px] text-[12.5px] leading-[1.45] transition-[height] focus:h-[84px]"
-          style={{ background: "var(--bg)", borderColor: "var(--line-2)" }}
-        />
+        {/* INTERNAL NOTE — this check's own, for this audit; never printed,
+            never synced. See Response.internalNote's own doc comment for why
+            this sits beside, not instead of, the asset-system-wide internal
+            note (still reachable under "More"). One line at rest, taller when
+            you click in. */}
+        <div className="min-w-0">
+          <div className="mb-[4px] flex items-center gap-[5px] text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>
+            <IconInfo width={12} height={12} className="shrink-0" />
+            <span className="sm:hidden">Internal note</span>
+            <span className="hidden sm:inline">Internal note — never printed in any report</span>
+          </div>
+          <textarea
+            value={r.internalNote ?? ""}
+            onChange={(e) => patch(check.id, { internalNote: e.target.value })}
+            rows={1}
+            aria-label="Internal note for this check"
+            placeholder="A note for the team, this audit only"
+            className="h-[38px] w-full resize-none rounded-[9px] border px-3 py-[8px] text-[12.5px] leading-[1.45] transition-[height] focus:h-[96px]"
+            style={{ background: "var(--focus-surface)", borderColor: "var(--line-2)" }}
+          />
+        </div>
       </div>
 
       {/* EVERY TAB THE OLD STRIP CARRIED, STILL REACHABLE — now as Sheets,
@@ -1780,7 +1854,7 @@ export default function CheckDetail({
            reference panel, where the Observation block's own
            lg:overflow-y-auto does the scrolling at that width instead —
            this rule must not fight that one. */
-        className="sticky bottom-0 z-[7] flex min-h-0 max-h-[25vh] flex-col overflow-hidden has-[.obs-pane:focus-within]:max-h-[70vh] lg:max-h-none lg:min-h-[300px] lg:flex-1 lg:has-[.obs-pane:focus-within]:max-h-none"
+        className="sticky bottom-0 z-[7] flex min-h-0 max-h-[25vh] flex-col overflow-hidden has-[.obs-pane:focus-within]:max-h-[70vh] lg:max-h-none lg:min-h-[220px] lg:flex-1 lg:has-[.obs-pane:focus-within]:max-h-none"
         style={{
           background: "var(--panel)",
           boxShadow: "0 -6px 18px -10px rgba(22,16,40,.2)",

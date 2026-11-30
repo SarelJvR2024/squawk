@@ -151,7 +151,7 @@ ok(
    used to mean something else. */
 ok(
   "NON-COMPLIANCE IS STILL KEY 2, and the new NV verdict claims 6, never the retired 4/5",
-  /hotkey: "1",[\s\S]{0,200}label: "Discussed",/.test(detail) &&
+  /hotkey: "1",[\s\S]{0,200}label: "Discussed – no issues",/.test(detail) &&
     /hotkey: "2",[\s\S]{0,80}label: "Non-compliance"/.test(detail) &&
     /hotkey: "3",[\s\S]{0,80}label: "Not applicable"/.test(detail) &&
     !/hotkey: "4"/.test(detail) &&
