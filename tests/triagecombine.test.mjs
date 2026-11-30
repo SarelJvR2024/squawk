@@ -110,9 +110,11 @@ check("pulling in twice adds nothing; a new note extends the same row", (() => {
 /* ---- EVERY AUDIT CHECK GETS A ROW (30 Nov 2026) ---- */
 const CHK = (id) => ({ id, discipline: "Electrical", system: "S", label: `${id} — requirement` });
 const allChecks = (responses, compliant = []) => planPullIn({ compliant, responses, checkInfo: info, checks: ["C1", "C2", "C3", "C4", "C5"].map(CHK) });
-check("with the check list given, EVERY check gets a row, whatever was recorded — except Non-compliance ones with nothing to say", (() => {
-  const p = allChecks({ C2: R({ compliance: "C" }), C3: R({ compliance: "NC" }), C4: R({ compliance: "N/A" }) });
-  return p.length === 4 && !p.some((x) => x.checkId === "C3") && p.find((x) => x.checkId === "C1").state === "none" && /C1/.test(p.find((x) => x.checkId === "C1").title);
+check("with the check list given, EVERY check gets a row, whatever was recorded; a Non-compliance check is shown by its issue row if it has one, otherwise it gets its own row", (() => {
+  const base = { C2: R({ compliance: "C" }), C3: R({ compliance: "NC" }), C4: R({ compliance: "N/A" }) };
+  const withIssue = planPullIn({ compliant: [], responses: base, checkInfo: info, checks: ["C1", "C2", "C3", "C4", "C5"].map(CHK), hasIssue: (id) => id === "C3" });
+  const noIssue = allChecks(base);
+  return withIssue.length === 4 && !withIssue.some((x) => x.checkId === "C3") && noIssue.length === 5 && noIssue.find((x) => x.checkId === "C3").state === "nc" && rowCompliance({ findingType: "compliant", checkState: "nc" }) === "non-compliant" && withIssue.find((x) => x.checkId === "C1").state === "none" && /C1/.test(withIssue.find((x) => x.checkId === "C1").title);
 })());
 check("only an internal note captured → tagged Internal note, and compliance is NOT set (planPullIn never touches the response)", (() => {
   const resp = R({ internalNote: "Chase the register" });
