@@ -48,7 +48,7 @@ import {
   IconX,
 } from "@/components/ui/icons";
 import { AttachmentStrip, FileButton, PhotoButton, VoiceNoteButton } from "@/components/Capture";
-import type { Finding, VerificationOutcome } from "@/lib/types";
+import type { Compliance, Finding, VerificationOutcome } from "@/lib/types";
 import { planCombine, planPullIn } from "@/lib/triageCombine";
 import type { CombineUndo } from "@/lib/store";
 import ReviewRiskTable from "@/components/ReviewRiskTable";
@@ -98,6 +98,13 @@ const ISSUES_FILTER_LABEL: Record<IssuesFilter, string> = {
   closed: "Closed",
   compliant: "Compliant",
   deleted: "Deleted",
+};
+
+const COMPLIANCE_FILTER_LABEL: Record<Compliance, string> = {
+  C: "Compliant",
+  NC: "Non-compliant",
+  "N/A": "N/A",
+  NV: "Not verified",
 };
 
 const OUTCOMES: { key: VerificationOutcome; label: string; Icon: typeof IconCheck; tone: string }[] = [
@@ -471,9 +478,25 @@ function filterFromParam(v: string | null): IssuesFilter {
 function IssuesPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [issuesFilter, setIssuesFilter] = useState<IssuesFilter>(() =>
-    filterFromParam(searchParams.get("filter")),
-  );
+  /* MULTI-SELECT (Sarel, 30 Nov 2026): the chips toggle, so "Critical" and
+     "Safety" can be on together and the table shows both. Nothing selected
+     means "All". Carried and Deleted are different views, not table rows, so
+     they stand alone: picking one clears the rest, picking a table chip clears
+     them. `issuesFilter` below is the single value the rest of the page
+     already reads (the lone chip, or "all" when several are on). */
+  const [issuesFilters, setIssuesFilters] = useState<IssuesFilter[]>(() => {
+    const f = filterFromParam(searchParams.get("filter"));
+    return f === "all" ? [] : [f];
+  });
+  const [complianceFilters, setComplianceFilters] = useState<Compliance[]>([]);
+  const toggleIssuesFilter = (f: IssuesFilter) =>
+    setIssuesFilters((cur) => {
+      if (f === "all") return [];
+      if (f === "carried" || f === "deleted") return cur.includes(f) ? [] : [f];
+      const table = cur.filter((x) => x !== "carried" && x !== "deleted");
+      return table.includes(f) ? table.filter((x) => x !== f) : [...table, f];
+    });
+  const issuesFilter: IssuesFilter = issuesFilters.length === 1 ? issuesFilters[0] : "all";
   const [addOpen, setAddOpen] = useState(() => searchParams.get("open") === "raise");
   const [raiseOpen, setRaiseOpen] = useState(false);
   const entityFindings = useEntityFindings();
@@ -587,18 +610,32 @@ function IssuesPageInner() {
   const compliantFindings = useCompliantFindings();
   const criticalFindings = useMemo(() => allOpenFindings.filter((f) => f.critical), [allOpenFindings]);
   const safetyFindings = useMemo(() => allOpenFindings.filter((f) => f.safetyTag), [allOpenFindings]);
+  const listFor = (f: IssuesFilter): Finding[] =>
+    f === "toReview" ? findings
+      : f === "critical" ? criticalFindings
+      : f === "safety" ? safetyFindings
+      : f === "closed" ? closedFindings
+      : f === "compliant" ? compliantFindings
+      : allOpenFindings;
+  const tableChosen = issuesFilters.filter((f) => f !== "carried" && f !== "deleted");
+  const unionFindings: Finding[] = (() => {
+    if (tableChosen.length === 0) return allOpenFindings;
+    const seen = new Set<string>();
+    const out: Finding[] = [];
+    for (const f of tableChosen) for (const x of listFor(f)) if (!seen.has(x.id)) { seen.add(x.id); out.push(x); }
+    return out;
+  })();
+  /* COMPLIANCE FILTER — every compliance option an audit check can carry
+     (C, NC, N/A, NV), matched on the check the row is linked to. Several can
+     be on at once; a row with no check behind it has no compliance, so it
+     drops out while any option is on. */
   const riskViewFindings: Finding[] =
-    issuesFilter === "toReview"
-      ? findings
-      : issuesFilter === "critical"
-        ? criticalFindings
-        : issuesFilter === "safety"
-          ? safetyFindings
-          : issuesFilter === "closed"
-            ? closedFindings
-            : issuesFilter === "compliant"
-              ? compliantFindings
-              : allOpenFindings;
+    complianceFilters.length === 0
+      ? unionFindings
+      : unionFindings.filter((f) => {
+          const c = f.checkId ? responses[f.checkId]?.compliance : undefined;
+          return !!c && complianceFilters.includes(c);
+        });
   /* CODE REVIEW ON THIS BRANCH — every other chip's count is exactly what
      tapping it shows by default; "Carried" used to read `outstanding.length`
      (every carried-forward item, including ones rated Acceptable — "context
@@ -610,6 +647,11 @@ function IssuesPageInner() {
      fully reachable through that view's own "Context only" sub-filter,
      nothing is hidden, only the top-level number is now honest about what
      it is the count of. */
+  const complianceCounts: Record<Compliance, number> = { C: 0, NC: 0, "N/A": 0, NV: 0 };
+  for (const f of unionFindings) {
+    const c = f.checkId ? responses[f.checkId]?.compliance : undefined;
+    if (c) complianceCounts[c]++;
+  }
   const issuesCounts = {
     all: allOpenFindings.length,
     toReview: findings.length,
@@ -643,6 +685,30 @@ function IssuesPageInner() {
     setToast(m);
     setTimeout(() => setToast(null), 2400);
   };
+
+  /* COMPLIANT NOTES COME IN ON THEIR OWN. Turning the Compliant chip on (or
+     landing on it) pulls in every audit check's internal and other notes once
+     per visit, so nobody has to find the button first. Safe to repeat: notes
+     already pulled in are remembered per check and skipped. The button stays
+     for a manual re-run. They remain internal and never reach a report. */
+  const autoPulled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!issuesFilters.includes("compliant") || autoPulled.current === entityCode) return;
+    autoPulled.current = entityCode;
+    const checks = new Map(checksOf(entityCode).map((c) => [c.id, c]));
+    const n = pullInNotes(
+      planPullIn({
+        compliant: compliantFindings,
+        responses,
+        checkInfo: (id) => {
+          const c = checks.get(id);
+          return c ? { discipline: c.discipline, system: c.system ?? "" } : null;
+        },
+      }),
+    );
+    if (n > 0) say(`Pulled in ${n} note${n === 1 ? "" : "s"} as internal, compliant rows — not in any report`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issuesFilters, entityCode]);
 
   /** Current rating of an asset system, from this visit's captured data.
    *  Shared with the dashboard — see currentRatingOf in carryforward.ts. */
@@ -862,30 +928,52 @@ function IssuesPageInner() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <h2 className="text-[18px] font-semibold">Issues at {entity.short}</h2>
-            <div role="radiogroup" aria-label="Filter issues" className="flex flex-wrap gap-[5px]">
+            <div role="group" aria-label="Filter issues (pick any)" className="flex flex-wrap gap-[5px]">
               {(Object.keys(ISSUES_FILTER_LABEL) as IssuesFilter[]).map((f) => (
                 <button
                   key={f}
-                  role="radio"
-                  aria-checked={issuesFilter === f}
-                  onClick={() => setIssuesFilter(f)}
+                  role="checkbox"
+                  aria-checked={f === "all" ? issuesFilters.length === 0 : issuesFilters.includes(f)}
+                  onClick={() => toggleIssuesFilter(f)}
                   className="flex h-[26px] items-center gap-[5px] rounded-full border px-[10px] font-display text-[11px] font-semibold transition-[var(--t)]"
                   style={
-                    issuesFilter === f
+                    (f === "all" ? issuesFilters.length === 0 : issuesFilters.includes(f))
                       ? { background: "var(--acc)", borderColor: "var(--acc)", color: "var(--on-acc)" }
                       : { background: "var(--sunken)", borderColor: "transparent", color: "var(--ink-2)" }
                   }
                 >
                   {ISSUES_FILTER_LABEL[f]}
-                  <span className="font-mono text-[10px]" style={{ color: issuesFilter === f ? "var(--on-acc)" : "var(--ink-4)" }}>
+                  <span className="font-mono text-[10px]" style={{ color: (f === "all" ? issuesFilters.length === 0 : issuesFilters.includes(f)) ? "var(--on-acc)" : "var(--ink-4)" }}>
                     {issuesCounts[f]}
                   </span>
                 </button>
               ))}
             </div>
+            {issuesFilters.every((f) => f !== "carried" && f !== "deleted") && (
+              <div role="group" aria-label="Filter by compliance (pick any)" data-testid="compliance-filter" className="flex flex-wrap items-center gap-[5px]">
+                <span className="font-display text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: "var(--ink-4)" }}>Compliance</span>
+                {(Object.keys(COMPLIANCE_FILTER_LABEL) as Compliance[]).map((c) => {
+                  const on = complianceFilters.includes(c);
+                  return (
+                    <button
+                      key={c}
+                      role="checkbox"
+                      aria-checked={on}
+                      data-testid={`compliance-chip-${c}`}
+                      onClick={() => setComplianceFilters((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))}
+                      className="flex h-[26px] items-center gap-[5px] rounded-full border px-[10px] font-display text-[11px] font-semibold transition-[var(--t)]"
+                      style={on ? { background: "var(--acc)", borderColor: "var(--acc)", color: "var(--on-acc)" } : { background: "var(--sunken)", borderColor: "transparent", color: "var(--ink-2)" }}
+                    >
+                      {COMPLIANCE_FILTER_LABEL[c]}
+                      <span className="font-mono text-[10px]" style={{ color: on ? "var(--on-acc)" : "var(--ink-4)" }}>{complianceCounts[c]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-[6px]">
-            {issuesFilter === "compliant" && (
+            {issuesFilters.includes("compliant") && (
               <Btn
                 className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
                 data-testid="pull-in-notes"
@@ -915,7 +1003,7 @@ function IssuesPageInner() {
             <Btn
               className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
               onClick={() => exportFindingsCsv(riskViewFindings, entity.short, ISSUES_FILTER_LABEL[issuesFilter])}
-              disabled={riskViewFindings.length === 0 || issuesFilter === "carried" || issuesFilter === "deleted" || issuesFilter === "compliant"}
+              disabled={riskViewFindings.length === 0 || issuesFilter === "carried" || issuesFilter === "deleted" || issuesFilters.includes("compliant")}
               title="Download the findings under the selected status as a spreadsheet (CSV)"
             >
               Export list

@@ -57,8 +57,8 @@ check("\"All\" and \"Closed\" read the whole entity across every visit (useEntit
     throw new Error("closedFindings not entity-scoped");
 });
 check("\"To review\" stays scoped to THIS visit's own findings — same scope /review always used, not widened to the whole entity", () => {
-  const body = issues.slice(issues.indexOf("const riskViewFindings"), issues.indexOf("const issuesCounts"));
-  if (!/issuesFilter === "toReview"\s*\n\s*\? findings/.test(body)) throw new Error("toReview not scoped to findings (useVisitFindings)");
+  const body = issues.slice(issues.indexOf("const listFor"), issues.indexOf("const issuesCounts"));
+  if (!/f === "toReview" \? findings/.test(body)) throw new Error("toReview not scoped to findings (useVisitFindings)");
 });
 check("Critical/Safety are derived from allOpenFindings, not a fresh entity read — one source of truth for every open-finding chip", () => {
   if (!/const criticalFindings = useMemo\(\(\) => allOpenFindings\.filter\(\(f\) => f\.critical\), \[allOpenFindings\]\);/.test(issues))
