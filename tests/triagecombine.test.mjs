@@ -149,6 +149,7 @@ check("…but when an issue row already carries a problem note, it is not repeat
   return p.length === 0;
 })());
 check("Deleted does not list the originals triage folded into a combined row (they are only soft-deleted so the merge can be undone)", /f\.deletedAt && !f\.mergedInto/.test(store));
+check("the Triage search also matches the audit check code, so typing ELE-006 finds the row whatever its text says", /\$\{f\.checkId \?\? ""\} \$\{f\.title\}/.test(src("components/ReviewRiskTable.tsx")));
 const types = src("lib/types.ts");
 const rr = src("lib/reviewRisk.ts");
 const cells = src("components/TriageCells.tsx");
