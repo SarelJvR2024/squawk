@@ -246,7 +246,7 @@ check(
  * own discipline-level General state, not a check reference). */
 check(
   "the table's 'Linked to' subline shows the linked check's requirement text, with no portalIdFor() prefix or separator",
-  /check\.requirement\.slice\(0, \d+\)/.test(view) && !/portalIdFor\(entityCode, check\.id\)/.test(view)
+  /\{check\.requirement\}/.test(view) && !/portalIdFor\(entityCode, check\.id\)/.test(view)
 );
 check(
   "the Add-request sheet's Audit check <select> options read the requirement text, not `${c.id} — ...`",

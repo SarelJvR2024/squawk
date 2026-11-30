@@ -215,7 +215,7 @@ export default function EvidenceReviewView({
         </div>
 
         {/* 3.2 — filters */}
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="flex flex-wrap gap-2">
             <select
               value={disciplineFilter}
@@ -224,7 +224,7 @@ export default function EvidenceReviewView({
                 setSystemFilter("all");
               }}
               aria-label="Filter by discipline"
-              className={`${inputCls} min-w-[160px]`}
+              className={`${inputCls} w-auto min-w-[170px]`}
               style={inputStyle}
             >
               <option value="all">All disciplines</option>
@@ -239,7 +239,7 @@ export default function EvidenceReviewView({
               onChange={(e) => setSystemFilter(e.target.value)}
               aria-label="Filter by asset system"
               disabled={disciplineFilter === "all"}
-              className={`${inputCls} min-w-[160px]`}
+              className={`${inputCls} w-auto min-w-[170px]`}
               style={inputStyle}
             >
               <option value="all">All asset systems</option>
@@ -251,7 +251,7 @@ export default function EvidenceReviewView({
               ))}
             </select>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 sm:ml-auto">
             <Btn
               disabled={disciplineFilter === "all"}
               title={disciplineFilter === "all" ? "Pick one discipline first" : undefined}
@@ -359,7 +359,9 @@ export default function EvidenceReviewView({
 
           {openItem && (
             <div
-              className="hidden w-[420px] shrink-0 overflow-y-auto border-l p-3 md:block"
+              /* On a phone the panel used to be hidden outright, so tapping a request did
+                 nothing. It is now a full-screen layer there and the side panel from md. */
+              className="fixed inset-0 z-[80] block overflow-y-auto p-4 md:static md:inset-auto md:z-auto md:w-[420px] md:shrink-0 md:border-l md:p-3"
               style={{ borderColor: "var(--line)", background: "var(--panel)" }}
             >
               <EvidenceReviewPanel
@@ -432,10 +434,15 @@ function Row({
       style={{ borderColor: "var(--line)" }}
       onClick={onOpen}
     >
-      <td className="max-w-[220px] px-3 py-2 align-top">
-        <b className="line-clamp-2">{e.title || e.id}</b>
+      <td className="min-w-[230px] max-w-[340px] px-3 py-2 align-top">
+        {/* Leading "- " bullets from a pasted list are noise in a table; the full
+            wording, bullets and all, is in the panel. */}
+        <b className="line-clamp-3 break-words" title={e.title}>{(e.title || e.id).replace(/^[-•*\s]+/, "")}</b>
+        {e.notes?.trim() && (
+          <span className="mt-[2px] block line-clamp-1 text-[10.5px]" style={{ color: "var(--ink-4)" }}>{e.notes}</span>
+        )}
       </td>
-      <td className="max-w-[220px] px-3 py-2 align-top">
+      <td className="min-w-[150px] max-w-[240px] px-3 py-2 align-top">
         {/* 3.3 — "If no asset system is linked, show a purple General tag".
             Gated on e.system (the EvidenceItem's OWN scope field), not on
             whether a check happens to be linked too — same reading
@@ -445,8 +452,8 @@ function Row({
           <div>
             <b>{e.system}</b>
             {check ? (
-              <div className="text-[10.5px]" style={{ color: "var(--ink-4)" }}>
-                {check.requirement.slice(0, 80)}
+              <div className="line-clamp-2 text-[10.5px]" style={{ color: "var(--ink-4)" }} title={check.requirement}>
+                {check.requirement}
               </div>
             ) : null}
           </div>
@@ -459,7 +466,7 @@ function Row({
           </div>
         )}
       </td>
-      <td className="px-3 py-2 align-top">
+      <td className="whitespace-nowrap px-3 py-2 align-top">
         <Pill tone={STAGE_TONE[stage]}>{TRACKING_LABEL[stage]}</Pill>
       </td>
       <td className="px-3 py-2 align-top">
@@ -486,8 +493,8 @@ function Row({
           <span style={{ color: "var(--ink-4)" }}>—</span>
         )}
       </td>
-      <td className="px-3 py-2 align-top">
-        {e.attachments.length ? `${e.attachments.length} files` : <span style={{ color: "var(--ink-4)" }}>—</span>}
+      <td className="whitespace-nowrap px-3 py-2 align-top">
+        {e.attachments.length ? `${e.attachments.length} file${e.attachments.length === 1 ? "" : "s"}` : <span style={{ color: "var(--ink-4)" }}>—</span>}
       </td>
       <td className="px-3 py-2 align-top" onClick={(ev) => ev.stopPropagation()}>
         {stage === "requested" || stage === "notStarted" ? (

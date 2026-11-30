@@ -294,13 +294,45 @@ export default function EvidenceReviewPanel({
             well." Title, document number, revision, date on the document and
             who it was asked of or received from. Every keystroke saves, like
             the notes box below. */}
-        <input
+        <label className="mb-1 block font-mono text-[9px]" style={{ color: "var(--ink-4)" }}>
+          REQUEST — WHAT WE ASK THE AIRPORT FOR · EDIT THE WORDING ANY TIME
+        </label>
+        <textarea
           value={item.title}
           onChange={(e) => patch(item.id, { title: e.target.value })}
+          onInput={(e) => {
+            const t = e.currentTarget;
+            t.style.height = "auto";
+            t.style.height = `${Math.min(t.scrollHeight, 320)}px`;
+          }}
+          ref={(el) => {
+            if (el) {
+              el.style.height = "auto";
+              el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
+            }
+          }}
+          rows={2}
           aria-label={`Title of evidence ${item.id}`}
           placeholder="What the evidence is"
           data-testid="evidence-title-edit"
-          className="mb-2 w-full rounded-[8px] border px-2 py-1.5 text-[14.5px] font-bold leading-snug"
+          className="mb-2 w-full resize-none rounded-[8px] border px-2 py-1.5 text-[14px] font-bold leading-snug"
+          style={inputStyle}
+        />
+        {/* THE DESCRIPTION, RIGHT UNDER THE REQUEST (Sarel, 1 Dec 2026: "allow the
+            user to edit the evidence request description"). It used to sit at the
+            very bottom of the panel, below the compliance rating, where nobody
+            looked for it. */}
+        <label className="mb-1 block font-mono text-[9px]" style={{ color: "var(--ink-4)" }}>
+          DESCRIPTION — ANYTHING A READER NEEDS TO KNOW
+        </label>
+        <textarea
+          value={item.notes}
+          onChange={(e) => patch(item.id, { notes: e.target.value })}
+          rows={3}
+          aria-label="Description"
+          data-testid="evidence-description-edit"
+          placeholder="Add detail: which period, which records, who should supply it"
+          className="mb-2 w-full resize-y rounded-[8px] border px-2 py-1.5 text-[12.5px] leading-snug"
           style={inputStyle}
         />
         <div className="flex flex-wrap items-center gap-[6px]">
@@ -628,19 +660,6 @@ export default function EvidenceReviewPanel({
               ? `${truncate(linkedCheck.requirement, 48)} combined compliance`
               : "General — not linked to a check"}
           </p>
-        </Field>
-
-        {/* 4.7 — Notes */}
-        <Field label="NOTES">
-          <textarea
-            value={item.notes}
-            onChange={(e) => patch(item.id, { notes: e.target.value })}
-            rows={3}
-            aria-label="Notes"
-            placeholder="Anything a reader would need to know about this request"
-            className={inputCls}
-            style={inputStyle}
-          />
         </Field>
       </div>
 
