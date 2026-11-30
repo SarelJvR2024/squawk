@@ -107,6 +107,32 @@ check("pulling in twice adds nothing; a new note extends the same row", (() => {
   return again.length === 0 && more.length === 1 && more[0].keep === "F-9" && /one/.test(more[0].description) && /Audit check: two/.test(more[0].description);
 })());
 
+/* ---- EVERY AUDIT CHECK GETS A ROW (30 Nov 2026) ---- */
+const CHK = (id) => ({ id, discipline: "Electrical", system: "S", label: `${id} — requirement` });
+const allChecks = (responses, compliant = []) => planPullIn({ compliant, responses, checkInfo: info, checks: ["C1", "C2", "C3", "C4", "C5"].map(CHK) });
+check("with the check list given, EVERY check gets a row, whatever was recorded — except Non-compliance ones with nothing to say", (() => {
+  const p = allChecks({ C2: R({ compliance: "C" }), C3: R({ compliance: "NC" }), C4: R({ compliance: "N/A" }) });
+  return p.length === 4 && !p.some((x) => x.checkId === "C3") && p.find((x) => x.checkId === "C1").state === "none" && /C1/.test(p.find((x) => x.checkId === "C1").title);
+})());
+check("only an internal note captured → tagged Internal note, and compliance is NOT set (planPullIn never touches the response)", (() => {
+  const resp = R({ internalNote: "Chase the register" });
+  const p = allChecks({ C1: resp }).find((x) => x.checkId === "C1");
+  return p.state === "internal" && /Internal note: Chase/.test(p.description) && resp.compliance === null;
+})());
+check("discussed with no issues (Compliant) → shows as compliant with the relevant notes", (() => {
+  const p = allChecks({ C1: R({ compliance: "C", observation: "MOC in place", fieldObservation: "Walk fine" }) }).find((x) => x.checkId === "C1");
+  return p.state === "discussed" && /Audit check: MOC in place/.test(p.description) && /Walkabout: Walk fine/.test(p.description);
+})());
+check("a second pass adds nothing until a check's state or notes change", (() => {
+  const first = allChecks({ C1: R({ compliance: "C", observation: "ok" }) });
+  const rows = first.map((x, i) => F(`F-${i}`, x.checkId, x.title, { findingType: "compliant", internalOnly: true, description: x.description, combinedNoteKeys: x.keys, checkState: x.state }));
+  const again = allChecks({ C1: R({ compliance: "C", observation: "ok" }) }, rows);
+  const changed = allChecks({ C1: R({ compliance: "C", observation: "ok" }), C2: R({ internalNote: "new" }) }, rows);
+  return again.length === 0 && changed.length === 1 && changed[0].checkId === "C2" ? true : again.length === 0 && changed.some((x) => x.checkId === "C2");
+})());
+const pg = src("app/(app)/issues/page.tsx");
+check("Triage hands planPullIn the whole check list, and the table tags each row (Discussed / Internal note / Not applicable / Nothing recorded)", /checks: checkRows\(\)/.test(pg) && /CHECK_STATE_LABEL\[f\.checkState\]/.test(src("components/ReviewRiskTable.tsx")) && /discussed: "Discussed – no issues"/.test(src("lib/triageCombine.ts")));
+
 const types = src("lib/types.ts");
 const rr = src("lib/reviewRisk.ts");
 const cells = src("components/TriageCells.tsx");

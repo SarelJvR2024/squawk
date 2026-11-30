@@ -79,7 +79,7 @@ export function stageNotesFor(r: Response | undefined, evidence: EvidenceItem[])
   };
   if (r) {
     if (bad(r.compliance)) add("check", r.observation);
-    if (bad(r.fieldCompliance) || bad(r.siteInspection) || r.compliance === "NC") add("walk", r.fieldObservation ?? "");
+    if (bad(r.fieldCompliance) || bad(r.siteInspection)) add("walk", r.fieldObservation ?? "");
     if (r.evidenceStatus === "specificNotAvailable") add("evidence", r.evidenceStatusNote);
     if (r.evidencePending || r.evidenceStatus === "toBeProvided") add("evidence", r.evidencePendingNote);
     if (bad(r.evidenceVerdict)) add("evidence", r.evidenceProves);
@@ -179,6 +179,15 @@ export function planCombine(input: {
  * can be read and tidied in Triage but is never an issue, never in a report,
  * never synced as a finding. Idempotent by key, like planCombine. */
 
+export type CheckState = "discussed" | "internal" | "na" | "none";
+
+export const CHECK_STATE_LABEL: Record<CheckState, string> = {
+  discussed: "Discussed – no issues",
+  internal: "Internal note",
+  na: "Not applicable",
+  none: "Nothing recorded",
+};
+
 export interface PullPlan {
   checkId: string;
   keep: string | null;
@@ -188,47 +197,78 @@ export interface PullPlan {
   keys: string[];
   discipline: string;
   system: string;
+  /** Where the check stands, read from what was recorded — never written back
+   *  to the check: an internal note does NOT set compliance. */
+  state: CheckState;
 }
 
+/** EVERY AUDIT CHECK GETS A ROW (Sarel, 30 Nov 2026: "triage should show all
+ *  audit checks no matter what was recorded"). With `checks` given, each
+ *  check not marked Non-compliance (those are real issues and already have
+ *  their own rows) gets one internal Compliant row, whether or not anybody
+ *  wrote a note on it:
+ *   - Discussed – no issues (compliance "C", desk or walk) → compliant, with
+ *     whatever notes were captured;
+ *   - only an internal note captured → tagged "Internal note", compliance
+ *     left unset;
+ *   - Not applicable → tagged as such;
+ *   - nothing at all → "Nothing recorded", so the gap is visible.
+ *  Without `checks` (older callers) only checks that have notes are visited. */
 export function planPullIn(input: {
   /** The compliant findings that already exist for this visit. */
   compliant: Finding[];
   responses: Record<string, Response>;
   checkInfo: (checkId: string) => { discipline: string; system: string } | null;
+  checks?: { id: string; discipline: string; system: string; label: string }[];
 }): PullPlan[] {
   const byCheck = new Map<string, Finding>();
   for (const f of input.compliant) if (f.checkId && !byCheck.has(f.checkId)) byCheck.set(f.checkId, f);
   const plans: PullPlan[] = [];
-  for (const [checkId, r] of Object.entries(input.responses)) {
-    const info = input.checkInfo(checkId);
+  const visit: { id: string; label: string; info: { discipline: string; system: string } | null }[] = input.checks
+    ? input.checks.map((c) => ({ id: c.id, label: c.label, info: { discipline: c.discipline, system: c.system } }))
+    : Object.keys(input.responses).map((id) => ({ id, label: "", info: input.checkInfo(id) }));
+  for (const { id: checkId, label, info } of visit) {
     if (!info) continue;
+    const r = input.responses[checkId];
+    const isNC = r?.compliance === "NC";
     const found: { label: string; text: string }[] = [];
-    const add = (label: string, text: string | undefined) => {
+    const add = (lab: string, text: string | undefined) => {
       const t = clean(text);
-      if (t) found.push({ label, text: t });
+      if (t) found.push({ label: lab, text: t });
     };
-    add("Internal note", r.internalNote);
-    if (!bad(r.compliance)) add("Audit check", r.observation);
-    if (!(bad(r.fieldCompliance) || bad(r.siteInspection) || r.compliance === "NC")) add("Walkabout", r.fieldObservation);
-    if (!bad(r.evidenceVerdict)) add("Evidence review", r.evidenceProves);
-    if (found.length === 0) continue;
+    if (r) {
+      add("Internal note", r.internalNote);
+      if (!bad(r.compliance)) add("Audit check", r.observation);
+      if (!(bad(r.fieldCompliance) || bad(r.siteInspection))) add("Walkabout", r.fieldObservation);
+      if (!bad(r.evidenceVerdict)) add("Evidence review", r.evidenceProves);
+    }
+    const state: CheckState =
+      r?.compliance === "C" || r?.fieldCompliance === "C"
+        ? "discussed"
+        : r?.compliance === "N/A"
+          ? "na"
+          : clean(r?.internalNote)
+            ? "internal"
+            : "none";
+    if ((!input.checks || isNC) && found.length === 0) continue;
     const keep = byCheck.get(checkId) ?? null;
     const had = new Set(keep?.combinedNoteKeys ?? []);
     const notes = found
       .map((n) => ({ ...n, key: `pull|${n.label}|${norm(n.text).slice(0, 240)}` }))
       .filter((n) => !had.has(n.key));
-    if (notes.length === 0) continue;
+    if (keep && notes.length === 0 && (!input.checks || keep.checkState === state)) continue;
     const lines = notes.map((n) => `${n.label}: ${n.text}`);
     const description = [clean(keep?.description), ...lines].filter(Boolean).join("\n");
     plans.push({
       checkId,
       keep: keep?.id ?? null,
       notes,
-      title: keep?.title || notes[0].text.slice(0, 90),
+      title: keep?.title || label || notes[0]?.text.slice(0, 90) || checkId,
       description,
       keys: [...(keep?.combinedNoteKeys ?? []), ...notes.map((n) => n.key)],
       discipline: info.discipline,
       system: info.system,
+      state,
     });
   }
   return plans;

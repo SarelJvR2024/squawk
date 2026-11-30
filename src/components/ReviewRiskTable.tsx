@@ -73,7 +73,7 @@ import { evidenceChannelStatus, inspectionStatus, interviewStatus, TONE_COLOUR, 
 import EvidenceQuickCapture from "@/components/EvidenceQuickCapture";
 import { PhotoHoverPreview, PhotoLightbox, useHoverPreview, type LightboxPhoto } from "@/components/PhotoLightbox";
 import { Menu, MultiPill, TagsMenu, TimelineSelect, TypePill } from "@/components/TriageCells";
-import { STAGE_LABEL } from "@/lib/triageCombine";
+import { STAGE_LABEL, CHECK_STATE_LABEL } from "@/lib/triageCombine";
 import type { Attachment, Check, Finding, Response } from "@/lib/types";
 
 /** The sort key an empty/absent Asset system sorts under — see `visible`'s
@@ -629,6 +629,13 @@ export default function ReviewRiskTable({
                         <span className={`${combinedRow ? "line-clamp-5 whitespace-pre-line" : "line-clamp-3"} break-words text-[12.5px] leading-[16px]`} style={{ color: "var(--ink)" }} title={text}>
                           {text}
                         </span>
+                        {f.findingType === "compliant" && f.checkState && (
+                          <span className="mt-[3px] flex flex-wrap gap-[3px]">
+                            <span data-testid="check-state-tag" className="rounded-full border px-[6px] py-[1px] text-[10px] font-semibold" style={{ borderColor: "var(--line-2)", color: "var(--ink-3)", background: "var(--sunken)" }}>
+                              {CHECK_STATE_LABEL[f.checkState]}
+                            </span>
+                          </span>
+                        )}
                         {(f.stages?.length ?? 0) > 1 && (
                           <span className="mt-[3px] flex flex-wrap gap-[3px]">
                             {f.stages!.map((st) => (
