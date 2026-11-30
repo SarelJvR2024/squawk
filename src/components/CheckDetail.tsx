@@ -368,6 +368,15 @@ export default function CheckDetail({
   const visitId = useStore((s) => s.visit);
   /* QUICK ISSUE — the line in the Issues row. Type, press Enter, done. */
   const [quickText, setQuickText] = useState("");
+  /* "MAKE IT AN ISSUE" STAGES the earlier observation into quickText but must
+     not clear Response.observation until the issue it becomes is actually
+     submitted — found by the standing sync-integrity review: clearing on the
+     button click, before Enter, lost the text for good (gone from both the
+     persisted field and every future sync) the moment the auditor navigated
+     away, closed the sheet, or a sync simply ran first. This flag is the only
+     thing that changed: the clear itself now happens in the form's own
+     onSubmit, right where the replacement Finding is actually created. */
+  const [quickTextFromObservation, setQuickTextFromObservation] = useState(false);
 
   const setCompliance = useStore((s) => s.setCompliance);
   const setWalkabout = useStore((s) => s.setWalkabout);
@@ -447,6 +456,14 @@ export default function CheckDetail({
     setShownFor(check.id);
     setTitleOpen(false);
     setSheet(null);
+    /* Unsubmitted quick-issue text is this check's own draft, not the next
+       one's — found by the standing sync-integrity review alongside the
+       "Make it an issue" clear-on-stage bug just above: without this, text
+       typed (or staged from an earlier observation) for one check could end
+       up submitted against whatever check is on screen when Enter is
+       finally pressed. */
+    setQuickText("");
+    setQuickTextFromObservation(false);
   }
 
   useEffect(() => {
@@ -1532,7 +1549,9 @@ export default function CheckDetail({
                 createdBy: auditor,
                 attachments: [],
               });
+              if (quickTextFromObservation) patch(check.id, { observation: "" });
               setQuickText("");
+              setQuickTextFromObservation(false);
               onSaved(`${id} raised on ${portalId}`);
             }}
           >
@@ -1883,7 +1902,7 @@ export default function CheckDetail({
                   className="min-h-[34px]! px-3! py-1! text-[11.5px]"
                   onClick={() => {
                     setQuickText(r.observation.trim());
-                    patch(check.id, { observation: "" });
+                    setQuickTextFromObservation(true);
                   }}
                 >
                   Make it an issue

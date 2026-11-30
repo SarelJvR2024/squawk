@@ -121,7 +121,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `graph.test.mjs` | no | 16 |
 | `activity.test.mjs` | no | 34 |
 | `assets.test.mjs` | no | 21 |
-| `checkscreen.test.mjs` | no | 59 |
+| `checkscreen.test.mjs` | no | 61 |
 | `checktabs-a11y.test.mjs` | no | 15 |
 | `checksfilter.test.mjs` | no | 3 |
 | `cleanup.test.mjs` | no | 22 |
@@ -179,7 +179,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `shared.js` | starts its own | 64 |
 | `a11y.js` | yes | 71 |
 
-**4,745 assertions in total**, every count above verified by running the suite,
+**4,747 assertions in total**, every count above verified by running the suite,
 not by remembering what it used to be. Two in this table were wrong the first
 time that was done; **eight more had gone stale by 2026-09-10, one suite was
 missing from the table entirely, and the total was understated by 223** —
