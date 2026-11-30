@@ -1907,6 +1907,22 @@ export default function CheckDetail({
                 >
                   Make it an issue
                 </Btn>
+                <Btn
+                  className="min-h-[34px]! px-3! py-1! text-[11.5px]"
+                  data-testid="observation-to-internal-note"
+                  onClick={() => {
+                    /* Not every old note is an issue ("MOC in place and includes
+                       HIRA review" is context). Move it to this check's internal
+                       note — appended, never overwriting what is there — and
+                       clear the observation so it is kept in one place only. */
+                    const note = r.observation.trim();
+                    const prev = (r.internalNote ?? "").trim();
+                    patch(check.id, { internalNote: prev ? `${prev}\n${note}` : note, observation: "" });
+                    onSaved("Saved as an internal note — never printed in any report");
+                  }}
+                >
+                  Save as internal note
+                </Btn>
               </div>
             </div>
           )}
@@ -1943,6 +1959,14 @@ export default function CheckDetail({
                      recording goes into the issue line, ready to raise. */
                   setQuickText((q) => (q.trim() ? `${q.trim()} ${text}` : text));
                   onSaved("Written up — press Enter on the issue line to raise it");
+                }}
+                acceptLabel="Use as an issue"
+                /* Not every recording is an issue: keep it as this check's
+                   internal note instead (appended, never overwriting). */
+                onAcceptInternal={(text) => {
+                  const prev = (r.internalNote ?? "").trim();
+                  patch(check.id, { internalNote: prev ? `${prev}\n${text.trim()}` : text.trim() });
+                  onSaved("Saved as an internal note — never printed in any report");
                 }}
               />
             </div>

@@ -765,12 +765,19 @@ function VoiceRow({
   onUpdate,
   writeUp,
   onAccept,
+  acceptLabel,
+  onAcceptInternal,
 }: {
   a: Attachment;
   onRemove?: () => void;
   onUpdate?: (patch: Partial<Attachment>) => void;
   writeUp?: (transcript: string) => Promise<string>;
   onAccept?: (text: string) => void;
+  /** Wording for the main accept button (default "Use it, word for word"). */
+  acceptLabel?: string;
+  /** A second way out: keep the words as the check's INTERNAL note instead of
+   *  raising them as an issue — never printed in any report. */
+  onAcceptInternal?: (text: string) => void;
 }) {
   const { url, missing } = useBlobUrl(a.blobKey);
   const src = url ?? a.dataUrl ?? null;
@@ -960,7 +967,18 @@ function VoiceRow({
               }}
             >
               <IconCheck width={12} height={12} />
-              Use it, word for word
+              {acceptLabel ?? "Use it, word for word"}
+            </button>
+          )}
+          {onAcceptInternal && (
+            <button
+              type="button"
+              data-testid="voice-save-internal"
+              onClick={() => onAcceptInternal(a.transcript!)}
+              className={MINI}
+              style={{ background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }}
+            >
+              Save as internal note
             </button>
           )}
         </div>
@@ -1558,6 +1576,8 @@ export function AttachmentStrip({
   onMove,
   writeUp,
   onAccept,
+  acceptLabel,
+  onAcceptInternal,
   thumbSize = 44,
   hideDescribe = false,
   onAddVoice,
@@ -1591,6 +1611,10 @@ export function AttachmentStrip({
   writeUp?: (transcript: string) => Promise<string>;
   /** Put an accepted rewrite into the record. This component never does it. */
   onAccept?: (text: string) => void;
+  /** See VoiceRow: label for the main accept, and a "Save as internal note"
+   *  alternative for a transcript. */
+  acceptLabel?: string;
+  onAcceptInternal?: (text: string) => void;
   thumbSize?: number;
   /** Hides the "Describe" (AI auto-caption) button and its VisionNote
    *  banner on every photo in this strip — Sarel, on the Raise screen:
@@ -1666,6 +1690,8 @@ export function AttachmentStrip({
           onUpdate={onUpdate ? (patch) => onUpdate(a.id, patch) : undefined}
           writeUp={writeUp}
           onAccept={hideVoiceAccept ? undefined : onAccept}
+          acceptLabel={acceptLabel}
+          onAcceptInternal={hideVoiceAccept ? undefined : onAcceptInternal}
         />
       ))}
       {files.map((a) => (
