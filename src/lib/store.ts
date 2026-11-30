@@ -1926,13 +1926,30 @@ export const useStore = create<State>()(
           return undo;
         },
 
+        /* ONE WRITE FOR THE WHOLE PASS. This used to call addFinding once per
+           audit check — 319 separate store updates on a big site, and every
+           update re-serialised the entire persisted store to storage and
+           re-ran every subscriber. That is what made Triage slow to open and,
+           on a tablet, crash. Now every new row and every update lands in a
+           single set(). It also looks for an existing row for the check in
+           the FRESH state, so two passes racing can never create a second row
+           for the same check. */
         pullInNotes: (plans) => {
-          let n = 0;
+          if (plans.length === 0) return 0;
+          const now = Date.now();
+          const st = get();
+          const existing = new Map<string, string>();
+          for (const f of st.findings) {
+            if (f.entity === st.entity && f.originVisit === st.visit && !f.deletedAt && f.findingType === "compliant" && f.checkId && !existing.has(f.checkId)) existing.set(f.checkId, f.id);
+          }
+          const patches = new Map<string, Partial<Finding>>();
+          const created: Finding[] = [];
           for (const p of plans) {
-            if (p.keep) {
-              get().updateFinding(p.keep, { description: p.description, combinedNoteKeys: p.keys, checkState: p.state });
+            const keepId = p.keep ?? existing.get(p.checkId) ?? null;
+            if (keepId) {
+              patches.set(keepId, { description: p.description, combinedNoteKeys: p.keys, checkState: p.state });
             } else {
-              get().addFinding({
+              created.push({
                 checkId: p.checkId,
                 discipline: p.discipline,
                 system: p.system,
@@ -1946,22 +1963,32 @@ export const useStore = create<State>()(
                 rootCause: "",
                 actions: [],
                 actionStatus: "Open",
-                originVisit: get().visit,
+                originVisit: st.visit,
                 priorRating: null,
                 suggestedEvent: "",
                 progress: [],
                 adHoc: true,
-                createdBy: get().auditor,
+                createdBy: st.auditor,
                 attachments: [],
                 findingType: "compliant",
                 internalOnly: true,
                 combinedNoteKeys: p.keys,
                 checkState: p.state,
-              });
+                entity: st.entity,
+                id: `F-${uid().toUpperCase().slice(0, 5)}`,
+                createdAt: now,
+                updatedAt: now,
+              } as Finding);
+              existing.set(p.checkId, created[created.length - 1].id);
             }
-            n += 1;
           }
-          return n;
+          set((s) => ({
+            findings: [
+              ...s.findings.map((f) => (patches.has(f.id) ? { ...f, ...patches.get(f.id), updatedAt: now } : f)),
+              ...created,
+            ],
+          }));
+          return plans.length;
         },
 
         undoCombine: (undo) => {
