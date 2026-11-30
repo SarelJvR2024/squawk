@@ -66,6 +66,7 @@ import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
 import { PENDING_PLACEHOLDER, briefOf, checkRefOf, cleanSpeech, reportFindingText, scrubCodes, stripPlaceholders } from "@/lib/reportText";
 import type { Attachment, EvidenceItem, Finding, Response } from "@/lib/types";
+import { localDate } from "@/lib/attendance";
 
 const PURPLE = "#2D1956";
 const PURPLE_SOFT = "#EFEAF8";
@@ -1062,7 +1063,7 @@ export default function ReviewRiskReport({
           <p style={{ margin: "0 0 4px" }}>
             <strong>Interim status.</strong> This is an interim, system-generated report. It is based only on the
             information, records, evidence and observations available to the audit team at the time of generation
-            ({new Date().toISOString().slice(0, 10)}), and is shared to show project progress. It is not a final audit
+            ({localDate(Date.now())}), and is shared to show project progress. It is not a final audit
             report. Findings, ratings, root causes, impacts, timelines, action plans and statuses may be incomplete and
             may be updated, corrected or withdrawn as new information becomes available. A blank field means not yet
             captured, not a decision.

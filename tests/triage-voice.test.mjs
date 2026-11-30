@@ -36,5 +36,6 @@ check("the open Evidence list and a half-typed request are remembered for the ta
 check("the detailed note shows under the heading in the Triage Finding column and as its own paragraph in the report", /data-testid="finding-note"/.test(table) && /data-testid="report-finding-note"/.test(src("components", "ReviewRiskReport.tsx")));
 check("Export list produces an .xlsx workbook, not a CSV", /function exportFindingsXlsx/.test(page) && /downloadWorkbook\(/.test(page) && !/text\/csv/.test(page));
 check("a check's voice notes show once per check, not on every row that points at it", /voiceOwner/.test(table) && /m\.set\(f\.checkId, f\.id\)/.test(table));
+check("dates shown to the user use the local day, not UTC (no 00:00-02:00 SAST off-by-one)", ["app/report/page.tsx", "components/ReviewRiskReport.tsx", "components/SyncPanel.tsx", "lib/exports.ts"].every((f) => !/toISOString\(\)\.slice\(0, 10\)/.test(fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"))) && !/toISOString/.test(fs.readFileSync(new URL("../src/lib/xlsx.ts", import.meta.url), "latin1")));
 if (failures) { console.log(`\n${failures} FAILED`); process.exit(1); }
 console.log("\nTRIAGE VOICE OK");

@@ -47,6 +47,7 @@ const ORIGIN_TEXT: Record<Hazard["origin"], string> = {
 };
 import { photoFilename } from "./photos";
 import type { CellValue, Sheet } from "./xlsx";
+import { localDate } from "@/lib/attendance";
 
 /** AN "INTERNAL WORKING AREA" ITEM IS NOT IN ANY EXPORT — see
  *  AdHocItem.internal's own note. "Not visible externally" was explicit, so
@@ -1250,7 +1251,7 @@ export function closureSheet(x: ExportInput): Sheet {
       (v?.progress ?? [])
         .map(
           (n) =>
-            `${new Date(n.at).toISOString().slice(0, 10)} · ${n.by}${
+            `${localDate(n.at)} · ${n.by}${
               n.outcome ? ` · ${n.outcome}` : ""
             }: ${n.note}`
         )
