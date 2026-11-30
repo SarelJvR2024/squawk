@@ -44,7 +44,7 @@ const check = (name, cond, detail2 = "") => {
 
 check(
   "Discussed is key C, hotkey 1 — the stored value and ACSA's own code are untouched",
-  /key: "C",\s*hotkey: "1",\s*label: "Discussed",\s*short: "C",/.test(detail)
+  /key: "C",\s*hotkey: "1",\s*label: "Discussed – no issues",\s*short: "C",/.test(detail)
 );
 check(
   "Non-compliance is key NC, hotkey 2",

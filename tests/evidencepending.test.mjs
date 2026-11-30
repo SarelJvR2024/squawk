@@ -151,7 +151,7 @@ ok(
    used to mean something else. */
 ok(
   "NON-COMPLIANCE IS STILL KEY 2, and the new NV verdict claims 6, never the retired 4/5",
-  /hotkey: "1",[\s\S]{0,200}label: "Discussed",/.test(detail) &&
+  /hotkey: "1",[\s\S]{0,200}label: "Discussed – no issues",/.test(detail) &&
     /hotkey: "2",[\s\S]{0,80}label: "Non-compliance"/.test(detail) &&
     /hotkey: "3",[\s\S]{0,80}label: "Not applicable"/.test(detail) &&
     !/hotkey: "4"/.test(detail) &&
@@ -229,14 +229,14 @@ ok(
 /* ---- the tools moved into the observation box ------------------------- */
 
 ok(
-  "compose, draft and the mic are inside the observation box",
-  /aria-label="Compose from taps"/.test(detail) &&
-    /aria-label={thinking === "observation" \? "Drafting…" : "Draft with AI"}/.test(detail) &&
+  "the mic is beside the issue line; compose and draft went with the observation box",
+  !/aria-label="Compose from taps"/.test(detail) &&
+    !/Draft with AI/.test(detail) &&
     /<VoiceNoteButton\s+inline/.test(detail)
 );
 ok(
-  "the textarea reserves room for them rather than running text underneath — 260px, not 164px or 248px, widened once Sarel reported the recording mic's own expanded state (clock + Discard) sitting on top of already-typed text, plus slack for a long recording's timer gaining a second minute digit",
-  /pr-\[260px\]/.test(detail) && !/pr-\[164px\]/.test(detail) && !/pr-\[248px\]/.test(detail)
+  "an observation already typed is kept, shown with a Make it an issue button",
+  /data-testid="earlier-observation"/.test(detail) && /Make it an issue/.test(detail)
 );
 /* A DECISION OF SAREL'S THAT HE LATER REVERSED, TWICE: "remove the paperclip
    and photo icon, introduce them in the evidence section — all photos and

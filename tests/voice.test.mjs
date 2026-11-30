@@ -267,7 +267,7 @@ check(
 
 check(
   "accepting appends rather than replacing what the auditor typed",
-  /onAccept=\{\(text\) => \{\s*\n\s*appendObservation\(check\.id, text\);/.test(detail) &&
+  /onAccept=\{\(text\) => \{[\s\S]{0,260}setQuickText\(\(q\) =>/.test(detail) &&
     /appendFieldObservation\(c\.id, text\);/.test(field),
   /* field/page.tsx moved from appendObservation to appendFieldObservation
      3 November 2026 — Response.fieldObservation split the walk's own note
