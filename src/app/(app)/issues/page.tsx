@@ -48,8 +48,8 @@ import {
   IconX,
 } from "@/components/ui/icons";
 import { AttachmentStrip, FileButton, PhotoButton, VoiceNoteButton } from "@/components/Capture";
-import type { Compliance, Finding, VerificationOutcome } from "@/lib/types";
-import { planCombine, planPullIn } from "@/lib/triageCombine";
+import type { Finding, VerificationOutcome } from "@/lib/types";
+import { planCombine, planPullIn, rowCompliance, ROW_COMPLIANCE_LABEL, type RowCompliance } from "@/lib/triageCombine";
 import type { CombineUndo } from "@/lib/store";
 import ReviewRiskTable from "@/components/ReviewRiskTable";
 import { FINDING_TYPE_LABEL, findingTypeFor, priorityFor } from "@/lib/reviewRisk";
@@ -100,12 +100,6 @@ const ISSUES_FILTER_LABEL: Record<IssuesFilter, string> = {
   deleted: "Deleted",
 };
 
-const COMPLIANCE_FILTER_LABEL: Record<Compliance, string> = {
-  C: "Compliant",
-  NC: "Non-compliant",
-  "N/A": "N/A",
-  NV: "Not verified",
-};
 
 const OUTCOMES: { key: VerificationOutcome; label: string; Icon: typeof IconCheck; tone: string }[] = [
   { key: "Closed", label: "Closed", Icon: IconCheck, tone: "good" },
@@ -488,7 +482,7 @@ function IssuesPageInner() {
     const f = filterFromParam(searchParams.get("filter"));
     return f === "all" ? [] : [f];
   });
-  const [complianceFilters, setComplianceFilters] = useState<Compliance[]>([]);
+  const [complianceFilters, setComplianceFilters] = useState<RowCompliance[]>([]);
   const toggleIssuesFilter = (f: IssuesFilter) =>
     setIssuesFilters((cur) => {
       if (f === "all") return [];
@@ -608,6 +602,10 @@ function IssuesPageInner() {
   );
   const deletedFindings = useDeletedFindings();
   const compliantFindings = useCompliantFindings();
+  /* "ALL" = every open issue PLUS one internal row for every audit check
+     (Sarel, 30 Nov 2026: "triage should show all audit checks ... even if
+     there is no notes captured"). The other chips stay issues-only. */
+  const allShown = useMemo(() => [...allOpenFindings, ...compliantFindings], [allOpenFindings, compliantFindings]);
   const criticalFindings = useMemo(() => allOpenFindings.filter((f) => f.critical), [allOpenFindings]);
   const safetyFindings = useMemo(() => allOpenFindings.filter((f) => f.safetyTag), [allOpenFindings]);
   const listFor = (f: IssuesFilter): Finding[] =>
@@ -619,7 +617,7 @@ function IssuesPageInner() {
       : allOpenFindings;
   const tableChosen = issuesFilters.filter((f) => f !== "carried" && f !== "deleted");
   const unionFindings: Finding[] = (() => {
-    if (tableChosen.length === 0) return allOpenFindings;
+    if (tableChosen.length === 0) return allShown;
     const seen = new Set<string>();
     const out: Finding[] = [];
     for (const f of tableChosen) for (const x of listFor(f)) if (!seen.has(x.id)) { seen.add(x.id); out.push(x); }
@@ -633,8 +631,7 @@ function IssuesPageInner() {
     complianceFilters.length === 0
       ? unionFindings
       : unionFindings.filter((f) => {
-          const c = f.checkId ? responses[f.checkId]?.compliance : undefined;
-          return !!c && complianceFilters.includes(c);
+          return complianceFilters.includes(rowCompliance(f));
         });
   /* CODE REVIEW ON THIS BRANCH — every other chip's count is exactly what
      tapping it shows by default; "Carried" used to read `outstanding.length`
@@ -647,13 +644,10 @@ function IssuesPageInner() {
      fully reachable through that view's own "Context only" sub-filter,
      nothing is hidden, only the top-level number is now honest about what
      it is the count of. */
-  const complianceCounts: Record<Compliance, number> = { C: 0, NC: 0, "N/A": 0, NV: 0 };
-  for (const f of unionFindings) {
-    const c = f.checkId ? responses[f.checkId]?.compliance : undefined;
-    if (c) complianceCounts[c]++;
-  }
+  const complianceCounts: Record<RowCompliance, number> = { compliant: 0, "non-compliant": 0, observation: 0, evidence: 0, na: 0, notset: 0 };
+  for (const f of unionFindings) complianceCounts[rowCompliance(f)]++;
   const issuesCounts = {
-    all: allOpenFindings.length,
+    all: allShown.length,
     toReview: findings.length,
     carried: outstanding.filter(carriesWork).length,
     critical: criticalFindings.length,
@@ -699,10 +693,7 @@ function IssuesPageInner() {
       system: c.system ?? "",
       label: `${c.id} — ${(c.requirement || c.question || "").slice(0, 80)}`.trim(),
     }));
-  const autoPulled = useRef<string | null>(null);
   useEffect(() => {
-    if (!issuesFilters.includes("compliant") || autoPulled.current === entityCode) return;
-    autoPulled.current = entityCode;
     const checks = new Map(checksOf(entityCode).map((c) => [c.id, c]));
     const n = pullInNotes(
       planPullIn({
@@ -717,7 +708,10 @@ function IssuesPageInner() {
     );
     if (n > 0) say(`Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [issuesFilters, entityCode]);
+    // Runs as soon as Triage opens, and again if the responses load late or a
+    // note changes. Safe to repeat: a check whose state and notes are
+    // unchanged produces no plan, so it settles after one pass.
+  }, [entityCode, responses, compliantFindings]);
 
   /** Current rating of an asset system, from this visit's captured data.
    *  Shared with the dashboard — see currentRatingOf in carryforward.ts. */
@@ -938,7 +932,7 @@ function IssuesPageInner() {
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <h2 className="text-[18px] font-semibold">Issues at {entity.short}</h2>
             <div role="group" aria-label="Filter issues (pick any)" className="flex flex-wrap gap-[5px]">
-              {(Object.keys(ISSUES_FILTER_LABEL) as IssuesFilter[]).map((f) => (
+              {(Object.keys(ISSUES_FILTER_LABEL) as IssuesFilter[]).filter((f) => f !== "compliant").map((f) => (
                 <button
                   key={f}
                   role="checkbox"
@@ -961,7 +955,7 @@ function IssuesPageInner() {
             {issuesFilters.every((f) => f !== "carried" && f !== "deleted") && (
               <div role="group" aria-label="Filter by compliance (pick any)" data-testid="compliance-filter" className="flex flex-wrap items-center gap-[5px]">
                 <span className="font-display text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: "var(--ink-4)" }}>Compliance</span>
-                {(Object.keys(COMPLIANCE_FILTER_LABEL) as Compliance[]).map((c) => {
+                {(Object.keys(ROW_COMPLIANCE_LABEL) as RowCompliance[]).map((c) => {
                   const on = complianceFilters.includes(c);
                   return (
                     <button
@@ -973,7 +967,7 @@ function IssuesPageInner() {
                       className="flex h-[26px] items-center gap-[5px] rounded-full border px-[10px] font-display text-[11px] font-semibold transition-[var(--t)]"
                       style={on ? { background: "var(--acc)", borderColor: "var(--acc)", color: "var(--on-acc)" } : { background: "var(--sunken)", borderColor: "transparent", color: "var(--ink-2)" }}
                     >
-                      {COMPLIANCE_FILTER_LABEL[c]}
+                      {ROW_COMPLIANCE_LABEL[c]}
                       <span className="font-mono text-[10px]" style={{ color: on ? "var(--on-acc)" : "var(--ink-4)" }}>{complianceCounts[c]}</span>
                     </button>
                   );
@@ -982,7 +976,7 @@ function IssuesPageInner() {
             )}
           </div>
           <div className="flex items-center gap-[6px]">
-            {issuesFilters.includes("compliant") && (
+            {issuesFilters.every((f) => f !== "carried" && f !== "deleted") && (
               <Btn
                 className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
                 data-testid="pull-in-notes"
@@ -1012,7 +1006,7 @@ function IssuesPageInner() {
             </Btn>
             <Btn
               className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
-              onClick={() => exportFindingsCsv(riskViewFindings, entity.short, ISSUES_FILTER_LABEL[issuesFilter])}
+              onClick={() => exportFindingsCsv(riskViewFindings.filter((f) => f.findingType !== "compliant"), entity.short, ISSUES_FILTER_LABEL[issuesFilter])}
               disabled={riskViewFindings.length === 0 || issuesFilter === "carried" || issuesFilter === "deleted" || issuesFilters.includes("compliant")}
               title="Download the findings under the selected status as a spreadsheet (CSV)"
             >
