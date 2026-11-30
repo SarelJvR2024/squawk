@@ -103,16 +103,27 @@ function evidenceFeedback(e: EvidenceItem): string {
 type RequirementOf = (checkId: string | null | undefined) => string | undefined;
 type CheckOf = (checkId: string) => { question: string | null; requirement: string } | undefined;
 
-function findingText(f: Finding, responses: Record<string, Response>, requirementOf: RequirementOf): string {
+function findingParts(f: Finding, responses: Record<string, Response>, requirementOf: RequirementOf): { lead: string; note: string } {
   const r = f.checkId ? responses[f.checkId] : undefined;
-  const parts: string[] = [];
-  if (r?.observation) parts.push(cleanSpeech(r.observation));
+  const lead: string[] = [];
+  const note: string[] = [];
+  if (r?.observation) lead.push(cleanSpeech(r.observation));
   const main = reportFindingText(f, requirementOf(f.checkId));
-  parts.push(main.text);
-  if (f.description && f.title && f.description !== f.title && !main.flags.includes("question-only")) parts.push(cleanSpeech(f.description));
-  if (r?.evidenceProves) parts.push(cleanSpeech(r.evidenceProves));
-  const joined = stripPlaceholders(scrubCodes(parts.filter(Boolean).join(" \u2014 ")));
-  return joined || PENDING_PLACEHOLDER;
+  lead.push(main.text);
+  /* The detailed note is its own paragraph under the heading, never folded into
+     the heading's line (Sarel, 1 Dec 2026: "the detailed note should be in the
+     findings column and the report, not just the issue heading"). */
+  if (f.description && f.title && f.description !== f.title && !main.flags.includes("question-only")) note.push(cleanSpeech(f.description));
+  if (r?.evidenceProves) note.push(cleanSpeech(r.evidenceProves));
+  const clean = (a: string[]) => stripPlaceholders(scrubCodes(a.filter(Boolean).join(" \u2014 ")));
+  const l = clean(lead);
+  const n = clean(note);
+  return l || n ? { lead: l, note: n } : { lead: PENDING_PLACEHOLDER, note: "" };
+}
+
+function findingText(f: Finding, responses: Record<string, Response>, requirementOf: RequirementOf): string {
+  const { lead, note } = findingParts(f, responses, requirementOf);
+  return [lead, note].filter(Boolean).join(" \u2014 ") || PENDING_PLACEHOLDER;
 }
 
 /** The Finding cell. Linked to an audit check: the requirement (muted, upper)
@@ -121,7 +132,13 @@ function findingText(f: Finding, responses: Record<string, Response>, requiremen
  *  requirement block. Never a check reference code, only readable words. */
 function FindingCell({ f, responses, requirementOf, checkOf }: { f: Finding; responses: Record<string, Response>; requirementOf: RequirementOf; checkOf?: CheckOf }) {
   const req = f.checkId ? requirementOf(f.checkId)?.trim() : undefined;
-  const body = findingText(f, responses, requirementOf);
+  const { lead, note } = findingParts(f, responses, requirementOf);
+  const body = (
+    <>
+      <span style={{ fontWeight: 600 }}>{lead}</span>
+      {note && <div data-testid="report-finding-note" style={{ marginTop: 2 }}>{note}</div>}
+    </>
+  );
   if (!req) return <>{body}</>;
   const label = { fontWeight: 700, letterSpacing: "0.04em" } as const;
   const chk = f.checkId ? checkOf?.(f.checkId) : undefined;

@@ -61,9 +61,10 @@ import {
   priorityFor,
 } from "@/lib/reviewRisk";
 import { ALL_DISCIPLINES, checksAt, systemsAt, systemsOf } from "@/lib/register";
-import { useFieldSaveStatus, useStore, useVisitId } from "@/lib/store";
+import { useEvidenceItems, useFieldSaveStatus, useStore, useVisitId } from "@/lib/store";
 import { getBlob, useBlobUrl } from "@/lib/media";
 import { transcribe, useTranscribeAvailable } from "@/lib/assist";
+import { CheckVoiceNotes } from "@/components/CheckVoiceNotes";
 import DuplicateFinder from "@/components/DuplicateFinder";
 import { Pill, SaveStatusPill } from "@/components/ui/primitives";
 import { IconCamera, IconClipboard, IconEye, IconMic, IconSpark, IconTeam, IconTrash } from "@/components/ui/icons";
@@ -75,6 +76,7 @@ import { PhotoHoverPreview, PhotoLightbox, useHoverPreview, type LightboxPhoto }
 import { Menu, MultiPill, TagsMenu, TimelineSelect, TypePill } from "@/components/TriageCells";
 import { STAGE_LABEL, CHECK_STATE_LABEL } from "@/lib/triageCombine";
 import type { Attachment, Check, Finding, Response } from "@/lib/types";
+import { trackingStage } from "@/lib/evidence";
 
 /** The sort key an empty/absent Asset system sorts under — see `visible`'s
  *  own comment below. Built with fromCharCode rather than a string literal
@@ -167,6 +169,12 @@ export default function ReviewRiskTable({
      findings through this same table, so the Finding column's own
      linked-check context (below) is gated on originVisit too. */
   const visitId = useVisitId();
+  const allEvidence = useEvidenceItems();
+  const evidenceByCheck = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const e of allEvidence) { const st = trackingStage(e); for (const id of e.checkIds) m.set(id, [...(m.get(id) ?? []), st]); }
+    return m;
+  }, [allEvidence]);
   /* PRIORITY 2 (review redesign) — one shared saving/saved/failed
      indicator for the whole table (not one per row/cell — with many rows
      editable at once, N independent indicators would be noise, and every
@@ -491,7 +499,7 @@ export default function ReviewRiskTable({
         <span
           className="inline-flex h-[15px] w-[15px] cursor-help items-center justify-center rounded-full border text-[9px] font-bold"
           style={{ borderColor: "var(--line-2)", color: "var(--ink-3)" }}
-          title={"Icons under Location: interview, evidence and inspection status. Green = done, no issues. Red = issues found or non-compliance. Amber = more evidence needed or not verified. Grey = not applicable. Pale = not done yet."}
+          title={"Progress icons under Discipline: interview, evidence and walk. They show how far the audit has got, not whether it passed. Green = done (discussed / evidence assessed / walked). Amber = under way (evidence requested or received, not yet assessed). Grey = not applicable. Pale = not started."}
         >
           i
         </span>
@@ -520,7 +528,7 @@ export default function ReviewRiskTable({
                 />
               </th>
               <th className="w-[138px] px-2 py-2 text-left font-display text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>Type</th>
-              <th className="w-[210px] px-2 py-2 text-left font-display text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>Location</th>
+              <th className="w-[210px] px-2 py-2 text-left font-display text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>Discipline / Asset system</th>
               <th className="w-[230px] px-2 py-2 text-left font-display text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>Audit check</th>
               <th className="px-2 py-2 text-left font-display text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>Finding</th>
               <th className="w-[160px] px-2 py-2 text-left font-display text-[10.5px] font-semibold" style={{ color: "var(--ink-3)" }}>Root cause</th>
@@ -538,13 +546,16 @@ export default function ReviewRiskTable({
               const chk = f.checkId && f.originVisit === visitId ? responses[f.checkId] : undefined;
               const statusItems: { key: string; Icon: typeof IconEye; name: string; st: ChannelStatus }[] = [
                 { key: "i", Icon: IconTeam, name: "Interview", st: interviewStatus(chk) },
-                { key: "e", Icon: IconClipboard, name: "Evidence", st: evidenceChannelStatus(chk) },
+                { key: "e", Icon: IconClipboard, name: "Evidence", st: evidenceChannelStatus(chk, f.checkId ? evidenceByCheck.get(f.checkId) : undefined) },
                 { key: "s", Icon: IconEye, name: "Inspection", st: inspectionStatus(chk) },
               ];
               /* A row that combines notes from several stages (triage's one row per
                  audit check) shows ALL of them, labelled, not just the lead title. */
               const combinedRow = (f.stages?.length ?? 0) > 0 || f.findingType === "compliant";
-              const text = combinedRow ? f.description || f.title || f.id : f.title || f.description || f.id;
+              /* A compliant (audit-check) row's title is only the check's own label, which the
+                 Audit check column already shows. Falling back to it repeated the check in
+                 the Finding column (Sarel, 1 Dec 2026) — so with no notes it stays empty. */
+              const text = f.findingType === "compliant" ? f.description : combinedRow ? f.description || f.title || f.id : f.title || f.description || f.id;
               const needsTidy = FILLER_WORDS.test(`${f.title} ${f.description}`);
               return (
                 <tr
@@ -627,9 +638,19 @@ export default function ReviewRiskTable({
                   <td className="px-2 py-1 align-middle">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
+                        {f.findingType === "compliant" && !text.trim() && (
+                          <span data-testid="no-notes" className="text-[11px] italic" style={{ color: "var(--ink-4)" }}>No notes captured</span>
+                        )}
                         <span className={`${combinedRow ? "line-clamp-5 whitespace-pre-line" : "line-clamp-3"} break-words text-[12.5px] leading-[16px]`} style={{ color: "var(--ink)" }} title={text}>
                           {text}
                         </span>
+                        {/* THE DETAILED NOTE, UNDER THE HEADING (Sarel, 1 Dec 2026: "the detailed
+                            note should be in the findings column ... not just the issue heading"). */}
+                        {!combinedRow && f.findingType !== "compliant" && f.title.trim() && f.description.trim() && f.description.trim() !== f.title.trim() && (
+                          <span data-testid="finding-note" className="mt-[2px] block line-clamp-3 break-words text-[11.5px] leading-[15px]" style={{ color: "var(--ink-3)" }} title={f.description}>
+                            {f.description}
+                          </span>
+                        )}
                         {f.findingType === "compliant" && f.checkState && (
                           <span className="mt-[3px] flex flex-wrap gap-[3px]">
                             <span data-testid="check-state-tag" className="rounded-full border px-[6px] py-[1px] text-[10px] font-semibold" style={{ borderColor: "var(--line-2)", color: "var(--ink-3)", background: "var(--sunken)" }}>
@@ -666,6 +687,7 @@ export default function ReviewRiskTable({
                         </button>
                       )}
                     </div>
+                    <CheckVoiceNotes f={f} chk={chk} />
                     <div className="mt-[3px] flex flex-wrap items-center gap-[3px]" onClick={(e) => e.stopPropagation()}>
                       <TagsMenu f={f} onChange={(patch) => onChange(f.id, patch)} />
                     </div>

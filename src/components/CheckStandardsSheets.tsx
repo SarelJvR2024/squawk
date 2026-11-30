@@ -7,6 +7,7 @@ import { trackingStage } from "@/lib/evidence";
 import { basisItems, standardEvidence } from "@/lib/standards";
 import { Btn } from "@/components/ui/primitives";
 import { acsaFileFor, ACSA_LIBRARY_ROOT } from "@/lib/reference";
+import { readDraft, writeDraft } from "@/lib/sessionDraft";
 import {
   ICAO_COPY_NOTE,
   groupSpecs,
@@ -222,7 +223,11 @@ export function EvidenceListPanel({ check }: { check: Check }) {
   const all = useEvidenceItems();
   const linked = all.filter((e) => e.checkIds.includes(check.id));
   const standard = standardEvidence(check.evidenceExpected);
-  const [text, setText] = useState("");
+  const [text, setTextRaw] = useState(() => readDraft(`evreq.${check.id}`) ?? "");
+  const setText = (v: string) => {
+    setTextRaw(v);
+    writeDraft(`evreq.${check.id}`, v);
+  };
   const asked = (t: string) => linked.some((e) => e.title.trim().toLowerCase() === t.trim().toLowerCase());
 
   function request(title: string) {

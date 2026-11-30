@@ -51,6 +51,8 @@ import { AttachmentStrip, FileButton, PhotoButton, VoiceNoteButton } from "@/com
 import type { Finding, VerificationOutcome } from "@/lib/types";
 import { planCombine, planPullIn, rowCompliance, ROW_COMPLIANCE_LABEL, type RowCompliance } from "@/lib/triageCombine";
 import type { CombineUndo } from "@/lib/store";
+import { TranscribeAllVoiceNotes } from "@/components/CheckVoiceNotes";
+import { downloadWorkbook } from "@/lib/xlsx";
 import ReviewRiskTable from "@/components/ReviewRiskTable";
 import { FINDING_TYPE_LABEL, findingTypeFor, priorityFor } from "@/lib/reviewRisk";
 import ReviewRiskPanel from "@/components/ReviewRiskPanel";
@@ -320,44 +322,47 @@ function DeletedList({ findings }: { findings: Finding[] }) {
   );
 }
 
-/** EXPORT LIST — Sarel, 27 Nov 2026. The findings under the chosen status pill
- *  as a CSV (opens in Excel). A cell that starts with = + - or @ is prefixed
- *  with an apostrophe so a spreadsheet never runs it as a formula. */
-function exportFindingsCsv(list: Finding[], airport: string, label: string) {
-  const cell = (v: unknown) => {
-    let t = String(v ?? "").replace(/\r?\n/g, " ");
-    if (/^[=+\-@]/.test(t)) t = `'${t}`;
-    return `"${t.replace(/"/g, '""')}"`;
-  };
-  const head = ["Ref", "Discipline", "Asset system", "Type", "Finding", "Description", "Audit check", "Severity", "Likelihood", "Priority", "Timeline", "Tags", "Root cause", "Impact", "Action plan"];
-  const rows = list.map((f) =>
-    [
-      f.id,
-      f.discipline,
-      f.system || "General",
-      FINDING_TYPE_LABEL[findingTypeFor(f)],
-      f.title,
-      f.description,
-      f.checkId ?? "",
-      f.severity ?? "",
-      f.likelihood ?? "",
-      priorityFor(f)?.label ?? "Not rated",
-      f.timeline ?? "",
-      [f.timeline === "Immediate" ? "Immediate" : "", f.safetyTag ? "Immediate safety concern" : "", f.critical ? "Immediate critical item" : "", f.internalOnly ? "Internal" : ""].filter(Boolean).join("; "),
-      (f.rootCauseCategories ?? []).join("; "),
-      (f.impactAreas ?? []).join("; "),
-      f.actionPlan ?? "",
-    ]
-      .map(cell)
-      .join(",")
-  );
-  const csv = "\uFEFF" + [head.map(cell).join(","), ...rows].join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${airport}-issues-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+/** EXPORT LIST — Sarel, 27 Nov 2026; as an Excel workbook (.xlsx) from 1 Dec 2026
+ *  ("make the export list export an xlsx and not csv"). The findings under the
+ *  chosen status pill, one row each, with the finding heading and its detailed
+ *  note in separate wrapped columns. Cells are written as text or numbers by the
+ *  workbook writer, never as formulas, so nothing a note says can run. */
+function exportFindingsXlsx(list: Finding[], airport: string, label: string) {
+  const columns = [
+    { header: "Ref", width: 12 },
+    { header: "Discipline", width: 22 },
+    { header: "Asset system", width: 24 },
+    { header: "Type", width: 16 },
+    { header: "Finding", width: 44, wrap: true },
+    { header: "Detailed note", width: 60, wrap: true },
+    { header: "Audit check", width: 14 },
+    { header: "Severity", width: 10 },
+    { header: "Likelihood", width: 11 },
+    { header: "Priority", width: 14 },
+    { header: "Timeline", width: 18 },
+    { header: "Tags", width: 28 },
+    { header: "Root cause", width: 28, wrap: true },
+    { header: "Impact", width: 24, wrap: true },
+    { header: "Action plan", width: 40, wrap: true },
+  ];
+  const rows = list.map((f) => [
+    f.id,
+    f.discipline,
+    f.system || "General",
+    FINDING_TYPE_LABEL[findingTypeFor(f)],
+    f.title,
+    f.description && f.description.trim() !== (f.title ?? "").trim() ? f.description : "",
+    f.checkId ?? "",
+    f.severity ?? "",
+    f.likelihood ?? "",
+    priorityFor(f)?.label ?? "Not rated",
+    f.timeline ?? "",
+    [f.timeline === "Immediate" ? "Immediate" : "", f.safetyTag ? "Immediate safety concern" : "", f.critical ? "Immediate critical item" : "", f.internalOnly ? "Internal" : ""].filter(Boolean).join("; "),
+    (f.rootCauseCategories ?? []).join("; "),
+    (f.impactAreas ?? []).join("; "),
+    f.actionPlan ?? "",
+  ]);
+  downloadWorkbook([{ name: "Issues", columns, rows }], `${airport}-issues-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.xlsx`);
 }
 
 function IssuesRiskView({
@@ -984,6 +989,7 @@ function IssuesPageInner() {
             )}
           </div>
           <div className="flex items-center gap-[6px]">
+            <TranscribeAllVoiceNotes rows={riskViewFindings} responses={responses} />
             {issuesFilters.every((f) => f !== "carried" && f !== "deleted") && (
               <Btn
                 className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
@@ -1015,9 +1021,9 @@ function IssuesPageInner() {
             </Btn>
             <Btn
               className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
-              onClick={() => exportFindingsCsv(riskViewFindings.filter((f) => f.findingType !== "compliant"), entity.short, ISSUES_FILTER_LABEL[issuesFilter])}
+              onClick={() => exportFindingsXlsx(riskViewFindings.filter((f) => f.findingType !== "compliant"), entity.short, ISSUES_FILTER_LABEL[issuesFilter])}
               disabled={riskViewFindings.length === 0 || issuesFilter === "carried" || issuesFilter === "deleted" || issuesFilters.includes("compliant")}
-              title="Download the findings under the selected status as a spreadsheet (CSV)"
+              title="Download the findings under the selected status as an Excel workbook (.xlsx)"
             >
               Export list
             </Btn>
