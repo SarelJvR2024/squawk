@@ -450,7 +450,7 @@ check(
 );
 check(
   "from lg the Observation block fills the leftover height of the screen and its box grows with it, so a long comment scrolls inside the box instead of being squeezed out",
-  /lg:max-h-none lg:min-h-\[220px\] lg:flex-1/.test(detail) && /lg:h-full lg:max-h-none lg:min-h-\[140px\]/.test(detail)
+  /lg:max-h-none lg:min-h-\[150px\] lg:flex-1/.test(detail) && /lg:h-full lg:max-h-none lg:min-h-\[64px\]/.test(detail)
 );
 check(
   "Previous and Next check sit on the same row as the four answers from sm up",

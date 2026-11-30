@@ -1854,7 +1854,7 @@ export default function CheckDetail({
            reference panel, where the Observation block's own
            lg:overflow-y-auto does the scrolling at that width instead —
            this rule must not fight that one. */
-        className="sticky bottom-0 z-[7] flex min-h-0 max-h-[25vh] flex-col overflow-hidden has-[.obs-pane:focus-within]:max-h-[70vh] lg:max-h-none lg:min-h-[220px] lg:flex-1 lg:has-[.obs-pane:focus-within]:max-h-none"
+        className="sticky bottom-0 z-[7] flex min-h-0 max-h-[25vh] flex-col overflow-hidden has-[.obs-pane:focus-within]:max-h-[70vh] lg:max-h-none lg:min-h-[150px] lg:flex-1 lg:has-[.obs-pane:focus-within]:max-h-none"
         style={{
           background: "var(--panel)",
           boxShadow: "0 -6px 18px -10px rgba(22,16,40,.2)",
@@ -1968,7 +1968,7 @@ export default function CheckDetail({
               Photo deliberately stays a full 44px labelled button in the bar.
               It is the one of the four used in gloves on an apron, and a 34px
               icon in a text field is the wrong target for that. */}
-          <div className="relative lg:flex lg:min-h-[140px] lg:flex-1">
+          <div className="relative lg:flex lg:min-h-[64px] lg:flex-1">
             <textarea
               ref={obsRef}
               value={r.observation}
@@ -2018,7 +2018,7 @@ export default function CheckDetail({
                  chase. The padding is on the RIGHT rather than the bottom
                  because the box is 44px at rest — a bottom gutter would
                  leave a single line of writing nowhere to sit. */
-              className="max-h-[26vh] min-h-[44px] w-full resize-y rounded-[11px] border lg:h-full lg:max-h-none lg:min-h-[140px] py-2 pr-[260px] pl-3 text-[12.5px] leading-[1.55] outline-none transition-[var(--t)] focus:min-h-[112px] focus:border-[var(--acc)] sm:min-h-[68px] sm:py-2.5"
+              className="max-h-[26vh] min-h-[44px] w-full resize-y rounded-[11px] border lg:h-full lg:max-h-none lg:min-h-[64px] py-2 pr-[260px] pl-3 text-[12.5px] leading-[1.55] outline-none transition-[var(--t)] focus:min-h-[112px] focus:border-[var(--acc)] sm:min-h-[68px] sm:py-2.5"
               style={{ background: "var(--focus-surface)", borderColor: "var(--line-2)" }}
             />
             {/* top-right, not centred: the box grows to 112px on focus and a
