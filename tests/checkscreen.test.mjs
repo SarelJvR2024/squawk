@@ -178,9 +178,9 @@ check(
 const pinned = codeOnly.slice(at('className="sticky bottom-0 z-[7]'));
 
 check(
-  "THE ANSWER BOX AND THE VOICE NOTE ARE PINNED TOGETHER",
-  /<textarea/.test(pinned) && /<VoiceNoteButton/.test(pinned),
-  "on a phone they were below six groups of chips"
+  "THE OBSERVATION BOX IS GONE — an issue and an observation are the same thing, classified later; the line to type in is the issue line, with the voice note beside it",
+  !/aria-label="Observation"/.test(detail) && /data-testid="quick-issue-input"/.test(detail) && /<VoiceNoteButton/.test(detail),
+  "30 Nov 2026: issue and observation is the same - it will be classified by the non-compliance/observation category later"
 );
 
 check(
@@ -203,29 +203,21 @@ check(
 );
 
 check(
-  "the box is an input at rest and a box to write in once the cursor is in it",
-  /min-h-\[44px\][\s\S]{0,200}focus:min-h-\[112px\][\s\S]{0,60}sm:min-h-\[68px\]/.test(codeOnly),
-  "a pinned six-line box leaves two lines of check above it on a phone"
+  "an observation already typed on a check is not thrown away: it shows with a Make it an issue button",
+  /data-testid="earlier-observation"/.test(detail) && /Make it an issue/.test(detail),
+  "the data stays; only the box to type new ones in went"
 );
 
 check(
-  "COMPOSE, DRAFT AND THE MIC ARE INSIDE THE OBSERVATION BOX",
-  /aria-label="Compose from taps"/.test(codeOnly) &&
-    /"Drafting…" : "Draft with AI"/.test(codeOnly) &&
+  "THE MIC IS BESIDE THE ISSUE LINE; compose-from-taps and draft-with-AI went with the observation box they wrote into",
+  !/aria-label="Compose from taps"/.test(codeOnly) &&
+    !/"Drafting…" : "Draft with AI"/.test(codeOnly) &&
     /<VoiceNoteButton\s+inline/.test(codeOnly),
-  "three labelled buttons in the bar put the ways in somewhere other than the field"
-);
-check(
-  "the box reserves room for them rather than running text underneath — 260px",
-  /pr-\[260px\]/.test(codeOnly) && !/pr-\[164px\]/.test(codeOnly) && !/pr-\[248px\]/.test(codeOnly)
-);
-check(
-  "and they are anchored to the top, so they do not walk down a box that grows on focus",
-  /absolute top-\[5px\] right-\[5px\]/.test(codeOnly)
+  "they wrote into the observation field"
 );
 check(
   "PHOTO IS IN THE PINNED BAR, INLINE WITH VOICE; FILE STAYS EVIDENCE-STATUS-ONLY",
-  /<PhotoButton\s+inline/.test(pinned) &&
+  /<PhotoButton\s+inline/.test(detail) &&
     !/<FileButton/.test(pinned) &&
     /<PhotoButton/.test(codeOnly) &&
     /<FileButton/.test(codeOnly),
@@ -239,8 +231,8 @@ check(
 );
 
 check(
-  "A DRAFT IS STILL A PROPOSAL — nothing writes itself into the audit",
-  /\{draft !== null && \(/.test(pinned) && /Discard/.test(pinned) && /Use it/.test(pinned),
+  "A WRITTEN-UP RECORDING LANDS IN THE ISSUE LINE, ready for you to press Enter — nothing writes itself into the audit",
+  /setQuickText\(\(q\)/.test(detail) && /press Enter on the issue line/.test(detail),
   ""
 );
 
@@ -332,7 +324,7 @@ check(
 
 check(
   "Issues shows a row even at zero, not a tab that only exists once there is something in it",
-  /No issues/.test(codeOnly) && /checkFindings\.length > 0/.test(codeOnly),
+  /none yet/.test(codeOnly) && /checkFindings\.length > 0/.test(codeOnly),
   "a row that disappears at zero looks like it was never built"
 );
 
@@ -433,16 +425,24 @@ check(
   /data-testid="check-toolbar"/.test(detail) && /flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail) && !/REFERENCE ROW — always shown/.test(detail)
 );
 check(
-  "Issues and Capture finding are the fourth cell of the Interview / Evidence / Walk strip (four across from xl), not a row of their own",
-  /md:grid-cols-2 xl:grid-cols-4/.test(detail) && !/min-h-\[40px\] w-full items-center justify-between gap-2 border-b px-5 py-\[7px\]/.test(detail)
+  "Interview / Evidence / Walk hug their content in one wrapping row (no wide empty gaps) and the strip cannot be squashed on a short window",
+  /md:flex-row md:flex-wrap md:items-center/.test(detail) && /flex shrink-0 flex-col gap-x-7/.test(detail) && /flex shrink-0 flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail)
+);
+check(
+  "an issue is typed in place: Enter raises it on this check, no Add tap and no sheet first, with no type chosen (it is classified Non-compliance or Observation later), and Details… still opens the full capture sheet",
+  /data-testid="quick-issue-input"/.test(detail) && /<form[\s\S]{0,200}onSubmit/.test(detail) && !/findingType: quickType/.test(detail) && !/Type of issue/.test(detail) && /checkId: check\.id/.test(detail) && /Details…/.test(detail)
+);
+check(
+  "the Issues line and the internal note share one row from lg, and the raised issues are counted beside the line rather than hidden behind it",
+  /lg:grid-cols-2/.test(detail) && /\{checkFindings\.length\} raised/.test(detail)
 );
 check(
   "the internal note is one line at rest and opens to three on focus, beside its label, instead of a 70px box on every check",
-  /rows=\{1\}/.test(detail) && /focus:h-\[84px\]/.test(detail)
+  /rows=\{1\}/.test(detail) && /focus:h-\[96px\]/.test(detail)
 );
 check(
-  "from lg the Observation block fills the leftover height of the screen and its box grows with it, so a long comment scrolls inside the box instead of being squeezed out",
-  /lg:max-h-none lg:min-h-\[300px\] lg:flex-1/.test(detail) && /lg:h-full lg:max-h-none lg:min-h-\[140px\]/.test(detail)
+  "the answers sit pinned at the bottom of the pane (mt-auto) with nothing above them but what is attached, so there is no empty box in between",
+  /sticky bottom-0 z-\[7\] mt-auto/.test(detail) && !/lg:flex-1 lg:has-/.test(detail)
 );
 check(
   "Previous and Next check sit on the same row as the four answers from sm up",
