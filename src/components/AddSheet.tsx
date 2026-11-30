@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Sheet from "@/components/ui/Sheet";
 import { Btn } from "@/components/ui/primitives";
@@ -91,6 +92,10 @@ export default function AddSheet({
   presetDiscipline?: string;
 }) {
   const addEvidenceItem = useStore((s) => s.addEvidenceItem);
+  const addLibraryPhoto = useStore((s) => s.addLibraryPhoto);
+  /* How many photographs this sheet has kept in the library since it opened,
+     so several can be taken in a row without the sheet closing between them. */
+  const [kept, setKept] = useState(0);
   const router = useRouter();
 
   /* A photo or voice note starts a finding: it opens the full raise form
@@ -101,6 +106,23 @@ export default function AddSheet({
     carryMediaToRaiseForm(m);
     onClose();
     onRaiseIssue();
+  }
+
+  /* JUST KEEP THE PHOTOGRAPH — Sarel, 28 Nov 2026: "there might be instances
+     where you just want to take a photo, but it's not necessarily
+     non-compliance." It goes into the photo library tagged with whatever
+     context this sheet was opened with (check, asset system, discipline), and
+     the sheet stays open for the next one. Nothing is asked and nothing is
+     raised; it can become a finding later from Raise a finding → From photo
+     library. */
+  function handleKeep(m: PhotoCapture | VoiceCapture) {
+    if (m.kind !== "photo") return;
+    addLibraryPhoto(m, {
+      discipline: presetDiscipline,
+      system: presetSystem,
+      checkId: presetCheckId ?? null,
+    });
+    setKept((n) => n + 1);
   }
 
   function handleEvidence() {
@@ -133,7 +155,10 @@ export default function AddSheet({
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={() => {
+        setKept(0);
+        onClose();
+      }}
       title="Add"
       badges={
         hasContext ? (
@@ -151,6 +176,14 @@ export default function AddSheet({
         <PhotoButton large label="Photo" className="w-full" onCaptured={handleMedia} />
         <PhotoButton large fromLibrary label="Upload" className="w-full" onCaptured={handleMedia} />
         <VoiceNoteButton large className="w-full" onCaptured={handleMedia} />
+        <PhotoButton large label="Photo library — just keep it" className="w-full" onCaptured={handleKeep} />
+        <PhotoButton large fromLibrary label="Upload to photo library" className="w-full" onCaptured={handleKeep} />
+        {kept > 0 && (
+          <p className="text-[12px] font-semibold" style={{ color: "var(--good)" }} role="status">
+            {kept} photo{kept > 1 ? "s" : ""} kept in the photo library
+            {hasContext ? ` · ${[presetSystem, presetDiscipline].filter(Boolean).join(" · ")}` : ""}. Take another, or close.
+          </p>
+        )}
         <Btn
           className="min-h-[56px] w-full justify-start gap-2.5 text-[14px] font-semibold"
           onClick={handleEvidence}

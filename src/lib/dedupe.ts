@@ -16,7 +16,8 @@
 
 import { TIMELINES } from "./riskVocab";
 import { checkRefOf } from "./reportText";
-import type { Check, Finding } from "./types";
+import { docRefLabel } from "./library";
+import type { AcsaDocRef, Check, Finding } from "./types";
 
 export type Confidence = "high" | "medium" | "low";
 
@@ -206,7 +207,19 @@ const uniq = (xs: string[]) => [...new Set(xs)];
 /** What the kept finding becomes: the chosen wording, the union of root causes
  *  and impact areas, the most urgent timeline, critical/safety if ANY member is,
  *  non-compliance if any member is, and the first audit-check link going. Only
- *  fields that actually change are returned. */
+ *  fields that actually change are returned.
+ *
+ *  CITED DOCS / ROOT-CAUSE NOTE / ROOT-CAUSE CONFIRMED / ACTION PLAN — found
+ *  missing by the standing sync-integrity review: a merged-away finding is
+ *  soft-deleted (store.mergeFindings reuses Finding.deletedAt), so it drops
+ *  out of the live findings list findingRiskFieldsFor() (sharepoint.ts)
+ *  aggregates onto the hazard's portal row and the workbook export — any of
+ *  these four a member carried and the kept finding didn't would otherwise
+ *  silently vanish from both the moment the merge lands, never flagged
+ *  anywhere. Same union/join shapes findingRiskFieldsFor already uses for the
+ *  hazard-level aggregation of these exact fields, not a second convention:
+ *  citedDocs deduped on the same docRefLabel() the UI renders, the two notes
+ *  joined distinct-non-empty with " | ", confirmed true if ANY member said so. */
 export function mergePatch(keep: Finding, members: Finding[], mergedText: string): Partial<Finding> {
   const all = [keep, ...members.filter((m) => m.id !== keep.id)];
   const patch: Partial<Finding> = {};
@@ -232,5 +245,17 @@ export function mergePatch(keep: Finding, members: Finding[], mergedText: string
     const c = all.find((f) => f.checkId)?.checkId;
     if (c) patch.checkId = c;
   }
+  const docs = new Map<string, AcsaDocRef>();
+  for (const f of all) for (const d of f.citedDocs ?? []) docs.set(docRefLabel(d), d);
+  if (docs.size && docs.size !== (keep.citedDocs ?? []).length) {
+    patch.citedDocs = [...docs.values()];
+  }
+  const notes = uniq(all.map((f) => f.rootCauseNote?.trim()).filter((n): n is string => !!n));
+  const joinedNotes = notes.join(" | ");
+  if (notes.length && joinedNotes !== (keep.rootCauseNote ?? "")) patch.rootCauseNote = joinedNotes;
+  if (!keep.rootCauseConfirmed && all.some((f) => f.rootCauseConfirmed)) patch.rootCauseConfirmed = true;
+  const plans = uniq(all.map((f) => f.actionPlan?.trim()).filter((p): p is string => !!p));
+  const joinedPlans = plans.join(" | ");
+  if (plans.length && joinedPlans !== (keep.actionPlan ?? "")) patch.actionPlan = joinedPlans;
   return patch;
 }
