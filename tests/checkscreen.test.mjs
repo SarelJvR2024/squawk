@@ -428,6 +428,27 @@ check(
   /data-testid="capture-finding"/.test(detail) && /onClick=\{\(\) => setRaiseOpen\(true\)\}/.test(detail) && /presetCheckId=\{check\.id\}/.test(detail)
 );
 
+check(
+  "the seven reference buttons are ONE compact toolbar (34px, scrolls sideways on a phone), not two wrapped rows of 44px buttons",
+  /data-testid="check-toolbar"/.test(detail) && /flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail) && !/REFERENCE ROW — always shown/.test(detail)
+);
+check(
+  "Issues and Capture finding are the fourth cell of the Interview / Evidence / Walk strip (four across from xl), not a row of their own",
+  /md:grid-cols-2 xl:grid-cols-4/.test(detail) && !/min-h-\[40px\] w-full items-center justify-between gap-2 border-b px-5 py-\[7px\]/.test(detail)
+);
+check(
+  "the internal note is one line at rest and opens to three on focus, beside its label, instead of a 70px box on every check",
+  /rows=\{1\}/.test(detail) && /focus:h-\[84px\]/.test(detail)
+);
+check(
+  "from lg the Observation block fills the leftover height of the screen and its box grows with it, so a long comment scrolls inside the box instead of being squeezed out",
+  /lg:max-h-none lg:min-h-\[300px\] lg:flex-1/.test(detail) && /lg:h-full lg:max-h-none lg:min-h-\[140px\]/.test(detail)
+);
+check(
+  "Previous and Next check sit on the same row as the four answers from sm up",
+  /sm:w-auto">\s*\n\s*<Btn icon onClick=\{onPrev\} aria-label="Previous">/.test(detail)
+);
+
 /* ------------------------------------------------------------------ result */
 
 console.log(failures === 0 ? "\nCHECK SCREEN OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
