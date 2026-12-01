@@ -68,6 +68,7 @@ import { SignaturePad } from "@/components/SignaturePad";
 import { Btn, Empty, Field, Panel, Pill } from "@/components/ui/primitives";
 import { IconCheck, IconPlus, IconX } from "@/components/ui/icons";
 import AddSheet from "@/components/AddSheet";
+import StandardEvidenceSheet from "@/components/StandardEvidenceSheet";
 import RaiseFindingSheet from "@/components/RaiseFindingSheet";
 import type { EvidenceMedium, EvidenceStage } from "@/lib/types";
 
@@ -138,6 +139,7 @@ export default function EvidencePage() {
      screen-wide, not scoped to one document or check. */
   const [addOpen, setAddOpen] = useState(false);
   const [raiseOpen, setRaiseOpen] = useState(false);
+  const [stdOpen, setStdOpen] = useState(false);
   useFormsHubDeepLink(setOpenId);
 
   const site = siteFor(entityCode);
@@ -233,10 +235,15 @@ export default function EvidencePage() {
         </div>
         {/* "+" — build prompt 5, the one unified add-anything entry point
             (photo, voice note, evidence, issue), reachable here too. */}
-        <Btn className="shrink-0 text-[12px]" aria-label="Add — photo, voice note, evidence or an issue" onClick={() => setAddOpen(true)}>
-          <IconPlus width={14} height={14} />
-          Add
-        </Btn>
+        <div className="flex shrink-0 gap-2">
+          <Btn className="text-[12px]" data-testid="open-standard-evidence" onClick={() => setStdOpen(true)}>
+            Standard list
+          </Btn>
+          <Btn className="text-[12px]" aria-label="Add — photo, voice note, evidence or an issue" onClick={() => setAddOpen(true)}>
+            <IconPlus width={14} height={14} />
+            Add
+          </Btn>
+        </div>
       </header>
 
       {/* View switch — "By document" is this screen exactly as it always
@@ -808,6 +815,7 @@ export default function EvidencePage() {
         onRaiseIssue={() => setRaiseOpen(true)}
         onEvidenceCreated={setOpenId}
       />
+      <StandardEvidenceSheet open={stdOpen} onClose={() => setStdOpen(false)} entityCode={entityCode} />
       <RaiseFindingSheet
         open={raiseOpen}
         onClose={() => setRaiseOpen(false)}
