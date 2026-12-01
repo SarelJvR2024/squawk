@@ -58,7 +58,7 @@ check("Photo library is in the More menu with its own heading", /"\/photos": "Ph
 const raise = src("components", "RaiseFindingSheet.tsx");
 check("Raise a finding offers the library alongside take photo and upload, and saves library photos by reference", /From photo library/.test(raise) && /attachLibraryPhotos\(/.test(raise) && /PhotoLibraryPicker/.test(raise));
 const add = src("components", "AddSheet.tsx");
-check("the Add sheet can keep a photo in the library instead of raising anything", /Photo library — just keep it/.test(add) && /Upload to photo library/.test(add));
+check("the Add sheet can keep a photo in the library instead of raising anything", /id="add-library"/.test(add) && /Just keep the photo/.test(add) && (add.match(/onCaptured=\{handleKeep\}/g) ?? []).length === 2);
 check("the picker is multi-select and leads with photos matching the finding's discipline and system", /suggestFor\(/.test(src("components", "PhotoLibraryPicker.tsx")));
 
 console.log(failures === 0 ? "\nPHOTO LIBRARY OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);

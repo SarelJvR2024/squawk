@@ -419,7 +419,7 @@ function IssuesRiskView({
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div className="relative flex min-h-0 min-w-0 flex-1">
       <ReviewRiskTable
         findings={findings}
         entityCode={entityCode}
@@ -935,7 +935,7 @@ function IssuesPageInner() {
   const move = active ? movement(active.rating, cur) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* THE FILTER-CHIP ROW — build prompt 8's own top-level chrome, the
           one thing every filter shares. "+" opens the same unified add flow
           every other screen's own toolbar already does (build prompt 5) —
@@ -946,14 +946,14 @@ function IssuesPageInner() {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <h2 className="text-[18px] font-semibold">Issues at {entity.short}</h2>
-            <div role="group" aria-label="Filter issues (pick any)" className="flex flex-wrap gap-[5px]">
+            <div role="group" aria-label="Filter issues (pick any)" className="no-scrollbar flex w-full gap-[5px] overflow-x-auto md:w-auto md:flex-wrap md:overflow-visible">
               {(Object.keys(ISSUES_FILTER_LABEL) as IssuesFilter[]).filter((f) => f !== "compliant").map((f) => (
                 <button
                   key={f}
                   role="checkbox"
                   aria-checked={f === "all" ? issuesFilters.length === 0 : issuesFilters.includes(f)}
                   onClick={() => toggleIssuesFilter(f)}
-                  className="flex h-[26px] items-center gap-[5px] rounded-full border px-[10px] font-display text-[11px] font-semibold transition-[var(--t)]"
+                  className="flex h-[26px] shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full border px-[10px] font-display text-[11px] font-semibold transition-[var(--t)]"
                   style={
                     (f === "all" ? issuesFilters.length === 0 : issuesFilters.includes(f))
                       ? { background: "var(--acc)", borderColor: "var(--acc)", color: "var(--on-acc)" }
@@ -968,7 +968,7 @@ function IssuesPageInner() {
               ))}
             </div>
             {issuesFilters.every((f) => f !== "carried" && f !== "deleted") && (
-              <div role="group" aria-label="Filter by compliance (pick any)" data-testid="compliance-filter" className="flex flex-wrap items-center gap-[5px]">
+              <div role="group" aria-label="Filter by compliance (pick any)" data-testid="compliance-filter" className="no-scrollbar flex w-full items-center gap-[5px] overflow-x-auto md:w-auto md:flex-wrap md:overflow-visible">
                 <span className="font-display text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: "var(--ink-4)" }}>Compliance</span>
                 {(Object.keys(ROW_COMPLIANCE_LABEL) as RowCompliance[]).map((c) => {
                   const on = complianceFilters.includes(c);
@@ -979,7 +979,7 @@ function IssuesPageInner() {
                       aria-checked={on}
                       data-testid={`compliance-chip-${c}`}
                       onClick={() => setComplianceFilters((cur) => (cur.includes(c) ? cur.filter((x) => x !== c) : [...cur, c]))}
-                      className="flex h-[26px] items-center gap-[5px] rounded-full border px-[10px] font-display text-[11px] font-semibold transition-[var(--t)]"
+                      className="flex h-[26px] shrink-0 items-center whitespace-nowrap gap-[5px] rounded-full border px-[10px] font-display text-[11px] font-semibold transition-[var(--t)]"
                       style={on ? { background: "var(--acc)", borderColor: "var(--acc)", color: "var(--on-acc)" } : { background: "var(--sunken)", borderColor: "transparent", color: "var(--ink-2)" }}
                     >
                       {ROW_COMPLIANCE_LABEL[c]}

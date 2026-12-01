@@ -291,14 +291,15 @@ export default function ReviewRiskTable({
             placeholder="Search findings"
             value={fx.q}
             onChange={(e) => setFilterPart({ q: e.target.value })}
-            className="h-[30px] w-[220px] rounded-[8px] border px-2.5 text-[12px]"
+            className="h-[36px] basis-full rounded-[8px] border px-2.5 text-[13px] md:h-[30px] md:w-[220px] md:basis-auto md:text-[12px]"
             style={{ background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink)" }}
           />
+          <div className="no-scrollbar flex max-w-full gap-[6px] overflow-x-auto md:flex-wrap md:overflow-visible" data-testid="triage-filters">
           <select
             aria-label="Filter by discipline"
             value={fx.discipline}
             onChange={(e) => setFilterPart({ discipline: e.target.value, system: "" })}
-            className="h-[30px] w-[108px] rounded-[8px] border px-2 text-[11.5px]"
+            className="h-[36px] shrink-0 md:h-[30px] w-[108px] rounded-[8px] border px-2 text-[11.5px]"
             style={{ background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }}
           >
             <option value="">Discipline</option>
@@ -312,7 +313,7 @@ export default function ReviewRiskTable({
             aria-label="Filter by asset system"
             value={fx.system}
             onChange={(e) => setFilterPart({ system: e.target.value })}
-            className="h-[30px] w-[108px] rounded-[8px] border px-2 text-[11.5px]"
+            className="h-[36px] shrink-0 md:h-[30px] w-[108px] rounded-[8px] border px-2 text-[11.5px]"
             style={{ background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }}
           >
             <option value="">Asset system</option>
@@ -326,7 +327,7 @@ export default function ReviewRiskTable({
             aria-label="Filter by priority"
             value={fx.priority}
             onChange={(e) => setFilterPart({ priority: e.target.value })}
-            className="h-[30px] w-[96px] rounded-[8px] border px-2 text-[11.5px]"
+            className="h-[36px] shrink-0 md:h-[30px] w-[96px] rounded-[8px] border px-2 text-[11.5px]"
             style={{ background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }}
           >
             <option value="">Priority</option>
@@ -339,7 +340,7 @@ export default function ReviewRiskTable({
             aria-label="Filter by timeline"
             value={fx.timeline}
             onChange={(e) => setFilterPart({ timeline: e.target.value })}
-            className="h-[30px] w-[104px] rounded-[8px] border px-2 text-[11.5px]"
+            className="h-[36px] shrink-0 md:h-[30px] w-[104px] rounded-[8px] border px-2 text-[11.5px]"
             style={{ background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }}
           >
             <option value="">Timeline</option>
@@ -349,6 +350,7 @@ export default function ReviewRiskTable({
               </option>
             ))}
           </select>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-[6px]">
@@ -525,8 +527,8 @@ export default function ReviewRiskTable({
           columns; the table keeps what a reviewer scans: Type, Location,
           Finding, the 5x5 rating and its Priority, Timeline, Photos. */}
       <div className="overflow-x-auto rounded-[11px] border" style={{ borderColor: "var(--line)" }}>
-        <table className="w-full min-w-[1100px] table-fixed text-[12px]">
-          <thead>
+        <table className="block w-full table-fixed text-[12px] md:table md:min-w-[1100px]" data-testid="triage-table">
+          <thead className="hidden md:table-header-group">
             <tr style={{ background: "var(--sunken)" }}>
               <th className="w-[34px] px-2 py-2">
                 <input
@@ -549,7 +551,7 @@ export default function ReviewRiskTable({
               <th className="w-[48px] px-2 py-2"><span className="sr-only">Delete</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="block md:table-row-group">
             {visible.slice(0, shown).map((f) => {
               const type = findingTypeFor(f);
               const photoAttachments = f.attachments.filter((a) => a.kind === "photo");
@@ -572,10 +574,11 @@ export default function ReviewRiskTable({
                 <tr
                   key={f.id}
                   onClick={() => onActivate(f.id)}
-                  className="group h-[52px] cursor-pointer border-t"
+                  className="group grid cursor-pointer grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-[6px] border-t px-3 py-3 md:table-row md:h-[52px] md:p-0"
+                  data-testid="triage-row"
                   style={{ borderColor: "var(--line)", background: on ? "var(--acc-soft)" : "transparent" }}
                 >
-                  <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-start-1 row-start-1" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label={`Select ${f.title || f.id}`}
@@ -585,7 +588,7 @@ export default function ReviewRiskTable({
                   </td>
 
                   {/* Type: the active one only; click for the menu. */}
-                  <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-start-2 row-start-1" onClick={(e) => e.stopPropagation()}>
                     <TypePill
                       type={type}
                       label={`Type for ${f.title || f.id}`}
@@ -596,7 +599,7 @@ export default function ReviewRiskTable({
                   {/* Location: discipline (13px medium), asset system (12px
                       muted) or a grey "General" badge, and the three
                       assessment-status icons (hover for the words). */}
-                  <td className="px-2 py-1 align-middle">
+                  <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-span-4 row-start-2">
                     <div className="break-words text-[13px] font-medium leading-[16px]" style={{ color: "var(--ink)" }}>
                       {f.discipline || "—"}
                     </div>
@@ -627,7 +630,7 @@ export default function ReviewRiskTable({
                       ids are one template shared by every airport) and its
                       question, or its requirement where it has no question.
                       A finding raised outside a check says so. */}
-                  <td className="px-2 py-1 align-middle">
+                  <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-span-4 row-start-4">
                     {(() => {
                       const chkDef = f.checkId ? checksById.get(f.checkId) : undefined;
                       if (!chkDef) return <span className="text-[11px] italic" style={{ color: "var(--ink-4)" }}>Not linked to an audit check</span>;
@@ -646,7 +649,7 @@ export default function ReviewRiskTable({
                       tag control sits UNDER it. Beside it, "+ Tag" took a
                       fixed slice of a narrow column and cut the wording off
                       after a handful of words. */}
-                  <td className="px-2 py-1 align-middle">
+                  <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-span-4 row-start-3">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">
                         {f.findingType === "compliant" && !text.trim() && (
@@ -704,7 +707,7 @@ export default function ReviewRiskTable({
                     </div>
                   </td>
 
-                  <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-0 py-0 md:px-2 md:py-1 md:align-middle hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                     <MultiPill
                       values={f.rootCauseCategories}
                       options={ROOT_CAUSES}
@@ -715,7 +718,7 @@ export default function ReviewRiskTable({
                       onChange={(next) => onChange(f.id, { rootCauseCategories: next })}
                     />
                   </td>
-                  <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-0 py-0 md:px-2 md:py-1 md:align-middle hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                     <MultiPill
                       values={f.impactAreas}
                       options={IMPACT_AREAS}
@@ -726,7 +729,7 @@ export default function ReviewRiskTable({
                     />
                   </td>
 
-                  <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="px-0 py-0 md:px-2 md:py-1 md:align-middle hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                     <TimelineSelect
                       value={f.timeline}
                       label={`Timeline for ${f.title || f.id}`}
@@ -736,7 +739,7 @@ export default function ReviewRiskTable({
 
                   {/* Photos: a 36px square with the count; opens the gallery
                       in the drawer. */}
-                  <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-start-3 row-start-1 justify-self-end" onClick={(e) => e.stopPropagation()}>
                     {photoAttachments.length > 0 ? (
                       <EvidenceThumb attachment={photoAttachments[0]} count={photoAttachments.length} size={36} preview={{ entityCode, visitId }} onOpen={() => setLightbox({ id: f.id, index: 0 })} />
                     ) : (
@@ -746,7 +749,7 @@ export default function ReviewRiskTable({
                     )}
                   </td>
 
-                  <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                  <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-start-4 row-start-1 justify-self-end" onClick={(e) => e.stopPropagation()}>
                     {onDeleteMany && <RowDelete title={f.title || f.id} onConfirm={() => onDeleteMany([f.id])} />}
                   </td>
                 </tr>
