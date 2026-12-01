@@ -486,10 +486,6 @@ export default function ReviewRiskReport({
   /* ACTION & IMPROVEMENT PLAN — only findings that actually carry one; an
      empty report here is itself information (nothing has been planned
      yet), not an error, so it is shown as a sentence, not an empty table. */
-  const withActionPlan = useMemo(
-    () => sorted.filter((f) => f.actionPlan?.trim()),
-    [sorted]
-  );
 
   const ncList = sorted.filter((f) => findingTypeFor(f) === "non-compliance");
   const obsList = sorted.filter((f) => findingTypeFor(f) !== "non-compliance");
@@ -969,46 +965,9 @@ export default function ReviewRiskReport({
           )}
         </div>
 
-        {/* ACTION & IMPROVEMENT PLAN — Sarel: "Add an option to add action
-            and improvement plan for any row in the root cause table...
-            Add this to the report in a new category." The airport's own
-            forward plan, kept as its own section rather than folded into
-            the findings list above — a document handed to the airport to
-            act on should not require reading the whole findings table to
-            find the ask. */}
-        <div style={{ padding: "24px 36px 0" }}>
-          {withActionPlan.length === 0 ? (
-            <p style={{ fontSize: 10.5, color: INK_SOFT, margin: 0 }}>
-              <strong>Action &amp; improvement plan:</strong> none captured for {discipline} yet.
-            </p>
-          ) : (
-            <>
-            <SectionHeading>Action &amp; improvement plan &middot; {withActionPlan.length} of {findings.length} findings</SectionHeading>
-            <table className="rr-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "16%" }}>Asset system</th>
-                  <th style={{ width: "32%" }}>Finding</th>
-                  <th style={{ width: "14%" }}>Timeline</th>
-                  <th style={{ width: "38%" }}>Action &amp; improvement plan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {withActionPlan.map((f) => (
-                  <tr key={f.id}>
-                    <td style={{ fontWeight: 600 }}>{f.system || "General"}</td>
-                    <td><FindingCell f={f} responses={responses} requirementOf={requirementOf} checkOf={checkOf} /></td>
-                    <td style={{ fontWeight: 600, whiteSpace: "nowrap", color: f.timeline ? TIMELINE_COLOR[f.timeline] : INK_SOFT }}>
-                      {f.timeline || "Not set"}
-                    </td>
-                    <td className="rr-plan">{f.actionPlan}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            </>
-          )}
-        </div>
+        {/* The separate "Action & improvement plan" section was removed from the report
+            (Sarel, 1 Dec 2026). The plan is still captured per finding and is still
+            shown in the findings tables above, where one has been written. */}
 
         {/* PREVIOUS OPEN FINDINGS — Sarel, 26 Nov 2026: "the report should
             also show previous open findings and their new status and
