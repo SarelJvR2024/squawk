@@ -76,5 +76,9 @@ const pick = src("components", "StandardEvidencePicker.tsx");
 check("a learned option can be hidden and shown again, device-locally, without deleting any request", /std-evidence-hide-/.test(pick) && /squawk-hidden-learned-evidence/.test(pick) && /std-evidence-show-hidden/.test(pick));
 const storeSrc = src("lib", "store.ts");
 check("a failed save only sets persistError when it changes, so a full device cannot loop on retries", /persistError !== why\) useStore\.setState/.test(storeSrc));
+const edm = STANDARD_EVIDENCE.find((g) => g.discipline === "Energy & Demand Management").items;
+check("Energy & Demand lists the eight Energy and Metering Controls requests (calibration, bill reconciliation, abnormal consumption, sub-metering, planned and running projects, lighting management and controls)", ["latest calibration done on electricity meters", "utility bills are reconciled", "abnormal consumption", "sub-metering", "planned projects for energy-saving", "lighting management system", "lighting-control systems", "projects in execution"].every((k) => edm.some((x) => x.title.includes(k))));
+const ele = STANDARD_EVIDENCE.find((g) => g.discipline === "Electrical").items;
+check("Electrical carries Mike's reworded requests (AGL certificates, MV breaker tests, ATS switchover, lightning protection, barriers and ORHVS) and no duplicate wording", ["AGL as-built circuit", "contact resistance", "ATS test", "lightning protection", "authorised-persons register"].every((k) => ele.some((x) => x.title.includes(k))) && new Set(ele.map((x) => x.title)).size === ele.length);
 if (failures) { console.log(`\n${failures} FAILED`); process.exit(1); }
 console.log("\nSTANDARD EVIDENCE OK");
