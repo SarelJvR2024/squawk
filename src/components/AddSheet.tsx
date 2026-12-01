@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Sheet from "@/components/ui/Sheet";
-import { Btn } from "@/components/ui/primitives";
 import { IconActivity, IconClipboard } from "@/components/ui/icons";
 import { PhotoButton, VoiceNoteButton } from "@/components/Capture";
 import type { PhotoCapture, VoiceCapture } from "@/components/Capture";
@@ -58,6 +57,51 @@ import { carryMediaToRaiseForm } from "@/components/RaiseFindingSheet";
  *  specific check later via the same `assignCapture` flow that exists
  *  today. Nothing new is invented; the only change from today's behaviour
  *  is which text goes in `area`. */
+const SECTION_HEAD = "mb-[2px] text-[11px] font-semibold uppercase tracking-[0.06em]";
+const SECTION_NOTE = "mb-2 text-[12px]";
+const SECTION_COLOR = { color: "var(--ink-3)" } as const;
+/* Same size for every tile: icon over label, 84px, never stretched. */
+const TILE = "!h-[84px] !flex-none !flex-col !gap-[6px] !text-[13px] w-full";
+const TILE_WIDE = "!h-[56px] !flex-none w-full";
+
+function ChoiceRow({
+  icon,
+  title,
+  note,
+  onClick,
+  testId,
+}: {
+  icon: ReactNode;
+  title: string;
+  note: string;
+  onClick: () => void;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid={testId}
+      className="flex min-h-[64px] w-full items-center gap-3 rounded-[14px] border px-4 py-3 text-left transition-[var(--t)] active:translate-y-[1px]"
+      style={{ background: "var(--surface, var(--bg))", borderColor: "var(--line)" }}
+    >
+      <span
+        className="grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[10px]"
+        style={{ background: "var(--bg)", color: "var(--ink-2)" }}
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[14px] font-semibold">{title}</span>
+        <span className="block text-[12px]" style={{ color: "var(--ink-3)" }}>
+          {note}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 export default function AddSheet({
   open,
   onClose,
@@ -160,6 +204,7 @@ export default function AddSheet({
         onClose();
       }}
       title="Add"
+      subtitle="Choose what you are adding."
       badges={
         hasContext ? (
           <>
@@ -172,32 +217,60 @@ export default function AddSheet({
         ) : undefined
       }
     >
-      <div className="flex flex-col gap-2">
-        <PhotoButton large label="Photo" className="w-full" onCaptured={handleMedia} />
-        <PhotoButton large fromLibrary label="Upload" className="w-full" onCaptured={handleMedia} />
-        <VoiceNoteButton large className="w-full" onCaptured={handleMedia} />
-        <PhotoButton large label="Photo library — just keep it" className="w-full" onCaptured={handleKeep} />
-        <PhotoButton large fromLibrary label="Upload to photo library" className="w-full" onCaptured={handleKeep} />
-        {kept > 0 && (
-          <p className="text-[12px] font-semibold" style={{ color: "var(--good)" }} role="status">
-            {kept} photo{kept > 1 ? "s" : ""} kept in the photo library
-            {hasContext ? ` · ${[presetSystem, presetDiscipline].filter(Boolean).join(" · ")}` : ""}. Take another, or close.
-          </p>
-        )}
-        <Btn
-          className="min-h-[56px] w-full justify-start gap-2.5 text-[14px] font-semibold"
-          onClick={handleEvidence}
-        >
-          <IconClipboard width={16} height={16} />
-          Evidence
-        </Btn>
-        <Btn
-          className="min-h-[56px] w-full justify-start gap-2.5 text-[14px] font-semibold"
-          onClick={handleIssue}
-        >
-          <IconActivity width={16} height={16} />
-          Issue
-        </Btn>
+      <div className="flex flex-col gap-5" data-testid="add-sheet-body">
+        {/* The big buttons carry `flex-1` for the toolbars they were built
+            for; in a grid cell that is harmless, but `!flex-none` and a fixed
+            height keep every tile the same size wherever the sheet is used. */}
+        <section aria-labelledby="add-capture">
+          <h3 id="add-capture" className={SECTION_HEAD} style={SECTION_COLOR}>
+            Capture
+          </h3>
+          <p className={SECTION_NOTE} style={SECTION_COLOR}>Opens the issue form with it attached.</p>
+          <div className="grid grid-cols-3 gap-2">
+            <PhotoButton large label="Photo" className={TILE} onCaptured={handleMedia} />
+            <PhotoButton large fromLibrary label="Upload" className={TILE} onCaptured={handleMedia} />
+            <VoiceNoteButton large className={TILE} onCaptured={handleMedia} />
+          </div>
+        </section>
+
+        <section aria-labelledby="add-log">
+          <h3 id="add-log" className={SECTION_HEAD} style={SECTION_COLOR}>
+            Log
+          </h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <ChoiceRow
+              icon={<IconClipboard width={20} height={20} />}
+              title="Evidence request"
+              note="A document to ask ACSA for"
+              onClick={handleEvidence}
+              testId="add-evidence"
+            />
+            <ChoiceRow
+              icon={<IconActivity width={20} height={20} />}
+              title="Issue"
+              note="Raise a finding without a photo"
+              onClick={handleIssue}
+              testId="add-issue"
+            />
+          </div>
+        </section>
+
+        <section aria-labelledby="add-library">
+          <h3 id="add-library" className={SECTION_HEAD} style={SECTION_COLOR}>
+            Photo library
+          </h3>
+          <p className={SECTION_NOTE} style={SECTION_COLOR}>Just keep the photo. Nothing is raised, and it can become an issue later.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <PhotoButton large label="Take photo" className={TILE_WIDE} onCaptured={handleKeep} />
+            <PhotoButton large fromLibrary label="Upload" className={TILE_WIDE} onCaptured={handleKeep} />
+          </div>
+          {kept > 0 && (
+            <p className="mt-2 text-[12px] font-semibold" style={{ color: "var(--good)" }} role="status">
+              {kept} photo{kept > 1 ? "s" : ""} kept in the photo library
+              {hasContext ? ` · ${[presetSystem, presetDiscipline].filter(Boolean).join(" · ")}` : ""}. Take another, or close.
+            </p>
+          )}
+        </section>
       </div>
     </Sheet>
   );
