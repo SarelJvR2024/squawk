@@ -51,11 +51,11 @@ check(
 
 check(
   "sheet state is a single key, not reused tab-strip state",
-  /const \[sheet, setSheet\] = useState<string \| null>\(null\);/.test(src)
+  /const \[sheet, setSheetRaw\] = useState<string \| null>\(/.test(src) && /const setSheet = \(v: string \| null\)/.test(src)
 );
 check(
   "it resets to null when the check changes, unlike the old panel state that deliberately stayed",
-  /setSheet\(null\);/.test(
+  /setSheetRaw\(null\);/.test(
     src.slice(src.indexOf("if (shownFor !== check.id)"), src.indexOf("useEffect(() => {"))
   )
 );

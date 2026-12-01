@@ -125,16 +125,26 @@ check("Wording cleanup: side-by-side review with highlighted changes, Basic tidy
   assert.ok(src("../src/app/api/assist/route.ts").includes("ANTHROPIC_API_KEY in the Vercel project settings"));
 });
 const ts = await import("../src/lib/triageStatus.ts");
-check("Triage row status icons: interview, evidence and inspection each coloured by status (done, issues, more evidence, N/A, not done)", () => {
+check("Triage row status icons show audit PROGRESS, not compliance: discussed, evidence requested/received/assessed, walked", () => {
   assert.equal(ts.interviewStatus({ compliance: "C" }).tone, "good");
-  assert.equal(ts.interviewStatus({ compliance: "NC" }).tone, "bad");
-  assert.equal(ts.interviewStatus({ compliance: "N/A" }).tone, "na");
+  assert.equal(ts.interviewStatus({ compliance: "NC" }).tone, "good", "a non-compliance answer still means it was discussed");
+  assert.equal(ts.interviewStatus({ interviewDone: true }).tone, "good");
+  assert.equal(ts.interviewStatus({ interviewNA: true }).tone, "na");
   assert.equal(ts.interviewStatus(undefined).tone, "none");
-  assert.equal(ts.inspectionStatus({ siteInspection: "NC" }).tone, "bad");
+  assert.equal(ts.inspectionStatus({ siteInspection: "NC" }).tone, "good");
+  assert.ok(ts.inspectionStatus({ siteInspection: "NC" }).label.includes("picked up"));
+  assert.ok(ts.inspectionStatus({ fieldDoneAt: 1 }).label.includes("nothing picked up"));
+  assert.equal(ts.inspectionStatus({ walkNA: true }).tone, "na");
   assert.equal(ts.evidenceChannelStatus({ evidenceStatus: "toBeProvided", evidenceVerdict: null }).tone, "warn");
-  assert.equal(ts.evidenceChannelStatus({ evidenceVerdict: "NC" }).tone, "bad");
+  assert.equal(ts.evidenceChannelStatus({ evidenceStatus: "providedForReview", evidenceVerdict: null }).tone, "warn");
+  assert.equal(ts.evidenceChannelStatus({ evidenceVerdict: "NC" }).tone, "good", "assessed, whatever it showed");
+  assert.equal(ts.evidenceChannelStatus({ evidenceNA: true }).tone, "na");
+  assert.equal(ts.evidenceChannelStatus(undefined).tone, "none");
+  for (const r of [{ compliance: "NC" }, { siteInspection: "NC" }, { evidenceVerdict: "NC" }]) {
+    assert.notEqual(ts.interviewStatus(r).tone, "bad"); assert.notEqual(ts.inspectionStatus(r).tone, "bad"); assert.notEqual(ts.evidenceChannelStatus(r).tone, "bad");
+  }
   const t = src("../src/components/ReviewRiskTable.tsx");
-  assert.ok(t.includes("interviewStatus(chk)") && t.includes("evidenceChannelStatus(chk)") && t.includes("inspectionStatus(chk)") && t.includes("Red = issues found or non-compliance"));
+  assert.ok(t.includes("interviewStatus(chk)") && t.includes("evidenceChannelStatus(chk,") && t.includes("inspectionStatus(chk)") && t.includes("not whether it passed"));
 });
 check("Triage density: 52px rows, active type only as one pill with a menu, tags in a popover, no stacked option buttons, no legend bar", () => {
   const t = src("../src/components/ReviewRiskTable.tsx");
@@ -148,14 +158,15 @@ check("Triage density: 52px rows, active type only as one pill with a menu, tags
 check("Triage toolbar: row 1 on the Issues page (title, status pills, Log finding, Export list); row 2 search + four filters + Clean up wording + Evidence log menu", () => {
   const i = src("../src/app/(app)/issues/page.tsx");
   const t = src("../src/components/ReviewRiskTable.tsx");
-  assert.ok(i.includes("Issues at {entity.short}") && i.includes("Log finding") && i.includes("Export list") && i.includes("function exportFindingsCsv"));
+  assert.ok(i.includes("Issues at {entity.short}") && i.includes("Log finding") && i.includes("Export list") && i.includes("function exportFindingsXlsx"));
   assert.ok(i.includes("w-[440px]") && i.includes("absolute inset-y-0 right-0"), "440px slide-out drawer");
   assert.ok(t.includes('w-[220px]') && t.includes("Clean up wording") && t.includes('label="Evidence log"'));
 });
-check("Drawer: photo gallery with capture, upload and remove; export list neutralises spreadsheet formulas", () => {
+check("Drawer: photo gallery with capture, upload and remove; export list is an xlsx whose text can never run as a formula", () => {
   const pn = src("../src/components/ReviewRiskPanel.tsx");
   assert.ok(pn.includes("fromLibrary") && pn.includes("removeFindingAttachment(finding.id, id)") && pn.includes("thumbSize={132}"));
-  assert.ok(src("../src/app/(app)/issues/page.tsx").includes('/^[=+\\-@]/'));
+  assert.ok(src("../src/app/(app)/issues/page.tsx").includes("downloadWorkbook(") && !src("../src/app/(app)/issues/page.tsx").includes("text/csv"), "Export list is an .xlsx");
+  assert.ok(readFileSync(new URL("../src/lib/xlsx.ts", import.meta.url), "latin1").includes('t="inlineStr"'), "text cells are inline strings, never formulas");
 });
 console.log(failed ? `${failed} FAILED` : "all passed");
 process.exit(failed ? 1 : 0);

@@ -176,7 +176,7 @@ check(
    remove redundant repetition of 'General' across two columns." */
 /* 27 Nov 2026 (second pass) — Sev, Lik and Priority are OUT of the table and
    live only in the drawer; Root cause and Impact are back as inline columns. */
-for (const col of ["Type", "Location", "Finding", "Root cause", "Impact", "Timeline", "Photos"]) {
+for (const col of ["Type", "Discipline / Asset system", "Finding", "Root cause", "Impact", "Timeline", "Photos"]) {
   check(`the table always renders a "${col}" column header`, new RegExp(`>${col}</th>`).test(table));
 }
 check(
@@ -785,7 +785,7 @@ check(
   "Location wraps instead of truncating: no 'truncate' class in the Location cell, discipline medium on line 1, asset system text-xs muted on line 2",
   (() => {
     const cell = table.slice(table.indexOf("Location: discipline"), table.indexOf("Finding: the whole width"));
-    return cell.length > 0 && !/truncate/.test(cell) && /break-words text-\[13px\] font-medium/.test(cell) && /break-words text-xs/.test(cell) && /w-\[210px\][^>]*>Location/.test(table);
+    return cell.length > 0 && !/truncate/.test(cell) && /break-words text-\[13px\] font-medium/.test(cell) && /break-words text-xs/.test(cell) && /w-\[210px\][^>]*>Discipline \/ Asset system/.test(table);
   })()
 );
 check(

@@ -18,6 +18,7 @@ import { useVerifications, useEntityCode, useEvidenceItems, useResponses, useSto
 import { useOutstanding } from "@/lib/carryforward";
 import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from "@/components/ReviewRiskReport";
 import { downloadReportPdf } from "@/lib/reportPdf";
+import { localDate } from "@/lib/attendance";
 
 function ReportInner() {
   const searchParams = useSearchParams();
@@ -132,7 +133,7 @@ function ReportInner() {
               try {
                 const root = document.querySelector<HTMLElement>(".rr-report-page");
                 if (!root) throw new Error("Report not on screen yet");
-                const day = new Date().toISOString().slice(0, 10);
+                const day = localDate(Date.now());
                 await downloadReportPdf(
                   root,
                   `Root-cause-report-${entityCode}-${discipline.replace(/\s+/g, "-")}-${day}.pdf`,

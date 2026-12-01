@@ -764,9 +764,9 @@ function VoiceRow({
   onRemove,
   onUpdate,
   writeUp,
-  onAccept,
+  onAccept: onAcceptRaw,
   acceptLabel,
-  onAcceptInternal,
+  onAcceptInternal: onAcceptInternalRaw,
 }: {
   a: Attachment;
   onRemove?: () => void;
@@ -785,6 +785,11 @@ function VoiceRow({
   const canTranscribe = useTranscribeAvailable();
   const [busy, setBusy] = useState<"hearing" | "writing" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showUsed, setShowUsed] = useState(false);
+  /* Once words are moved into an issue line or the internal note, the card
+     minimises (Sarel, 1 Dec 2026) — the words live there now. */
+  const onAccept = onAcceptRaw && ((t: string) => { onAcceptRaw(t); onUpdate?.({ usedAs: "issue" }); setShowUsed(false); });
+  const onAcceptInternal = onAcceptInternalRaw && ((t: string) => { onAcceptInternalRaw(t); onUpdate?.({ usedAs: "internal" }); setShowUsed(false); });
 
   const showTranscribe = !dead && !!a.blobKey && !!onUpdate && canTranscribe;
   const showWriteUp = !dead && !!a.transcript && !!writeUp && !!onUpdate;
@@ -833,7 +838,11 @@ function VoiceRow({
     >
       <div className="flex flex-wrap items-center gap-2">
         <IconMic width={13} height={13} style={{ color: "var(--ink-3)" }} />
-        {dead ? (
+        {dead && !a.unavailable ? (
+          <span data-testid="audio-not-on-device" className="text-[10.5px]" style={{ color: "var(--ink-3)" }}>
+            The audio is not on this device — recorded on another device or browser, or this browser&apos;s storage was cleared. The transcript is kept.
+          </span>
+        ) : dead ? (
           <span className="text-[10.5px] line-through" style={{ color: "var(--ink-4)" }}>
             no audio stored — recorded before capture worked
           </span>
@@ -907,6 +916,12 @@ function VoiceRow({
       )}
 
       {a.transcript && (
+        a.usedAs && !showUsed ? (
+          <div data-testid="voice-used" className="flex items-center gap-[8px] text-[11px]" style={{ color: "var(--ink-3)" }}>
+            <span>{a.usedAs === "issue" ? "Transcript moved to the issue line" : "Transcript saved as the internal note"}</span>
+            <button type="button" className="underline" style={{ color: "var(--acc)" }} onClick={() => setShowUsed(true)}>Show transcript</button>
+          </div>
+        ) : (
         <div className="flex flex-col gap-[5px]">
           <span
             className="text-[9px] font-semibold tracking-[.05em] uppercase"
@@ -982,6 +997,7 @@ function VoiceRow({
             </button>
           )}
         </div>
+        )
       )}
 
       {a.revised && (
