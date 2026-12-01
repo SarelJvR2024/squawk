@@ -198,6 +198,10 @@ check(
     before.attachments.length === 1 && !!before.receivedAt && !!before.insufficientAt
   );
 
+  /* A real re-request comes seconds or days after the first ask. Without this the two Date.now()
+     calls can land in the same millisecond and `>` reads false (it only passed before because
+     the store's save-retry loop happened to burn time in between). */
+  for (const t0 = Date.now(); Date.now() === t0; );
   useStore.getState().reRequestEvidence(id);
   const after = useStore.getState().evidenceItems.find((e) => e.id === id);
   check(

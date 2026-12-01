@@ -72,5 +72,9 @@ check("the sheet and the Evidence view share one picker component", /<StandardEv
 check("the inline panel opens by itself while nothing is requested, then stays where the auditor puts it", /stdPanel \?\? items\.length === 0/.test(view) && /data-testid="standard-panel"/.test(view));
 check("the inline picker starts on the page's discipline filter", /initialDiscipline=\{disciplineFilter === "all" \? undefined : disciplineFilter\}/.test(view));
 check("the page header has one toggle for the inline list and keeps + Add request", /data-testid="toggle-standard-panel"/.test(view) && /\+ Add request/.test(view));
+const pick = src("components", "StandardEvidencePicker.tsx");
+check("a learned option can be hidden and shown again, device-locally, without deleting any request", /std-evidence-hide-/.test(pick) && /squawk-hidden-learned-evidence/.test(pick) && /std-evidence-show-hidden/.test(pick));
+const storeSrc = src("lib", "store.ts");
+check("a failed save only sets persistError when it changes, so a full device cannot loop on retries", /persistError !== why\) useStore\.setState/.test(storeSrc));
 if (failures) { console.log(`\n${failures} FAILED`); process.exit(1); }
 console.log("\nSTANDARD EVIDENCE OK");

@@ -24,6 +24,16 @@ import { siteFor } from "@/lib/sites";
  *
  *  It is a plain block, so the Evidence page shows it inline and the
  *  "Standard list" sheet wraps the very same component. */
+const HIDE_KEY = "squawk-hidden-learned-evidence";
+function loadHidden(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDE_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function StandardEvidencePicker({
   entityCode,
   initialDiscipline,
@@ -46,6 +56,19 @@ export default function StandardEvidencePicker({
   );
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [added, setAdded] = useState<number | null>(null);
+  /* Learned options the auditor has hidden (a typo, a one-off). Device-local, like the learned
+     list itself; hiding never deletes a request that was actually made. */
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [showHidden, setShowHidden] = useState(false);
+  useEffect(() => setHidden(loadHidden()), []);
+  const setHiddenSaved = (next: string[]) => {
+    setHidden(next);
+    try {
+      localStorage.setItem(HIDE_KEY, JSON.stringify(next));
+    } catch {
+      /* private window: hidden for this visit only */
+    }
+  };
 
   useEffect(() => {
     setTicked(new Set());
@@ -71,7 +94,9 @@ export default function StandardEvidencePicker({
     return (id: string) => m.get(id);
   }, []);
   const learned = useMemo(() => learnedEvidence(allItems, disciplineOfCheck), [allItems, disciplineOfCheck]);
-  const learnedHere = useMemo(() => learnedFor(learned, discipline), [learned, discipline]);
+  const learnedAll = useMemo(() => learnedFor(learned, discipline), [learned, discipline]);
+  const hiddenHere = learnedAll.filter((l) => hidden.includes(l.id));
+  const learnedHere = showHidden ? learnedAll : learnedAll.filter((l) => !hidden.includes(l.id));
   const groups = useMemo(() => groupsFor(discipline), [discipline]);
   const all = useMemo(() => [...groups.flatMap((g) => g.items), ...learnedHere], [groups, learnedHere]);
   const open_ = all.filter((it) => !alreadyRequested(it, titles));
@@ -97,6 +122,8 @@ export default function StandardEvidencePicker({
 
   const row = (it: StandardEvidenceItem) => {
     const done = alreadyRequested(it, titles);
+    const isLearned = it.id.startsWith("learned:");
+    const isHidden = hidden.includes(it.id);
     const on = done || ticked.has(it.id);
     return (
       <li key={it.id}>
@@ -123,6 +150,26 @@ export default function StandardEvidencePicker({
               {it.basis}
             </span>
           </span>
+          {isLearned && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault();
+                setHiddenSaved(isHidden ? hidden.filter((h) => h !== it.id) : [...hidden, it.id]);
+                setTicked((t) => {
+                  const n = new Set(t);
+                  n.delete(it.id);
+                  return n;
+                });
+              }}
+              className="ml-auto shrink-0 rounded-[7px] border px-2 py-1 text-[11px]"
+              style={{ borderColor: "var(--line-2)", color: "var(--ink-3)" }}
+              data-testid={`std-evidence-hide-${it.id}`}
+              aria-label={`${isHidden ? "Show again" : "Hide from the list"}: ${it.title}`}
+            >
+              {isHidden ? "Show again" : "Hide"}
+            </button>
+          )}
         </label>
       </li>
     );
@@ -164,12 +211,23 @@ export default function StandardEvidencePicker({
           <ul className="flex flex-col gap-1">{g.items.map(row)}</ul>
         </section>
       ))}
-      {learnedHere.length > 0 && (
+      {(learnedHere.length > 0 || hiddenHere.length > 0) && (
         <section className="mb-4" aria-label="From earlier requests" data-testid="std-evidence-learned">
           <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--ink-3)" }}>
             From your earlier requests
           </h3>
           <ul className="flex flex-col gap-1">{learnedHere.map(row)}</ul>
+          {hiddenHere.length > 0 && (
+            <button
+              type="button"
+              className="mt-1 text-[12px] underline"
+              style={{ color: "var(--ink-3)" }}
+              onClick={() => setShowHidden(!showHidden)}
+              data-testid="std-evidence-show-hidden"
+            >
+              {showHidden ? "Stop showing hidden options" : `Show ${hiddenHere.length} hidden option${hiddenHere.length === 1 ? "" : "s"}`}
+            </button>
+          )}
         </section>
       )}
       <div

@@ -1246,7 +1246,12 @@ const idbStorage = {
          the question the banner answers. */
       if (useStore.getState().persistError) useStore.setState({ persistError: null });
     } catch (err) {
-      useStore.setState({ persistError: whyPersistFailed(err) });
+      /* Only when it CHANGES. The persist middleware writes again after every
+         setState, including this one, so an unconditional set made a failing
+         device (storage full, no IndexedDB) retry forever: a write loop that
+         pegs the CPU and, in Node, "Maximum call stack size exceeded". */
+      const why = whyPersistFailed(err);
+      if (useStore.getState().persistError !== why) useStore.setState({ persistError: why });
       /* Not rethrown: nothing awaits this promise (that is the bug this
          exists to work around), so throwing here would only turn into the
          same unhandled rejection with none of the above having run first. */
