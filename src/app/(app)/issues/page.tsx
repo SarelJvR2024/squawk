@@ -721,7 +721,7 @@ function IssuesPageInner() {
         hasIssue: (id) => issueCheckIds.has(id),
       }),
     );
-    if (n > 0) say(`Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report`);
+    if (n > 0) say(`Added or updated ${n} audit check${n === 1 ? "" : "s"} — non-compliance checks go in the report, the rest stay internal`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // Runs as soon as Triage opens, and again if the responses load late or a
     // note changes. Safe to repeat: a check whose state and notes are
@@ -1016,7 +1016,7 @@ function IssuesPageInner() {
                       hasIssue: (id) => issueCheckIds.has(id),
                     }),
                   );
-                  say(n > 0 ? `Added or updated ${n} audit check${n === 1 ? "" : "s"} as internal, compliant rows — not in any report` : "Nothing new to add");
+                  say(n > 0 ? `Added or updated ${n} audit check${n === 1 ? "" : "s"} — non-compliance checks go in the report, the rest stay internal` : "Nothing new to add");
                 }}
               >
                 Pull in notes

@@ -202,6 +202,11 @@ export interface PullPlan {
   /** Where the check stands, read from what was recorded — never written back
    *  to the check: an internal note does NOT set compliance. */
   state: CheckState;
+  /** A check marked Non-compliance with no issue raised is a REAL non-compliance, so its
+   *  row is made one (and goes in the report) instead of an internal "Compliant" row
+   *  (Sarel, 1 Dec 2026). True for a new row, and once for an older internal row made
+   *  before this rule. */
+  asNc: boolean;
 }
 
 /** EVERY AUDIT CHECK GETS A ROW (Sarel, 30 Nov 2026: "triage should show all
@@ -271,7 +276,8 @@ export function planPullIn(input: {
     const notes = found
       .map((n) => ({ ...n, key: `pull|${n.label}|${norm(n.text).slice(0, 240)}` }))
       .filter((n) => !had.has(n.key));
-    if (keep && notes.length === 0 && (!input.checks || keep.checkState === state)) continue;
+    const asNc = state === "nc" && (!keep || (keep.findingType === "compliant" && !keep.ncMigrated));
+    if (keep && notes.length === 0 && !asNc && (!input.checks || keep.checkState === state)) continue;
     const lines = notes.map((n) => `${n.label}: ${n.text}`);
     const description = [clean(keep?.description), ...lines].filter(Boolean).join("\n");
     plans.push({
@@ -284,6 +290,7 @@ export function planPullIn(input: {
       discipline: info.discipline,
       system: info.system,
       state,
+      asNc,
     });
   }
   return plans;

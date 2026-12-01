@@ -1952,7 +1952,12 @@ export const useStore = create<State>()(
           for (const p of plans) {
             const keepId = p.keep ?? existing.get(p.checkId) ?? null;
             if (keepId) {
-              patches.set(keepId, { description: p.description, combinedNoteKeys: p.keys, checkState: p.state });
+              patches.set(keepId, {
+                description: p.description,
+                combinedNoteKeys: p.keys,
+                checkState: p.state,
+                ...(p.asNc ? { findingType: "non-compliance" as const, internalOnly: false, ncMigrated: true } : {}),
+              });
             } else {
               created.push({
                 checkId: p.checkId,
@@ -1975,8 +1980,9 @@ export const useStore = create<State>()(
                 adHoc: true,
                 createdBy: st.auditor,
                 attachments: [],
-                findingType: "compliant",
-                internalOnly: true,
+                findingType: p.asNc ? "non-compliance" : "compliant",
+                internalOnly: !p.asNc,
+                ...(p.asNc ? { ncMigrated: true } : {}),
                 combinedNoteKeys: p.keys,
                 checkState: p.state,
                 entity: st.entity,
