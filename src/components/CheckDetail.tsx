@@ -30,6 +30,7 @@ import { StandardsPanel, EvidenceListPanel } from "./CheckStandardsSheets";
 import { ReferencePanel } from "./ReferencePanel";
 import FindingDetail from "./FindingDetail";
 import Sheet from "./ui/Sheet";
+import { readDraft, writeDraft } from "@/lib/sessionDraft";
 import AddSheet from "./AddSheet";
 import RaiseFindingSheet from "./RaiseFindingSheet";
 import {
@@ -365,6 +366,7 @@ export default function CheckDetail({
   };
   const auditor = useStore((s) => s.auditor);
   const addFinding = useStore((s) => s.addFinding);
+  const removeFinding = useStore((s) => s.removeFinding);
   const visitId = useStore((s) => s.visit);
   /* QUICK ISSUE — the line in the Issues row. Type, press Enter, done. */
   const [quickText, setQuickText] = useState("");
@@ -413,7 +415,14 @@ export default function CheckDetail({
    *  a Sheet is a deliberate, momentary look at one thing, not a resting
    *  view of the screen, so the next check opens with every Sheet closed
    *  rather than reopening whatever was last read. */
-  const [sheet, setSheet] = useState<string | null>(null);
+  /* The open sheet is remembered per check for this tab, so a remount or a
+     background sync cannot close it under the auditor's hands. Only the Evidence
+     list is restored — it is the one with a half-typed request in it. */
+  const [sheet, setSheetRaw] = useState<string | null>(() => (readDraft(`sheet.${check.id}`) === "evidenceList" ? "evidenceList" : null));
+  const setSheet = (v: string | null) => {
+    setSheetRaw(v);
+    writeDraft(`sheet.${check.id}`, v === "evidenceList" ? v : null);
+  };
   /* The + sheet's "Issue" option hands off to RaiseFindingSheet, which is
      its own modal, not one more `sheet` key — the + sheet closes first
      (sheet -> null), then this opens, so only one is ever on screen. */
@@ -453,9 +462,10 @@ export default function CheckDetail({
      cosmetic bug on an audit tool. */
   const [shownFor, setShownFor] = useState(check.id);
   if (shownFor !== check.id) {
+    writeDraft(`sheet.${shownFor}`, null);
     setShownFor(check.id);
     setTitleOpen(false);
-    setSheet(null);
+    setSheetRaw(null);
     /* Unsubmitted quick-issue text is this check's own draft, not the next
        one's — found by the standing sync-integrity review alongside the
        "Make it an issue" clear-on-stage bug just above: without this, text
@@ -1331,45 +1341,6 @@ export default function CheckDetail({
         </div>
       )}
 
-      {/* ONE TOOLBAR, NOT TWO ROWS OF BIG BUTTONS (28 Nov 2026, Sarel: "the row
-          to indicate the evidence checks and audit check buttons or icons
-          takes up a lot of space. Clean that up"). How to ask, ACSA
-          requirement, Reference, ICAO, Evidence list, More and Add were two
-          wrapped rows of 44px buttons (now 34px, the size of the icons in
-          the observation box); they are the same seven Sheets, now one
-          compact line that scrolls sideways on a phone rather than wrapping. */}
-      <div
-        className="no-scrollbar flex shrink-0 flex-nowrap items-center gap-[5px] overflow-x-auto border-b px-5 py-[5px] [&>*]:shrink-0"
-        style={{ borderColor: "var(--line)", background: "var(--panel)" }}
-        data-testid="check-toolbar"
-      >
-        {check.question && channels.interview && (
-          <Btn onClick={() => setSheet("howToAsk")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
-            How to ask
-          </Btn>
-        )}
-        <Btn onClick={() => setSheet("standard")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
-          ACSA requirement
-        </Btn>
-        <Btn onClick={() => setSheet("reference")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
-          Reference &amp; specs
-        </Btn>
-        <Btn onClick={() => setSheet("icao")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
-          ICAO &amp; standards
-        </Btn>
-        <Btn onClick={() => setSheet("evidenceList")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
-          Evidence list
-        </Btn>
-        <span className="ml-auto flex items-center gap-[5px]">
-          <Btn icon onClick={() => setSheet("more")} aria-label="More — Flag for review, ACSA wording, prior finding" className="h-[34px]! w-[34px]! min-h-0! min-w-0! p-0!">
-            <IconMore width={14} height={14} />
-          </Btn>
-          <Btn icon onClick={() => setSheet("add")} aria-label="Add — photo, voice note, evidence or an issue, for this check" className="h-[34px]! w-[34px]! min-h-0! min-w-0! p-0!">
-            <IconPlus width={14} height={14} />
-          </Btn>
-        </span>
-      </div>
-
       {/* THE THREE CHANNEL ROWS, FIXED ORDER, SAME COLOURS EVERY TIME — build
           prompt 3. A row for a channel Setup has switched off for this check
           is not shown at all (channels.interview/evidence/walk, same test
@@ -1498,6 +1469,45 @@ export default function CheckDetail({
         )}
       </div>
 
+      {/* ONE TOOLBAR, NOT TWO ROWS OF BIG BUTTONS (28 Nov 2026, Sarel: "the row
+          to indicate the evidence checks and audit check buttons or icons
+          takes up a lot of space. Clean that up"). How to ask, ACSA
+          requirement, Reference, ICAO, Evidence list, More and Add were two
+          wrapped rows of 44px buttons (now 34px, the size of the icons in
+          the observation box); they are the same seven Sheets, now one
+          compact line that scrolls sideways on a phone rather than wrapping. */}
+      <div
+        className="no-scrollbar flex shrink-0 flex-nowrap items-center gap-[5px] overflow-x-auto border-b px-5 py-[5px] [&>*]:shrink-0"
+        style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+        data-testid="check-toolbar"
+      >
+        {check.question && channels.interview && (
+          <Btn onClick={() => setSheet("howToAsk")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
+            How to ask
+          </Btn>
+        )}
+        <Btn onClick={() => setSheet("standard")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
+          ACSA requirement
+        </Btn>
+        <Btn onClick={() => setSheet("reference")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
+          Reference &amp; specs
+        </Btn>
+        <Btn onClick={() => setSheet("icao")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
+          ICAO &amp; standards
+        </Btn>
+        <Btn onClick={() => setSheet("evidenceList")} className="min-h-[34px]! px-[10px]! py-[3px]! text-[11px]">
+          Evidence list
+        </Btn>
+        <span className="ml-auto flex items-center gap-[5px]">
+          <Btn icon onClick={() => setSheet("more")} aria-label="More — Flag for review, ACSA wording, prior finding" className="h-[34px]! w-[34px]! min-h-0! min-w-0! p-0!">
+            <IconMore width={14} height={14} />
+          </Btn>
+          <Btn icon onClick={() => setSheet("add")} aria-label="Add — photo, voice note, evidence or an issue, for this check" className="h-[34px]! w-[34px]! min-h-0! min-w-0! p-0!">
+            <IconPlus width={14} height={14} />
+          </Btn>
+        </span>
+      </div>
+
       {/* ISSUES, TYPED IN PLACE — Sarel, 30 Nov 2026: "it should be quick to add
           an issue without clicking add." The line is always there: type what you
           saw, press Enter, and it is a finding on this check (Non-compliance or
@@ -1596,15 +1606,32 @@ export default function CheckDetail({
           {checkFindings.length > 0 && (
             <ul data-testid="raised-issues" className="mt-[8px] flex flex-col gap-[4px]">
               {checkFindings.map((f) => (
-                <li key={f.id}>
+                <li key={f.id} className="flex items-stretch gap-[4px]">
                   <button
                     type="button"
                     onClick={() => setSheet("findings")}
-                    className="flex w-full items-baseline gap-2 rounded-[8px] border px-3 py-[7px] text-left text-[12.5px]"
+                    className="flex min-w-0 flex-1 items-baseline gap-2 rounded-[8px] border px-3 py-[7px] text-left text-[12.5px]"
                     style={{ borderColor: "var(--line)", background: "var(--panel)" }}
                   >
                     <span className="shrink-0 font-mono text-[10.5px]" style={{ color: "var(--ink-4)" }}>{f.id}</span>
                     <span className="min-w-0 flex-1 truncate">{f.title}</span>
+                  </button>
+                  {/* DELETE AN ISSUE (Sarel, 1 Dec 2026: a blank issue turned up and
+                      there was no way to remove it). Soft delete — it moves to Triage's
+                      Deleted view and can be restored from there or from Undo. */}
+                  <button
+                    type="button"
+                    data-testid="delete-issue"
+                    aria-label={`Delete issue ${f.id}`}
+                    title="Delete this issue"
+                    onClick={() => {
+                      removeFinding(f.id);
+                      onSaved(`${f.id} deleted — Undo is under Triage › Deleted`);
+                    }}
+                    className="shrink-0 rounded-[8px] border px-[10px] text-[12px] font-semibold"
+                    style={{ borderColor: "var(--line)", background: "var(--panel)", color: "var(--bad)" }}
+                  >
+                    Delete
                   </button>
                 </li>
               ))}
@@ -1621,6 +1648,20 @@ export default function CheckDetail({
             <IconInfo width={12} height={12} className="shrink-0" />
             <span className="sm:hidden">Internal note</span>
             <span className="hidden sm:inline">Internal note — never printed in any report</span>
+            {(r.internalNote ?? "").trim() && (
+              <button
+                type="button"
+                data-testid="delete-internal-note"
+                onClick={() => {
+                  patch(check.id, { internalNote: "" });
+                  onSaved("Internal note deleted");
+                }}
+                className="ml-auto text-[10.5px] font-semibold underline"
+                style={{ color: "var(--bad)" }}
+              >
+                Delete note
+              </button>
+            )}
           </div>
           <textarea
             value={r.internalNote ?? ""}

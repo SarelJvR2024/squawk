@@ -66,6 +66,7 @@ import {
 import { siteCodeFor } from "@/lib/sites";
 import { Btn } from "@/components/ui/primitives";
 import { IconX } from "@/components/ui/icons";
+import { localDate } from "@/lib/attendance";
 
 type Stage = "idle" | "reading" | "planned" | "writing" | "done";
 
@@ -820,7 +821,7 @@ export function SyncPanel({ onClose }: { onClose: () => void }) {
      that would have caught both Bram Fischer incidents, and the only one that
      could have: every other guard passed, correctly. Computed from today rather
      than from the plan, because the question is about now. */
-  const early = syncedBeforeAudit(entityCode, new Date().toISOString().slice(0, 10));
+  const early = syncedBeforeAudit(entityCode, localDate(Date.now()));
   const foreign =
     (indexes?.checkpoints?.foreign ?? 0) +
     (indexes?.findings?.foreign ?? 0) +

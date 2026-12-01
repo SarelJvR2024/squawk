@@ -397,6 +397,10 @@ export interface Attachment {
    *  record until the auditor accepts it into the observation. */
   revised?: string;
   transcribedAt?: number;
+  /** Set when the auditor moved this transcript into an issue line or the
+   *  check's internal note (Sarel, 1 Dec 2026). The words now live there, so
+   *  the recording's own transcript card is shown minimised. */
+  usedAs?: "issue" | "internal";
   /** Set by the v4 migration on attachments recorded before capture was real:
    *  the record exists but there is no audio or image behind it. Shown as
    *  unavailable rather than silently rendering an empty player. */

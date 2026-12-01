@@ -83,7 +83,7 @@ check(
 check(
   "the three-source Finding text (desk note, finding, evidence review) is in the SAME order the table's own Finding column uses",
   (() => {
-    const start = report.indexOf("function findingText(");
+    const start = report.indexOf("function findingParts(");
     const fn = start === -1 ? "" : report.slice(start, report.indexOf("\n}\n", start) + 2);
     return (
       fn.length > 0 &&
@@ -343,7 +343,7 @@ check(
 );
 check(
   "ids and check codes are scrubbed from finding text, evidence titles and previous-finding text before printing",
-  /scrubCodes\(parts/.test(report) && /scrubCodes\(e\.title/.test(report) && /scrubCodes\(r\.finding\)/.test(report) && !/e\.title \|\| e\.id/.test(report)
+  /scrubCodes\(a\.filter/.test(report) && /scrubCodes\(e\.title/.test(report) && /scrubCodes\(r\.finding\)/.test(report) && !/e\.title \|\| e\.id/.test(report)
 );
 check(
   "the KPI row is exactly four cards, the 'How to read the counts and tags' explainer is gone, and an empty category is a 'None recorded' chip, not an empty table",
