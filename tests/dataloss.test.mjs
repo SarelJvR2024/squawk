@@ -123,7 +123,7 @@ check(
 
 check(
   "a failed write sets a visible error rather than becoming a silent rejection",
-  /catch \(err\) \{\s*useStore\.setState\(\{ persistError: whyPersistFailed\(err\) \}\);/.test(store)
+  /catch \(err\) \{[\s\S]{0,500}const why = whyPersistFailed\(err\);\s*if \(useStore\.getState\(\)\.persistError !== why\) useStore\.setState\(\{ persistError: why \}\);/.test(store)
 );
 
 check(
