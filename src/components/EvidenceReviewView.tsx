@@ -30,6 +30,7 @@ import {
 import { useEntityCode, useStore, useEvidenceItems } from "@/lib/store";
 import { FileButton, type FileCapture } from "@/components/Capture";
 import EvidenceReviewPanel from "@/components/EvidenceReviewPanel";
+import StandardEvidencePicker from "@/components/StandardEvidencePicker";
 import Sheet from "@/components/ui/Sheet";
 import { Btn, Empty, Field, Pill, type Tone } from "@/components/ui/primitives";
 import { DisciplineSelect } from "@/components/ui/DisciplineSelect";
@@ -50,13 +51,13 @@ const STAGE_TONE: Partial<Record<EvidenceTrackingStage, Tone>> = {
 };
 
 /** 3.1 of the brief — the six count cards. */
-const COUNT_CARDS: { key: "all" | EvidenceTrackingStage; label: string }[] = [
-  { key: "all", label: "Total requested" },
-  { key: "requested", label: "Requested" },
-  { key: "uploaded", label: "Uploaded" },
-  { key: "received", label: "Received" },
-  { key: "analysis", label: "Analysed" },
-  { key: "insufficient", label: "Insufficient" },
+const COUNT_CARDS: { key: "all" | EvidenceTrackingStage; label: string; tone: string }[] = [
+  { key: "all", label: "Total requested", tone: "var(--ink)" },
+  { key: "requested", label: "Requested", tone: "var(--ink-2)" },
+  { key: "uploaded", label: "Uploaded", tone: "var(--warn, #b7791f)" },
+  { key: "received", label: "Received", tone: "var(--acc)" },
+  { key: "analysis", label: "Analysed", tone: "var(--good, #2f855a)" },
+  { key: "insufficient", label: "Insufficient", tone: "var(--bad, #c53030)" },
 ];
 
 /** 3.2/3.3 of the brief — the status pills and table's own status column
@@ -108,6 +109,11 @@ export default function EvidenceReviewView({
   const [openId, setOpenId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [shared, setShared] = useState(false);
+  /* The standard-list picker is shown inline. null = "not chosen yet": it opens by
+     itself while nothing is requested, and stays where the auditor puts it after. */
+  const [stdPanel, setStdPanel] = useState<boolean | null>(null);
+
+  const stdShown = stdPanel ?? items.length === 0;
 
   const systemOptions = disciplineFilter === "all" ? [] : systemsOf(entityCode, disciplineFilter);
 
@@ -187,120 +193,173 @@ export default function EvidenceReviewView({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mx-auto w-full max-w-[1100px] px-1 pb-4">
         {/* 3.1 — header */}
-        <header className="mb-3">
-          <h2 className="font-display text-[15px] font-semibold">Evidence</h2>
-          <p className="mt-1 text-[11px]" style={{ color: "var(--ink-3)" }}>
-            One list per discipline · every request keeps its link to the asset system and
-            audit check it was raised against.
-          </p>
+        <header className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+          <div className="min-w-0">
+            <h2 className="font-display text-[20px] font-semibold leading-tight">Evidence</h2>
+            <p className="mt-1 max-w-[560px] text-[12px]" style={{ color: "var(--ink-3)" }}>
+              {site ? `${site.name} · ` : ""}one list per discipline. Every request keeps its link to
+              the asset system and audit check it was raised against.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Btn
+              variant="primary"
+              onClick={() => setStdPanel(!stdShown)}
+              aria-expanded={stdShown}
+              data-testid="toggle-standard-panel"
+            >
+              {stdShown ? "Hide standard list" : "Request from standard list"}
+            </Btn>
+            <Btn onClick={() => setAddOpen(true)}>+ Add request</Btn>
+          </div>
         </header>
+
+        {/* Pick from the standard (and learned) list without leaving this page. */}
+        {stdShown && (
+          <section
+            className="mb-4 rounded-[14px] border p-3 sm:p-4"
+            style={{ background: "var(--panel)", borderColor: "var(--acc-line, var(--line))" }}
+            aria-label="Request from the standard list"
+            data-testid="standard-panel"
+          >
+            <div className="mb-3">
+              <h3 className="text-[14px] font-semibold">Request from the standard list</h3>
+              <p className="mt-[2px] text-[12px]" style={{ color: "var(--ink-3)" }}>
+                What an audit usually asks ACSA for, plus anything you have requested before. Tick what
+                applies at {site?.name ?? entityCode}; nothing is requested until you confirm.
+              </p>
+            </div>
+            <StandardEvidencePicker
+              entityCode={entityCode}
+              initialDiscipline={disciplineFilter === "all" ? undefined : disciplineFilter}
+            />
+          </section>
+        )}
 
         {/* count cards — 3.1. Live counts off baseFiltered (discipline/
             asset-system filters only), same base the status pills' own
             bracketed counts below use, so neither reads circularly off the
             status filter it is next to. */}
-        <div className="mb-3 grid grid-cols-3 gap-[6px] sm:grid-cols-6">
-          {COUNT_CARDS.map((c) => (
-            <div
-              key={c.key}
-              className="rounded-[11px] border px-[9px] py-[8px]"
-              style={{ background: "var(--panel)", borderColor: "var(--line)" }}
-            >
-              <div className="font-mono text-[9px] uppercase" style={{ color: "var(--ink-4)" }}>
-                {c.label}
+        {items.length > 0 && (
+          <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {COUNT_CARDS.map((c) => (
+              <div
+                key={c.key}
+                className="rounded-[12px] border px-3 py-[10px]"
+                style={{ background: "var(--panel)", borderColor: "var(--line)" }}
+              >
+                <div
+                  className="text-[22px] font-bold leading-none tabular-nums"
+                  style={{ color: counts[c.key] === 0 ? "var(--ink-4)" : c.tone }}
+                >
+                  {counts[c.key]}
+                </div>
+                <div className="mt-[6px] text-[10.5px] leading-tight" style={{ color: "var(--ink-3)" }}>
+                  {c.label}
+                </div>
               </div>
-              <div className="text-[16px] font-bold">{counts[c.key]}</div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
 
         {/* 3.2 — filters */}
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="flex flex-wrap gap-2">
-            <select
-              value={disciplineFilter}
-              onChange={(e) => {
-                setDisciplineFilter(e.target.value);
-                setSystemFilter("all");
-              }}
-              aria-label="Filter by discipline"
-              className={`${inputCls} w-auto min-w-[170px]`}
-              style={inputStyle}
-            >
-              <option value="all">All disciplines</option>
-              {disciplines.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-            <select
-              value={systemFilter}
-              onChange={(e) => setSystemFilter(e.target.value)}
-              aria-label="Filter by asset system"
-              disabled={disciplineFilter === "all"}
-              className={`${inputCls} w-auto min-w-[170px]`}
-              style={inputStyle}
-            >
-              <option value="all">All asset systems</option>
-              <option value="general">General</option>
-              {systemOptions.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex gap-2 sm:ml-auto">
-            <Btn
-              disabled={disciplineFilter === "all"}
-              title={disciplineFilter === "all" ? "Pick one discipline first" : undefined}
-              onClick={shareDiscipline}
-            >
-              {shared ? "Copied" : "Share list with discipline"}
-            </Btn>
-            <Btn variant="primary" onClick={() => setAddOpen(true)}>
-              + Add request
-            </Btn>
-          </div>
-        </div>
+        {items.length > 0 && (
+          <div
+            className="mb-4 rounded-[14px] border p-3"
+            style={{ background: "var(--panel)", borderColor: "var(--line)" }}
+          >
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+                <select
+                  value={disciplineFilter}
+                  onChange={(e) => {
+                    setDisciplineFilter(e.target.value);
+                    setSystemFilter("all");
+                  }}
+                  aria-label="Filter by discipline"
+                  className={`${inputCls} w-full sm:w-auto sm:min-w-[170px]`}
+                  style={inputStyle}
+                >
+                  <option value="all">All disciplines</option>
+                  {disciplines.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={systemFilter}
+                  onChange={(e) => setSystemFilter(e.target.value)}
+                  aria-label="Filter by asset system"
+                  disabled={disciplineFilter === "all"}
+                  className={`${inputCls} w-full sm:w-auto sm:min-w-[170px]`}
+                  style={inputStyle}
+                >
+                  <option value="all">All asset systems</option>
+                  <option value="general">General</option>
+                  {systemOptions.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:ml-auto">
+                <Btn
+                  disabled={disciplineFilter === "all"}
+                  title={disciplineFilter === "all" ? "Pick one discipline first" : undefined}
+                  onClick={shareDiscipline}
+                  className="w-full sm:w-auto"
+                >
+                  {shared ? "Copied" : "Share list with discipline"}
+                </Btn>
+              </div>
+            </div>
 
-        {/* status pills, always visible with counts — 3.2 */}
-        <div className="mb-3 flex flex-wrap gap-[6px]" role="radiogroup" aria-label="Filter by status">
-          {STATUS_PILLS.map((p) => {
-            const selected = statusFilter === p.key;
-            const n = p.key === "all" ? counts.all : counts[p.key];
-            return (
-              <button
-                key={p.key}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => setStatusFilter(p.key)}
-                className="rounded-full border px-[11px] py-[5px] text-[11.5px] transition-[var(--t)]"
-                style={
-                  selected
-                    ? { background: "var(--acc)", borderColor: "var(--acc)", color: "var(--on-acc)" }
-                    : { background: "var(--panel)", borderColor: "var(--line-2)", color: "var(--ink-2)" }
-                }
-              >
-                {p.label} ({n})
-              </button>
-            );
-          })}
-        </div>
+            {/* status pills, always visible with counts — 3.2 */}
+            <div
+              className="no-scrollbar -mx-1 mt-3 flex gap-[6px] overflow-x-auto px-1 pb-[2px] sm:flex-wrap"
+              role="radiogroup"
+              aria-label="Filter by status"
+            >
+              {STATUS_PILLS.map((p) => {
+                const selected = statusFilter === p.key;
+                const n = p.key === "all" ? counts.all : counts[p.key];
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setStatusFilter(p.key)}
+                    className="shrink-0 whitespace-nowrap rounded-full border px-[12px] py-[6px] text-[12px] transition-[var(--t)]"
+                    style={
+                      selected
+                        ? { background: "var(--acc)", borderColor: "var(--acc)", color: "var(--on-acc)" }
+                        : { background: "var(--bg)", borderColor: "var(--line-2)", color: "var(--ink-2)" }
+                    }
+                  >
+                    {p.label} ({n})
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="flex min-h-0 flex-1 gap-3">
           <div className="min-w-0 flex-1">
             {items.length === 0 ? (
-              <Empty>
-                <IconInbox width={26} height={26} />
-                <b>No evidence requested yet.</b>
-                <span>Add a request to start tracking what you need from the airport.</span>
-                <Btn variant="primary" className="mt-2" onClick={() => setAddOpen(true)}>
-                  + Add request
-                </Btn>
-              </Empty>
+              stdShown ? null : (
+                <Empty>
+                  <IconInbox width={26} height={26} />
+                  <b>No evidence requested yet.</b>
+                  <span>Pick from the standard list, or add a request of your own.</span>
+                  <Btn variant="primary" className="mt-2" onClick={() => setStdPanel(true)}>
+                    Request from standard list
+                  </Btn>
+                </Empty>
+              )
             ) : groups.length === 0 ? (
               <Empty>
                 <b>No requests match these filters.</b>
@@ -318,9 +377,9 @@ export default function EvidenceReviewView({
             ) : (
               groups.map((g) => (
                 <div key={g.discipline} className="mb-4">
-                  <div className="mb-2 flex items-baseline justify-between">
-                    <b className="text-[13px]">{g.discipline}</b>
-                    <span className="font-mono text-[9.5px]" style={{ color: "var(--ink-4)" }}>
+                  <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+                    <b className="text-[14px]">{g.discipline}</b>
+                    <span className="text-[11px]" style={{ color: "var(--ink-3)" }}>
                       {g.items.length} request{g.items.length === 1 ? "" : "s"} ·{" "}
                       {g.items.filter((e) => trackingStage(e) === "analysis").length} analysed
                     </span>

@@ -20,5 +20,9 @@ check("status and compliance chips scroll in one row on a phone and wrap from md
 check("the page columns can shrink, so a wide child cannot push the page past the phone's edge", /relative flex min-h-0 min-w-0 flex-1/.test(page) && /flex min-h-0 min-w-0 flex-1 flex-col/.test(page));
 check("search is full width and the four filters scroll in one row on a phone", /basis-full/.test(table) && /data-testid="triage-filters"/.test(table));
 check("the Add sheet groups Capture, Log and Photo library, each tile one size", /id="add-capture"/.test(add) && /id="add-log"/.test(add) && /id="add-library"/.test(add) && /!h-\[84px\] !flex-none/.test(add));
+const tri = src("components", "TriageSuggestions.tsx");
+check("AI cleanup review steps one finding at a time, with Back, Next and a position", /data-testid="review-prev"/.test(tri) && /data-testid="review-next"/.test(tri) && /data-testid="review-position"/.test(tri) && /useState<"one" \| "all">\("one"\)/.test(tri));
+check("Show all restores the stacked list, and one button closes the whole review", /data-testid="review-mode"/.test(tri) && /data-testid="review-close"/.test(tri) && /setProposals\(\{\}\)/.test(tri));
+check("accepting a card moves on to the next one still waiting", /function advance\(\)/.test(tri) && /applyAll\(f\); advance\(\)/.test(tri));
 if (failures) { console.log(`\n${failures} FAILED`); process.exit(1); }
 console.log("\nMOBILE TRIAGE OK");

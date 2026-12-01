@@ -36,7 +36,9 @@ check("a discipline item is filed under that discipline, with its basis in the n
 const common = STANDARD_EVIDENCE[0].items[0];
 check("a common item is not scoped to one discipline", planStandardRequests([common], "Civil", [])[0].seed.discipline === undefined);
 
-const sheet = src("components", "StandardEvidenceSheet.tsx");
+const sheetShell = src("components", "StandardEvidenceSheet.tsx");
+const sheet = src("components", "StandardEvidencePicker.tsx");
+const view = src("components", "EvidenceReviewView.tsx");
 const page = src("app", "(app)", "evidence", "page.tsx");
 
 check("nothing is written until the auditor confirms", /const confirm = \(\)/.test(sheet) && /onClick=\{confirm\}/.test(sheet) && !/useEffect\([^)]*add\(/s.test(sheet));
@@ -65,5 +67,10 @@ check("the most-requested learned option comes first", L[0].times === 2);
 const lp = planStandardRequests([L.find((x) => /Board pack/.test(x.title)), L.find((x) => /lux survey/.test(x.title))], "Civil", []);
 check("a learned option keeps its own discipline when requested", lp[0].seed.discipline === undefined && lp[1].seed.discipline === "Civil");
 check("the picker is built from every request, but 'already requested' is per airport and per audit", /learnedEvidence\(allItems/.test(sheet) && /e\.entity === entityCode && e\.originVisit === visit/.test(sheet) && /data-testid="std-evidence-learned"/.test(sheet));
+/* ---- the picker is also inline on the Evidence page ---- */
+check("the sheet and the Evidence view share one picker component", /<StandardEvidencePicker/.test(sheetShell) && /<StandardEvidencePicker/.test(view));
+check("the inline panel opens by itself while nothing is requested, then stays where the auditor puts it", /stdPanel \?\? items\.length === 0/.test(view) && /data-testid="standard-panel"/.test(view));
+check("the inline picker starts on the page's discipline filter", /initialDiscipline=\{disciplineFilter === "all" \? undefined : disciplineFilter\}/.test(view));
+check("the page header has one toggle for the inline list and keeps + Add request", /data-testid="toggle-standard-panel"/.test(view) && /\+ Add request/.test(view));
 if (failures) { console.log(`\n${failures} FAILED`); process.exit(1); }
 console.log("\nSTANDARD EVIDENCE OK");

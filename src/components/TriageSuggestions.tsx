@@ -83,6 +83,10 @@ export default function BulkTriageSuggest({
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
   const runningRef = useRef(false);
+  /* Review one finding at a time by default (the list of 25 was a long scroll with no way
+     back). "Show all" restores the stacked list. */
+  const [mode, setMode] = useState<"one" | "all">("one");
+  const [idx, setIdx] = useState(0);
 
   const eligible = findings.filter((f) => (f.description || f.title).trim());
   const pending = eligible.filter((f) => !proposals[f.id] || proposals[f.id].state === "error");
@@ -160,6 +164,21 @@ export default function BulkTriageSuggest({
   }
 
   const reviewing = Object.keys(proposals).length > 0;
+  const reviewList = eligible.filter((f) => proposals[f.id] && proposals[f.id].state !== "error");
+  const cur = Math.min(Math.max(idx, 0), Math.max(reviewList.length - 1, 0));
+  const shown = mode === "one" ? reviewList.slice(cur, cur + 1) : reviewList;
+  const unreviewed = reviewList.filter((f) => proposals[f.id].state === "proposed").length;
+  /* After a decision on the card in front of you, move on to the next one still waiting. */
+  function advance() {
+    if (mode !== "one") return;
+    const next = reviewList.findIndex((f, i) => i > cur && proposals[f.id].state === "proposed");
+    setIdx(next === -1 ? Math.min(cur + 1, reviewList.length - 1) : next);
+  }
+  function closeReview() {
+    setProposals({});
+    setEdits({});
+    setIdx(0);
+  }
   const lbl = "mb-0.5 text-[9.5px] font-semibold uppercase tracking-wide";
 
   return (
@@ -223,10 +242,36 @@ export default function BulkTriageSuggest({
       )}
 
       {reviewing && (
-        <div className="mt-2 flex flex-col gap-2">
-          {eligible
-            .filter((f) => proposals[f.id] && proposals[f.id].state !== "error")
-            .map((f) => {
+        <div className="mt-2 flex flex-col gap-2" data-testid="triage-review">
+          <div
+            className="sticky top-0 z-10 flex flex-wrap items-center gap-[6px] rounded-[10px] border px-2 py-[6px]"
+            style={{ borderColor: "var(--line-2)", background: "var(--panel)" }}
+          >
+            {mode === "one" && reviewList.length > 0 && (
+              <>
+                <button type="button" onClick={() => setIdx(Math.max(cur - 1, 0))} disabled={cur === 0} aria-label="Previous finding" data-testid="review-prev" className="rounded-[7px] border px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40" style={{ borderColor: "var(--line-2)" }}>
+                  ← Back
+                </button>
+                <span className="px-1 text-[12px] font-semibold tabular-nums" data-testid="review-position">
+                  {cur + 1} of {reviewList.length}
+                </span>
+                <button type="button" onClick={() => setIdx(Math.min(cur + 1, reviewList.length - 1))} disabled={cur >= reviewList.length - 1} aria-label="Next finding" data-testid="review-next" className="rounded-[7px] border px-3 py-1.5 text-[12px] font-semibold disabled:opacity-40" style={{ borderColor: "var(--line-2)" }}>
+                  Next →
+                </button>
+              </>
+            )}
+            {mode === "all" && <span className="px-1 text-[12px] font-semibold">{reviewList.length} findings</span>}
+            <span className="text-[11px]" style={{ color: "var(--ink-3)" }}>{unreviewed} still to review</span>
+            <span className="ml-auto flex flex-wrap gap-[6px]">
+              <button type="button" onClick={() => setMode(mode === "one" ? "all" : "one")} data-testid="review-mode" className="rounded-[7px] border px-3 py-1.5 text-[11.5px] font-semibold" style={{ borderColor: "var(--line-2)", color: "var(--ink-2)" }}>
+                {mode === "one" ? "Show all" : "One at a time"}
+              </button>
+              <button type="button" onClick={closeReview} data-testid="review-close" className="rounded-[7px] border px-3 py-1.5 text-[11.5px] font-semibold" style={{ borderColor: "var(--line-2)", color: "var(--ink-2)" }} title="Closes the review. Anything you have not accepted is dropped; nothing is changed.">
+                {unreviewed > 0 ? `Close review (${unreviewed} not accepted)` : "Done — close review"}
+              </button>
+            </span>
+          </div>
+          {shown.map((f) => {
               const prop = proposals[f.id];
               const s = prop.suggestion;
               const check = f.checkId ? checksById.get(f.checkId) : undefined;
@@ -379,19 +424,19 @@ export default function BulkTriageSuggest({
                         />
                       </details>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <button type="button" onClick={() => applyAll(f)} className="rounded-[7px] px-3 py-1.5 text-[11px] font-semibold" style={{ background: "var(--good)", color: "#fff" }}>
+                        <button type="button" onClick={() => { applyAll(f); advance(); }} className="rounded-[7px] px-3 py-1.5 text-[11px] font-semibold" style={{ background: "var(--good)", color: "#fff" }}>
                           Accept wording and confident suggestions
                         </button>
                         <button
                           type="button"
-                          onClick={() => apply(f, wordingPatch(f, suggested.trim()))}
+                          onClick={() => { apply(f, wordingPatch(f, suggested.trim())); advance(); }}
                           className="rounded-[7px] border px-3 py-1.5 text-[11px] font-semibold"
                           style={{ borderColor: "var(--line-2)", color: "var(--ink-2)" }}
                           disabled={!suggested.trim() || s?.finding.kind === "restates-check"}
                         >
                           Wording only
                         </button>
-                        <button type="button" onClick={() => reject(f.id)} className="rounded-[7px] border px-3 py-1.5 text-[11px] font-semibold" style={{ borderColor: "var(--bad-line)", color: "var(--bad)" }}>
+                        <button type="button" onClick={() => { reject(f.id); }} className="rounded-[7px] border px-3 py-1.5 text-[11px] font-semibold" style={{ borderColor: "var(--bad-line)", color: "var(--bad)" }}>
                           Reject (keep as is)
                         </button>
                       </div>
@@ -399,7 +444,7 @@ export default function BulkTriageSuggest({
                   )}
                 </div>
               );
-            })}
+          })}
         </div>
       )}
     </div>
