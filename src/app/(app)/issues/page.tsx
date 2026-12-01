@@ -650,7 +650,9 @@ function IssuesPageInner() {
      nothing is hidden, only the top-level number is now honest about what
      it is the count of. */
   const complianceCounts: Record<RowCompliance, number> = { compliant: 0, "non-compliant": 0, observation: 0, evidence: 0, na: 0, notset: 0 };
-  for (const f of unionFindings) complianceCounts[rowCompliance(f)]++;
+  /* Counted over every row (issues + audit-check rows), not just the status chip
+     in force, so "To review" can't make Compliant read 0 while 314 exist. */
+  for (const f of allShown) complianceCounts[rowCompliance(f)]++;
   const issuesCounts = {
     all: allShown.length,
     toReview: findings.length,
@@ -986,6 +988,11 @@ function IssuesPageInner() {
                   );
                 })}
               </div>
+            )}
+            {issuesFilters.every((f) => f !== "carried" && f !== "deleted") && issuesFilters.length > 0 && !issuesFilters.includes("compliant") && compliantFindings.length > 0 && (
+              <p data-testid="hidden-checks-hint" className="m-0 text-[11.5px]" style={{ color: "var(--ink-3)" }}>
+                This view shows raised issues only. {compliantFindings.length} audit-check rows with no issue are hidden — tap <b>All</b> to see every check.
+              </p>
             )}
           </div>
           <div className="flex items-center gap-[6px]">
