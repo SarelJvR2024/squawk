@@ -1249,6 +1249,9 @@ export interface Finding {
    *  no issues, only an internal note, not applicable, or nothing recorded.
    *  Read from the check, shown as a tag, never written back to it. */
   checkState?: "discussed" | "internal" | "na" | "nc" | "evidence" | "none";
+  /** Set once an internal "Compliant" row for a Non-compliance check was turned into a real
+   *  non-compliance row (so it is not turned back if the auditor sets it to Compliant). */
+  ncMigrated?: boolean;
   /** CITE A PROCEDURE — build prompt 9 (Library, 22 Nov 2026). Which ACSA
    *  document(s)/clause(s) this finding is actually about, set explicitly
    *  by whoever classifies it (ReviewRiskPanel's "Procedure" section) —
