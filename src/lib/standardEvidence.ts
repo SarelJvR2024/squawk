@@ -11,6 +11,8 @@
  *
  *  Import-light on purpose (no store, no register) so the suite can load it. */
 
+import type { EvidenceItem } from "./types";
+
 export interface StandardEvidenceItem {
   /** Stable id: a request already logged is matched by title, but the id lets
    *  the picker keep a tick across a re-render. */
@@ -18,6 +20,9 @@ export interface StandardEvidenceItem {
   title: string;
   /** ACSA procedure codes and ICAO documents this rests on. */
   basis: string;
+  /** Set on items learned from earlier requests: the discipline to file it
+   *  under, or null for "every discipline". Absent on the built-in list. */
+  scope?: string | null;
 }
 
 export interface StandardEvidenceGroup {
@@ -152,13 +157,74 @@ export function planStandardRequests(
     if (seen.has(key)) continue;
     seen.add(key);
     const common = STANDARD_EVIDENCE[0].items.some((c) => c.id === it.id);
+    const scope = it.scope !== undefined ? it.scope : common ? null : discipline;
     out.push({
       title: it.title,
       seed: {
-        ...(common ? {} : { discipline }),
+        ...(scope ? { discipline: scope } : {}),
         notes: `Standard request. Basis: ${it.basis}.`,
       },
     });
   }
   return out;
+}
+
+/* ---- THE LIST BUILDS ITSELF ----
+ *
+ * Sarel, 1 Dec 2026: "once new evidence is requested it becomes an option to
+ * request for next sites and audits." Nothing is stored for this: the options
+ * are derived from every evidence request already in the log, at any airport
+ * and in any audit, that is not already in the built-in list. A request typed
+ * once, imported, or ticked from this picker therefore turns up as an option
+ * everywhere else the next time the sheet opens — and stops being offered at
+ * the site and audit where it has already been requested. */
+
+export interface LearnedEvidence extends StandardEvidenceItem {
+  scope: string | null;
+  times: number;
+  lastAt: number;
+  sites: string[];
+}
+
+const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+
+export function learnedEvidence(
+  all: Pick<EvidenceItem, "title" | "entity" | "requestedAt" | "createdAt" | "discipline" | "checkIds">[],
+  disciplineOfCheck: (checkId: string) => string | undefined,
+): LearnedEvidence[] {
+  const builtIn = new Set(STANDARD_EVIDENCE.flatMap((g) => g.items.map((x) => norm(x.title))));
+  const by = new Map<string, { title: string; disc: Map<string, number>; times: number; lastAt: number; sites: Set<string> }>();
+  for (const e of all) {
+    const title = e.title.trim().replace(/\s+/g, " ");
+    if (title.length < 6) continue;
+    const key = norm(title);
+    if (builtIn.has(key)) continue;
+    const g = by.get(key) ?? { title, disc: new Map(), times: 0, lastAt: 0, sites: new Set<string>() };
+    g.times++;
+    g.lastAt = Math.max(g.lastAt, e.requestedAt ?? e.createdAt ?? 0);
+    if (e.entity) g.sites.add(e.entity);
+    const d = e.discipline || e.checkIds.map(disciplineOfCheck).find(Boolean);
+    if (d) g.disc.set(d, (g.disc.get(d) ?? 0) + 1);
+    by.set(key, g);
+  }
+  return [...by.entries()]
+    .map(([key, g]) => {
+      const top = [...g.disc.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      return {
+        id: `learned:${key}`,
+        title: g.title,
+        scope: top,
+        basis: `Asked for before (${g.times}×, ${g.sites.size} site${g.sites.size === 1 ? "" : "s"})`,
+        times: g.times,
+        lastAt: g.lastAt,
+        sites: [...g.sites],
+      } as LearnedEvidence;
+    })
+    .sort((a, b) => b.times - a.times || b.lastAt - a.lastAt || a.title.localeCompare(b.title));
+}
+
+/** Learned options to show under one discipline tab: that discipline's own,
+ *  plus those with no discipline (shown with the every-discipline list). */
+export function learnedFor(learned: LearnedEvidence[], discipline: string): LearnedEvidence[] {
+  return learned.filter((l) => l.scope === discipline || l.scope === null);
 }
