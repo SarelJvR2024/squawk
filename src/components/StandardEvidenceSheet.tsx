@@ -4,10 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import { Btn } from "@/components/ui/primitives";
 import { DisciplineSelect } from "@/components/ui/DisciplineSelect";
-import { ALL_DISCIPLINES, useEvidenceItems, useStore } from "@/lib/store";
+import { ALL_DISCIPLINES, useStore } from "@/lib/store";
+import { CHECKS } from "@/lib/register";
 import {
   alreadyRequested,
   groupsFor,
+  learnedEvidence,
+  learnedFor,
   planStandardRequests,
   type StandardEvidenceItem,
 } from "@/lib/standardEvidence";
@@ -28,7 +31,8 @@ export default function StandardEvidenceSheet({
   onClose: () => void;
   entityCode: string;
 }) {
-  const items = useEvidenceItems();
+  const allItems = useStore((s) => s.evidenceItems);
+  const visit = useStore((s) => s.visit);
   const add = useStore((s) => s.addEvidenceItem);
   const [discipline, setDiscipline] = useState<string>(ALL_DISCIPLINES[0] ?? "Electrical");
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -41,9 +45,20 @@ export default function StandardEvidenceSheet({
     }
   }, [open]);
 
-  const titles = useMemo(() => items.map((e) => e.title), [items]);
+  /* "Already requested" is per airport AND per audit: the same request is
+     legitimately made again at the next audit of the same airport. */
+  const titles = useMemo(
+    () => allItems.filter((e) => e.entity === entityCode && e.originVisit === visit).map((e) => e.title),
+    [allItems, entityCode, visit],
+  );
+  const disciplineOfCheck = useMemo(() => {
+    const m = new Map(CHECKS.map((c) => [c.id, c.discipline]));
+    return (id: string) => m.get(id);
+  }, []);
+  const learned = useMemo(() => learnedEvidence(allItems, disciplineOfCheck), [allItems, disciplineOfCheck]);
+  const learnedHere = useMemo(() => learnedFor(learned, discipline), [learned, discipline]);
   const groups = useMemo(() => groupsFor(discipline), [discipline]);
-  const all = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+  const all = useMemo(() => [...groups.flatMap((g) => g.items), ...learnedHere], [groups, learnedHere]);
   const open_ = all.filter((it) => !alreadyRequested(it, titles));
   const chosen = all.filter((it) => ticked.has(it.id) && !alreadyRequested(it, titles));
   const site = siteFor(entityCode);
@@ -144,6 +159,42 @@ export default function StandardEvidenceSheet({
           </ul>
         </section>
       ))}
+      {learnedHere.length > 0 && (
+        <section className="mb-4" aria-label="From earlier requests" data-testid="std-evidence-learned">
+          <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-wide" style={{ color: "var(--ink-3)" }}>
+            From your earlier requests
+          </h3>
+          <ul className="flex flex-col gap-1">
+            {learnedHere.map((it) => {
+              const done = alreadyRequested(it, titles);
+              return (
+                <li key={it.id}>
+                  <label
+                    className="flex cursor-pointer items-start gap-2 rounded-[10px] border px-3 py-2"
+                    style={{ borderColor: "var(--line)", opacity: done ? 0.6 : 1 }}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-[3px] h-[18px] w-[18px] shrink-0"
+                      checked={done || ticked.has(it.id)}
+                      disabled={done}
+                      onChange={() => toggle(it.id)}
+                      data-testid={`std-evidence-${it.id}`}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-[13px]">{it.title}</span>
+                      <span className="block text-[11px]" style={{ color: "var(--ink-3)" }}>
+                        {done ? "Already requested here · " : ""}
+                        {it.basis}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </Sheet>
   );
 }
