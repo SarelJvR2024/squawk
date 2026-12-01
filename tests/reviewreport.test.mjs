@@ -291,13 +291,12 @@ check(
   !/voice note/.test(report.replace(/\/\*[\s\S]*?\*\//g, ""))
 );
 check(
-  "a new Action & improvement plan category exists as its own section, separate from the findings list above it",
-  /Action &amp;? ?improvement plan/.test(report) && /withActionPlan/.test(report)
+  "the separate Action & improvement plan section is gone from the report (Sarel, 1 Dec 2026)",
+  !/withActionPlan/.test(report) && !/<SectionHeading>Action &amp; improvement plan/.test(report) && !/none captured for \{discipline\} yet/.test(report)
 );
 check(
-  "that category only lists findings that actually carry a plan, and collapses to a one-line muted notice (no heading, no paragraph) when none do",
-  /sorted\.filter\(\(f\) => f\.actionPlan\?\.trim\(\)\)/.test(report) &&
-    /<strong>Action &amp; improvement plan:<\/strong> none captured/.test(report) && !/No action or improvement plans captured/.test(report)
+  "a written plan is still carried in the findings tables, and its column is dropped when no row has one",
+  /const hasPlan = list\.some\(\(f\) => f\.actionPlan\?\.trim\(\)\)/.test(report) && /\{hasPlan && <th/.test(report)
 );
 check(
   "Previous open findings collapses the same way when there are none",
