@@ -34,6 +34,7 @@ import {
   duplicateFindings,
   normalizeHazard,
   normalizeFinding,
+  adoptUntaggedFindings,
   BUNDLE_KIND,
 } from "@/lib/merge";
 
@@ -1177,6 +1178,27 @@ check(
   /merge: \(persisted: unknown, current: State\)[\s\S]{0,500}!Array\.isArray\(f\.attachments\)[\s\S]{0,200}normalizeFinding/.test(store),
   "records already at the current version never pass through migrate()"
 );
+
+{
+  const bv = { "FAOR/2026-09": { responses: { "KSIA-MEC-047": {} } }, "FALE/2026-09": { responses: { "KSIA-ELE-001": {} } }, "FAEL/2026-09": { responses: { "KSIA-ELE-001": {} } } };
+  const base = { createdAt: T, createdBy: "X", actionStatus: "Open", originVisit: "2026-09" };
+  const out = adoptUntaggedFindings(
+    [
+      { id: "A", checkId: "KSIA-MEC-047", ...base },
+      { id: "B", checkId: "KSIA-ELE-001", ...base },
+      { id: "C", checkId: "KSIA-MEC-047", entity: "FALE", ...base },
+      { id: "D", checkId: "KSIA-MEC-099", ...base },
+      { id: "E", checkId: "KSIA-MEC-047", ...base, originVisit: "2026-10" },
+    ],
+    bv,
+  );
+  check("an untagged finding joins the one airport whose visit holds the same check", out[0].entity === "FAOR");
+  check("it is left alone when two airports hold that check, when none does, or when the visit differs; a tagged one never moves",
+    out[1].entity === undefined && out[2].entity === "FALE" && out[3].entity === undefined && out[4].entity === undefined);
+  const same = [{ id: "Z", checkId: "X", entity: "FAOR", ...base }];
+  check("nothing to adopt returns the very same array", adoptUntaggedFindings(same, bv) === same);
+  check("the store runs it on every load", /adoptUntaggedFindings\(merged\.findings, merged\.byVisit\)/.test(store));
+}
 
 /* ------------------------------------------------------------------ result */
 

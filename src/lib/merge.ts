@@ -101,6 +101,30 @@ export function normalizeHazard(h: Hazard): Hazard {
   } as Hazard;
 }
 
+/** A finding that carries no airport belongs to no airport's list, yet is
+ *  still counted in the app's totals. Sarel, 2 Dec 2026: 75 findings loaded on
+ *  30 Oct (after the O.R. Tambo audit, before the next one) had KSIA- check
+ *  numbers and no airport. Check numbers are one template shared by every
+ *  airport, so the only honest link is the audit's own record: an untagged
+ *  finding whose visit has a response for the same check at ONE airport joins
+ *  that airport. If two airports could claim it, or none, it stays untouched
+ *  and nothing is guessed. Returns the same array when nothing changes. */
+export function adoptUntaggedFindings(
+  findings: Finding[],
+  byVisit: Record<string, { responses?: Record<string, unknown> } | undefined> | undefined,
+): Finding[] {
+  if (!byVisit || !findings.some((f) => !f.entity && f.checkId)) return findings;
+  return findings.map((f) => {
+    if (f.entity || !f.checkId) return f;
+    const owners: string[] = [];
+    for (const [key, v] of Object.entries(byVisit)) {
+      const [entity, visit] = key.split("/");
+      if (visit === f.originVisit && v?.responses && f.checkId in v.responses) owners.push(entity);
+    }
+    return owners.length === 1 ? { ...f, entity: owners[0] } : f;
+  });
+}
+
 export function normalizeFinding(f: Finding): Finding {
   const old = f as Finding & { action?: string; owner?: string; dueDate?: string };
   const { action, owner, dueDate, ...rest } = old;
