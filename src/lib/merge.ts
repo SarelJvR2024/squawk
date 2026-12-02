@@ -107,6 +107,11 @@ export function normalizeFinding(f: Finding): Finding {
   return {
     ...rest,
     actions: Array.isArray(rest.actions) ? rest.actions : legacyAction(old),
+    /* A finding that reached this device without a photo list (a bulk record
+       from another device or an older build) reads `f.attachments.filter` all
+       over the Issues, Triage and Review screens, so one missing list turns
+       the whole page into "This page couldn't load". Empty, never undefined. */
+    attachments: Array.isArray(rest.attachments) ? rest.attachments : [],
   } as Finding;
 }
 
