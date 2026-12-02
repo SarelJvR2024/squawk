@@ -7,6 +7,7 @@ import {
   BUNDLE_VERSION,
   mergeBundle,
   normalizeFinding,
+  adoptUntaggedFindings,
   normalizeHazard,
   refuse,
   type Bundle,
@@ -4744,6 +4745,11 @@ export const useStore = create<State>()(
           merged.findings.some((f) => !Array.isArray(f.attachments))
         ) {
           merged.findings = merged.findings.map(normalizeFinding);
+        }
+        /* Untagged findings join the one airport whose visit holds a response
+           for the same check (merge.ts adoptUntaggedFindings). */
+        if (Array.isArray(merged.findings)) {
+          merged.findings = adoptUntaggedFindings(merged.findings, merged.byVisit);
         }
         return merged;
       },
