@@ -168,6 +168,8 @@ const oldRow = { id: "F-OLD", checkId: "C1", findingType: "compliant", internalO
 const migr = planPullIn({ compliant: [oldRow], responses: { C1: R({ compliance: "NC", observation: "Cracked" }) }, checkInfo: info, checks: ["C1"].map(CHK), hasIssue: () => false });
 check("an older internal Compliant row for a Non-compliance check is converted once, then left alone (ncMigrated), so an auditor who sets it back to Compliant is not overridden", migr[0]?.asNc === true && planPullIn({ compliant: [{ ...oldRow, ncMigrated: true }], responses: { C1: R({ compliance: "NC", observation: "Cracked" }) }, checkInfo: info, checks: ["C1"].map(CHK), hasIssue: () => false }).every((x) => !x.asNc));
 check("applying the plan makes the row non-compliance, not internal, and records the migration", /findingType: "non-compliance" as const, internalOnly: false, ncMigrated: true/.test(store));
+check("combineByCheck lands every new row and plain update in ONE set() (75 sets re-serialised a 7 MB store and ran Triage out of memory)", (() => { const m = store.match(/combineByCheck: \(plans\) => \{[\s\S]*?return undo;\s*\},/); return !!m && (m[0].match(/(?<![.\w])set\(/g) ?? []).length === 1 && !/addFinding\(/.test(m[0]); })());
+check("the device write keeps one write in flight and only the latest value waiting", /pendingWrite\.set\(name, value\)[\s\S]{0,400}while \(pendingWrite\.has\(name\)\)/.test(store));
 
 console.log(failures === 0 ? "\nTRIAGE COMBINE OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
 process.exit(failures === 0 ? 0 : 1);
