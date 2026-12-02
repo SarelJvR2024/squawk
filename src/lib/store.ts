@@ -4731,6 +4731,22 @@ export const useStore = create<State>()(
       /* Bump this whenever a persisted shape changes, and migrate rather than
          discard — a tablet may be carrying a half-captured audit. */
       version: 45,
+      /* Runs on EVERY load, unlike migrate() which only runs when the stored
+         version is older. A finding saved without its photo list (122 of them
+         on Sarel's tablet, from a bulk record made 30-31 Oct 2026) crashed the
+         Issues page for the whole airport, and no version bump would have
+         reached a record that was already at the current version. Healing here
+         needs no new migration version. */
+      merge: (persisted: unknown, current: State) => {
+        const merged = { ...current, ...((persisted as Partial<State> | null) ?? {}) } as State;
+        if (
+          Array.isArray(merged.findings) &&
+          merged.findings.some((f) => !Array.isArray(f.attachments))
+        ) {
+          merged.findings = merged.findings.map(normalizeFinding);
+        }
+        return merged;
+      },
       migrate: (persisted: unknown, from: number) => {
         const st = persisted as {
           dictation?: boolean;

@@ -1165,6 +1165,19 @@ check(
   "a second copy of this backfill is exactly how one gets corrected and the other does not"
 );
 
+
+check(
+  "normalizeFinding gives a finding that arrived without a photo list an empty one, and keeps an existing list",
+  normalizeFinding({ id: "F-NOATT", createdAt: T, createdBy: "X", actionStatus: "Open" }).attachments.length === 0 &&
+    normalizeFinding({ id: "F-ATT", createdAt: T, createdBy: "X", actionStatus: "Open", attachments: [{ id: "a1" }] }).attachments.length === 1,
+  "one finding with attachments undefined made the whole Issues page for that airport crash"
+);
+check(
+  "the store heals findings with no photo list on every load, not only in a versioned migration",
+  /merge: \(persisted: unknown, current: State\)[\s\S]{0,500}!Array\.isArray\(f\.attachments\)[\s\S]{0,200}normalizeFinding/.test(store),
+  "records already at the current version never pass through migrate()"
+);
+
 /* ------------------------------------------------------------------ result */
 
 console.log(failures === 0 ? "\nMERGE OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
