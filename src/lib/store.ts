@@ -1238,7 +1238,36 @@ function whyPersistFailed(err: unknown): string {
 
 const idbStorage = {
   getItem: async (name: string) => (await idbGet(name)) ?? null,
-  setItem: async (name: string, value: string) => {
+  setItem: (name: string, value: string): Promise<void> => {
+    /* ONE WRITE IN FLIGHT, THE LATEST VALUE WAITING. Every store update asks
+       for a write of the whole store; on a 7 MB store (O.R. Tambo) a burst of
+       updates queued dozens of full copies in memory at once and the tab ran
+       out of it. A newer value replaces any older one still waiting, because
+       only the last state matters. */
+    pendingWrite.set(name, value);
+    const running = writing.get(name);
+    if (running) return running;
+    const run = (async () => {
+      try {
+        while (pendingWrite.has(name)) {
+          const next = pendingWrite.get(name) as string;
+          pendingWrite.delete(name);
+          await writeOne(name, next);
+        }
+      } finally {
+        writing.delete(name);
+      }
+    })();
+    writing.set(name, run);
+    return run;
+  },
+  removeItem: async (name: string) => {
+    await idbDel(name);
+  },
+};
+const pendingWrite = new Map<string, string>();
+const writing = new Map<string, Promise<void>>();
+async function writeOne(name: string, value: string): Promise<void> {
     try {
       await idbSet(name, value);
       /* A later write succeeding does not mean an earlier one did — but it
@@ -1256,11 +1285,7 @@ const idbStorage = {
          exists to work around), so throwing here would only turn into the
          same unhandled rejection with none of the above having run first. */
     }
-  },
-  removeItem: async (name: string) => {
-    await idbDel(name);
-  },
-};
+}
 
 export const useStore = create<State>()(
   persist(
@@ -1884,8 +1909,19 @@ export const useStore = create<State>()(
           return true;
         },
 
+        /* ONE WRITE FOR THE WHOLE PASS (Sarel, 2 Dec 2026: "Aw, Snap! Error
+           code 5" opening O.R. Tambo's Triage). Every new row and every update
+           used to be its own set(), and every set() re-serialises the WHOLE
+           store to storage: O.R. Tambo's is 7 MB and dozens of checks needed a row,
+           so that many sets queued gigabytes of writes and the tab ran
+           out of memory. Rows to create and plain updates are now collected
+           and land in one set(), the same way pullInNotes already does. Merges
+           stay one at a time: they move photographs and are rare. */
         combineByCheck: (plans) => {
           const undo: CombineUndo[] = [];
+          const created: Finding[] = [];
+          const patches = new Map<string, Partial<Finding>>();
+          const now = Date.now();
           for (const p of plans) {
             const patch: Partial<Finding> = { description: p.description, stages: p.stages, combinedNoteKeys: p.keys };
             if (p.keep) {
@@ -1898,11 +1934,12 @@ export const useStore = create<State>()(
                 const cur = get().findings.find((f) => f.id === p.keep);
                 if (!cur) continue;
                 const prev: Partial<Finding> = { description: cur.description, stages: cur.stages, combinedNoteKeys: cur.combinedNoteKeys };
-                get().updateFinding(p.keep, patch);
+                patches.set(p.keep, patch);
                 undo.push({ kind: "updated", id: p.keep, prev });
               }
             } else {
-              const id = get().addFinding({
+              const id = `F-${uid().toUpperCase().slice(0, 5)}`;
+              created.push({
                 checkId: p.checkId,
                 discipline: p.discipline,
                 system: p.system,
@@ -1924,9 +1961,21 @@ export const useStore = create<State>()(
                 createdBy: get().auditor,
                 attachments: [],
                 ...patch,
-              });
+                entity: get().entity,
+                id,
+                createdAt: now,
+                updatedAt: now,
+              } as Finding);
               undo.push({ kind: "created", id });
             }
+          }
+          if (created.length > 0 || patches.size > 0) {
+            set((s) => ({
+              findings: [
+                ...s.findings.map((f) => (patches.has(f.id) ? { ...f, ...patches.get(f.id), updatedAt: now } : f)),
+                ...created,
+              ],
+            }));
           }
           return undo;
         },

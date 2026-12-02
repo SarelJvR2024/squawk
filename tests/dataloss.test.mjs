@@ -118,7 +118,7 @@ check(
 
 check(
   "the device's own storage write is wrapped in a try/catch, not fired bare",
-  /setItem: async \(name: string, value: string\) => \{\s*try \{/.test(store)
+  /async function writeOne\(name: string, value: string\): Promise<void> \{\s*try \{/.test(store)
 );
 
 check(
