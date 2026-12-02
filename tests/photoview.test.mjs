@@ -115,11 +115,11 @@ ok(
 
 ok(
   "the hook exists and prefers the LOCAL copy over the network",
-  /if \(local \|\| !path\) return;/.test(hook)
+  /if \(!enabled \|\| local \|\| !path\) return;/.test(hook)
 );
 ok(
   "it falls back to the thumbnail last, and says when that is all it has",
-  /thumbOnly: !full && !!\(a\.thumbDataUrl \|\| a\.dataUrl\)/.test(hook)
+  /thumbOnly: enabled && !full && !!\(a\.thumbDataUrl \|\| a\.dataUrl\)/.test(hook)
 );
 ok(
   "it revokes the object URL, so a day of viewing does not leak",

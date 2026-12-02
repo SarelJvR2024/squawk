@@ -800,7 +800,7 @@ check(
 );
 check(
   "drawer photographs render at full row width (min 340px) from the full-size copy, each with an 'Inspect full-size' button",
-  /largePhotos/.test(panel) && /minWidth: 340/.test(read("src", "components", "Capture.tsx")) && /Inspect full-size/.test(read("src", "components", "Capture.tsx")) && /useRecordImage\(a, entityCode, visitId\)/.test(read("src", "components", "Capture.tsx"))
+  /largePhotos/.test(panel) && /minWidth: 340/.test(read("src", "components", "Capture.tsx")) && /Inspect full-size/.test(read("src", "components", "Capture.tsx")) && /useRecordImage\(a, entityCode, visitId, near\)/.test(read("src", "components", "Capture.tsx"))
 );
 
 check(
