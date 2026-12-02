@@ -82,7 +82,7 @@ const page = src("app/(app)/issues/page.tsx");
 const store = src("lib/store.ts");
 check("triage plans the combine on open from findings, responses and evidence items", /planCombine\(\{[\s\S]*findings,[\s\S]*responses,[\s\S]*evidence: evidenceItemsAll/.test(page));
 check("the banner says what was combined and offers Undo, and an undone check stays separate", /data-testid="combined-banner"/.test(page) && /undoCombineNow/.test(page) && /squawk-combine-separate/.test(page));
-check("the store merges through the existing reversible mergeFindings, and can undo", /combineByCheck: \(plans\)/.test(store) && /get\(\)\.mergeFindings\(p\.keep, p\.absorb, patch\)/.test(store) && /undoCombine: \(undo\)/.test(store));
+check("the store merges through the existing reversible mergeFindings, and can undo", /combineByCheck: \(plans\)/.test(store) && /mergeInto\(work, p\.keep, p\.absorb, patch/.test(store) && /undoCombine: \(undo\)/.test(store));
 
 const table = src("components/ReviewRiskTable.tsx");
 check("a combined (or Compliant) row shows every labelled note (not just the lead title) and a badge per stage", /combinedRow \? f\.description/.test(table) && /data-testid="stage-badge"/.test(table) && /STAGE_LABEL\[st\]/.test(table));
@@ -170,6 +170,7 @@ check("an older internal Compliant row for a Non-compliance check is converted o
 check("applying the plan makes the row non-compliance, not internal, and records the migration", /findingType: "non-compliance" as const, internalOnly: false, ncMigrated: true/.test(store));
 check("combineByCheck lands every new row and plain update in ONE set() (75 sets re-serialised a 7 MB store and ran Triage out of memory)", (() => { const m = store.match(/combineByCheck: \(plans\) => \{[\s\S]*?return undo;\s*\},/); return !!m && (m[0].match(/(?<![.\w])set\(/g) ?? []).length === 1 && !/addFinding\(/.test(m[0]); })());
 check("the device write keeps one write in flight and only the latest value waiting", /pendingWrite\.set\(name, value\)[\s\S]{0,400}while \(pendingWrite\.has\(name\)\)/.test(store));
+check("a Triage pass applies its merges on a local copy, not one store write per merge (364 full-store writes froze O.R. Tambo for 40 s)", (() => { const m = store.match(/combineByCheck: \(plans\) => \{[\s\S]*?return undo;\s*\},/); return !!m && !/mergeFindings\(/.test(m[0]) && /mergeInto\(work, p\.keep/.test(m[0]); })());
 
 console.log(failures === 0 ? "\nTRIAGE COMBINE OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
 process.exit(failures === 0 ? 0 : 1);

@@ -1237,6 +1237,51 @@ function whyPersistFailed(err: unknown): string {
   }`;
 }
 
+/** The merge itself, on a plain list: pure, so Triage can apply a whole pass of
+ *  merges in ONE store write (see combineByCheck). Null when there is nothing
+ *  to merge. */
+function mergeInto(
+  list: Finding[],
+  keepId: string,
+  absorbedIds: string[],
+  patch: Partial<Finding>,
+  auditor: string,
+  at: number,
+): Finding[] | null {
+  const keep = list.find((f) => f.id === keepId && !f.deletedAt);
+  const gone = absorbedIds
+    .filter((id) => id !== keepId)
+    .map((id) => list.find((f) => f.id === id && !f.deletedAt))
+    .filter((f): f is Finding => !!f);
+  if (!keep || gone.length === 0) return null;
+  const before: Partial<Finding> = {};
+  for (const k of Object.keys(patch) as (keyof Finding)[]) {
+    (before as Record<string, unknown>)[k] = keep[k];
+  }
+  /* A photograph keeps its bytes (blobKey) and gets a reference in the
+     kept finding's own sequence, so exports never see two P01s. */
+  let moved: Attachment[] = [...(keep.attachments ?? [])];
+  const movedIds: string[] = [];
+  const seen = new Set(moved.map((a) => a.blobKey).filter(Boolean));
+  for (const g of gone) {
+    for (const a of g.attachments ?? []) {
+      if (a.blobKey && seen.has(a.blobKey)) continue; /* the same file twice */
+      if (a.blobKey) seen.add(a.blobKey);
+      moved = [...moved, { ...a, ...(a.kind === "photo" ? { ref: nextPhotoRef(keepId, moved) } : {}) }];
+      movedIds.push(a.id);
+    }
+  }
+  const record: MergeRecord = { at, by: auditor, absorbed: gone, survivorBefore: before, movedAttachmentIds: movedIds };
+  const goneIds = new Set(gone.map((g) => g.id));
+  return list.map((f) =>
+    f.id === keepId
+      ? { ...f, ...patch, attachments: moved, mergedFrom: [...(f.mergedFrom ?? []), record], updatedAt: at }
+      : goneIds.has(f.id)
+        ? { ...f, attachments: [], deletedAt: at, deletedBy: auditor, mergedInto: keepId, updatedAt: at }
+        : f,
+  );
+}
+
 const idbStorage = {
   getItem: async (name: string) => (await idbGet(name)) ?? null,
   setItem: (name: string, value: string): Promise<void> => {
@@ -1870,43 +1915,10 @@ export const useStore = create<State>()(
         },
 
         mergeFindings: (keepId, absorbedIds, patch) => {
-          const st = get();
-          const keep = st.findings.find((f) => f.id === keepId && !f.deletedAt);
-          const gone = absorbedIds
-            .filter((id) => id !== keepId)
-            .map((id) => st.findings.find((f) => f.id === id && !f.deletedAt))
-            .filter((f): f is Finding => !!f);
-          if (!keep || gone.length === 0) return false;
           const at = Date.now();
-          const before: Partial<Finding> = {};
-          for (const k of Object.keys(patch) as (keyof Finding)[]) {
-            (before as Record<string, unknown>)[k] = keep[k];
-          }
-          /* A photograph keeps its bytes (blobKey) and gets a reference in the
-             kept finding's own sequence, so exports never see two P01s. */
-          let moved: Attachment[] = [...(keep.attachments ?? [])];
-          const movedIds: string[] = [];
-          const seen = new Set(moved.map((a) => a.blobKey).filter(Boolean));
-          for (const g of gone) {
-            for (const a of g.attachments ?? []) {
-              if (a.blobKey && seen.has(a.blobKey)) continue; /* the same file twice */
-              if (a.blobKey) seen.add(a.blobKey);
-              moved = [...moved, { ...a, ...(a.kind === "photo" ? { ref: nextPhotoRef(keepId, moved) } : {}) }];
-              movedIds.push(a.id);
-            }
-          }
-          const record: MergeRecord = { at, by: st.auditor, absorbed: gone, survivorBefore: before, movedAttachmentIds: movedIds };
-          const goneIds = new Set(gone.map((g) => g.id));
-          set((s) => ({
-            findings: s.findings.map((f) =>
-              f.id === keepId
-                ? { ...f, ...patch, attachments: moved, mergedFrom: [...(f.mergedFrom ?? []), record], updatedAt: at }
-                : goneIds.has(f.id)
-                  ? { ...f, attachments: [], deletedAt: at, deletedBy: s.auditor, mergedInto: keepId, updatedAt: at }
-                  : f
-            ),
-            lastSavedAt: at,
-          }));
+          const next = mergeInto(get().findings, keepId, absorbedIds, patch, get().auditor, at);
+          if (!next) return false;
+          set({ findings: next, lastSavedAt: at });
           return true;
         },
 
@@ -1917,22 +1929,28 @@ export const useStore = create<State>()(
            so that many sets queued gigabytes of writes and the tab ran
            out of memory. Rows to create and plain updates are now collected
            and land in one set(), the same way pullInNotes already does. Merges
-           stay one at a time: they move photographs and are rare. */
+           are applied to the same local copy, so they cost no extra writes. */
         combineByCheck: (plans) => {
           const undo: CombineUndo[] = [];
           const created: Finding[] = [];
           const patches = new Map<string, Partial<Finding>>();
           const now = Date.now();
+          /* The pass works on a local copy, merges included, and lands in a single
+             store write at the end. */
+          let work = get().findings;
+          let mergedAny = false;
           for (const p of plans) {
             const patch: Partial<Finding> = { description: p.description, stages: p.stages, combinedNoteKeys: p.keys };
             if (p.keep) {
               if (p.absorb.length > 0) {
-                if (get().mergeFindings(p.keep, p.absorb, patch)) {
-                  const at = get().findings.find((f) => f.id === p.keep)?.mergedFrom?.slice(-1)[0]?.at;
-                  if (at) undo.push({ kind: "merged", keep: p.keep, at });
+                const next = mergeInto(work, p.keep, p.absorb, patch, get().auditor, now);
+                if (next) {
+                  work = next;
+                  mergedAny = true;
+                  undo.push({ kind: "merged", keep: p.keep, at: now });
                 }
               } else {
-                const cur = get().findings.find((f) => f.id === p.keep);
+                const cur = work.find((f) => f.id === p.keep);
                 if (!cur) continue;
                 const prev: Partial<Finding> = { description: cur.description, stages: cur.stages, combinedNoteKeys: cur.combinedNoteKeys };
                 patches.set(p.keep, patch);
@@ -1970,13 +1988,14 @@ export const useStore = create<State>()(
               undo.push({ kind: "created", id });
             }
           }
-          if (created.length > 0 || patches.size > 0) {
-            set((s) => ({
+          if (created.length > 0 || patches.size > 0 || mergedAny) {
+            set({
               findings: [
-                ...s.findings.map((f) => (patches.has(f.id) ? { ...f, ...patches.get(f.id), updatedAt: now } : f)),
+                ...work.map((f) => (patches.has(f.id) ? { ...f, ...patches.get(f.id), updatedAt: now } : f)),
                 ...created,
               ],
-            }));
+              ...(mergedAny ? { lastSavedAt: now } : {}),
+            });
           }
           return undo;
         },
