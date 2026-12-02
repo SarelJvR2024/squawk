@@ -120,9 +120,15 @@ export interface RecordImage {
 export function useRecordImage(
   a: Attachment,
   entityCode: string,
-  visitId: string
+  visitId: string,
+  /** False = show the 240px preview only and load nothing full-size. A screen
+   *  that mounts many photographs at once (the Triage drawer on a finding
+   *  with 20+ photos) passes true only for the ones on screen, so the browser
+   *  never decodes them all together — that is what ran the tab out of
+   *  memory ("Aw, Snap! Error code: 5"). */
+  enabled: boolean = true
 ): RecordImage {
-  const { url: local } = useBlobUrl(a.blobKey);
+  const { url: local } = useBlobUrl(enabled ? a.blobKey : null);
   const [remote, setRemote] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +138,7 @@ export function useRecordImage(
   useEffect(() => {
     /* The local copy wins and costs nothing — never go to the network for a
        photograph this device already holds. */
-    if (local || !path) return;
+    if (!enabled || local || !path) return;
     let live = true;
     let objectUrl: string | null = null;
 
@@ -161,12 +167,12 @@ export function useRecordImage(
       /* Or the tablet leaks a megabyte per photograph viewed across a day. */
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [local, path]);
+  }, [local, path, enabled]);
 
-  const full = local ?? remote;
+  const full = enabled ? (local ?? remote) : null;
   return {
     url: full ?? a.thumbDataUrl ?? a.dataUrl ?? null,
-    thumbOnly: !full && !!(a.thumbDataUrl || a.dataUrl),
+    thumbOnly: enabled && !full && !!(a.thumbDataUrl || a.dataUrl),
     loading,
     error,
   };

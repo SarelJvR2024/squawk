@@ -1090,9 +1090,22 @@ export function LocationOptions({ values }: { values: string[] }) {
 
 /** The drawer's photograph: full row width, full-size source, inspect button. */
 function LargePhoto({ a, alt, entityCode, visitId, onInspect }: { a: Attachment; alt: string; entityCode: string; visitId: string; onInspect: () => void }) {
-  const img = useRecordImage(a, entityCode, visitId);
+  /* ONLY THE PHOTOS ON SCREEN LOAD FULL-SIZE. A finding can carry 20+ photos
+     and every one is mounted in the drawer; decoding them all at ~8 MB each
+     crashed the tab (Chrome "Aw, Snap! Error code: 5", Sarel 2 Dec 2026).
+     Off screen it shows the 240px preview and lets the full image go. */
+  const holder = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = holder.current;
+    if (!el || typeof IntersectionObserver === "undefined") { setNear(true); return; }
+    const io = new IntersectionObserver((es) => setNear(es.some((e) => e.isIntersecting)), { rootMargin: "300px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const img = useRecordImage(a, entityCode, visitId, near);
   return (
-    <div className="relative w-full" style={{ minWidth: 340 }}>
+    <div ref={holder} className="relative w-full" style={{ minWidth: 340 }}>
       {img.url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={img.url} alt={alt} className="block w-full rounded-[8px] border object-contain" style={{ maxHeight: 440, background: "var(--sunken)", borderColor: "var(--line-2)" }} />

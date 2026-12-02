@@ -376,6 +376,16 @@ check(
   /<FileRow[\s\S]{0,150}onUpdate=\{onUpdate \? \(patch\) => onUpdate\(a\.id, patch\) : undefined\}/.test(capture)
 );
 
+check(
+  "the drawer's LargePhoto loads full-size only while near the screen (30 photos decoded at once crashed the tab)",
+  /IntersectionObserver[\s\S]{0,400}useRecordImage\(a, entityCode, visitId, near\)/.test(capture)
+);
+check(
+  "useRecordImage loads no full-size image when disabled, and does not claim 'preview only' then",
+  /enabled \? \(local \?\? remote\) : null/.test(src("lib","recordimage.ts")) &&
+    /thumbOnly: enabled &&/.test(src("lib","recordimage.ts"))
+);
+
 /* ------------------------------------------------------------------ result */
 
 console.log(
