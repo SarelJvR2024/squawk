@@ -61,7 +61,8 @@ import {
   priorityFor,
 } from "@/lib/reviewRisk";
 import { ALL_DISCIPLINES, checksAt, systemsAt, systemsOf } from "@/lib/register";
-import { useEvidenceItems, useFieldSaveStatus, useStore, useVisitId } from "@/lib/store";
+import { useAdhoc, useEvidenceItems, useFieldSaveStatus, useStore, useVisitId } from "@/lib/store";
+import { withLinkedPhotos } from "@/lib/walkPhotos";
 import { getBlob, useBlobUrl } from "@/lib/media";
 import { transcribe, useTranscribeAvailable } from "@/lib/assist";
 import { CheckVoiceNotes } from "@/components/CheckVoiceNotes";
@@ -113,7 +114,7 @@ const PAGE_SIZE_STEP = 100;
 const MAX_MOUNTED_ROWS = 500;
 
 export default function ReviewRiskTable({
-  findings,
+  findings: ownFindings,
   entityCode,
   responses,
   activeId,
@@ -169,6 +170,10 @@ export default function ReviewRiskTable({
      findings through this same table, so the Finding column's own
      linked-check context (below) is gated on originVisit too. */
   const visitId = useVisitId();
+  /* Photographs a finding points at (its walk item, its check) show here too —
+     see withLinkedPhotos. Display only. */
+  const adhocItems = useAdhoc();
+  const findings = useMemo(() => withLinkedPhotos(ownFindings, adhocItems, responses, visitId), [ownFindings, adhocItems, responses, visitId]);
   const allEvidence = useEvidenceItems();
   const evidenceByCheck = useMemo(() => {
     const m = new Map<string, string[]>();
