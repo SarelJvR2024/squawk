@@ -125,6 +125,48 @@ export function adoptUntaggedFindings(
   });
 }
 
+/** A row the Triage "pull in the other notes" pass made by itself and nobody
+ *  has touched: its only note keys are pull-in keys, and it carries no photo,
+ *  progress, action or root cause. */
+function isPullInClone(f: Finding): boolean {
+  const keys = f.combinedNoteKeys ?? [];
+  return (
+    keys.length > 0 &&
+    keys.every((k) => k.startsWith("pull|")) &&
+    (f.attachments ?? []).length === 0 &&
+    (f.progress ?? []).length === 0 &&
+    (f.actions ?? []).length === 0 &&
+    !(f.rootCause ?? "").trim()
+  );
+}
+
+/** CLEAN UP AFTER THE PULL-IN LOOP (3 Dec 2026). Before the planner fix, every
+ *  Triage pass made a fresh Non-compliance copy of a check's note and Triage
+ *  merged it away again: ORTIA reached 2,483 merged-away copies and a 14 MB
+ *  store. A merge whose absorbed rows are ALL untouched pull-in clones is
+ *  removed from the kept row's history, and those soft-deleted copies with it.
+ *  A merge that absorbed anything else, and every row a person edited, is left
+ *  exactly as it was. Returns the same array when there is nothing to do. */
+export function compactPullInClones(findings: Finding[]): Finding[] {
+  if (!findings.some((f) => (f.mergedFrom ?? []).length > 0)) return findings;
+  const drop = new Set<string>();
+  let changed = false;
+  const kept = findings.map((f) => {
+    const recs = f.mergedFrom ?? [];
+    if (recs.length === 0) return f;
+    const keep = recs.filter((r) => {
+      const clones = r.absorbed.length > 0 && r.absorbed.every(isPullInClone);
+      if (clones) for (const a of r.absorbed) drop.add(a.id);
+      return !clones;
+    });
+    if (keep.length === recs.length) return f;
+    changed = true;
+    return { ...f, mergedFrom: keep };
+  });
+  if (!changed) return findings;
+  return kept.filter((f) => !(drop.has(f.id) && f.deletedAt && f.mergedInto));
+}
+
 export function normalizeFinding(f: Finding): Finding {
   const old = f as Finding & { action?: string; owner?: string; dueDate?: string };
   const { action, owner, dueDate, ...rest } = old;

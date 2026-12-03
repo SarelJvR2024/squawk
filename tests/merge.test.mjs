@@ -35,6 +35,7 @@ import {
   normalizeHazard,
   normalizeFinding,
   adoptUntaggedFindings,
+  compactPullInClones,
   BUNDLE_KIND,
 } from "@/lib/merge";
 
@@ -1198,6 +1199,25 @@ check(
   const same = [{ id: "Z", checkId: "X", entity: "FAOR", ...base }];
   check("nothing to adopt returns the very same array", adoptUntaggedFindings(same, bv) === same);
   check("the store runs it on every load", /adoptUntaggedFindings\(merged\.findings, merged\.byVisit\)/.test(store));
+}
+
+{
+  const clone = (id) => ({ id, checkId: "K1", entity: "FAOR", attachments: [], progress: [], actions: [], combinedNoteKeys: ["pull|Audit check|x"], createdAt: T, createdBy: "X", actionStatus: "Open", originVisit: "2026-09" });
+  const real = { id: "R", checkId: "K1", entity: "FAOR", attachments: [], progress: [], actions: [], combinedNoteKeys: ["check|x"], createdAt: T, createdBy: "X", actionStatus: "Open", originVisit: "2026-09" };
+  const tomb = (f, into) => ({ ...f, deletedAt: T, mergedInto: into });
+  const rec = (...absorbed) => ({ at: T, by: "X", absorbed, survivorBefore: {}, movedAttachmentIds: [] });
+  const surv = { id: "S", checkId: "K1", entity: "FAOR", attachments: [], createdAt: T, createdBy: "X", actionStatus: "Open", originVisit: "2026-09", mergedFrom: [rec(clone("C1")), rec(clone("C2")), rec(real)] };
+  const list = [surv, tomb(clone("C1"), "S"), tomb(clone("C2"), "S"), tomb(real, "S")];
+  const out = compactPullInClones(list);
+  check("merges that only absorbed untouched pull-in copies are dropped, with their merged-away rows", out.length === 2 && !out.some((f) => f.id === "C1" || f.id === "C2") && out[0].mergedFrom.length === 1);
+  check("a merge that absorbed a real finding, and that finding's merged-away row, are left alone", out[0].mergedFrom[0].absorbed[0].id === "R" && out.some((f) => f.id === "R"));
+  const touched = { ...clone("C3"), progress: [{ at: T, by: "X", note: "n" }] };
+  const s2 = { ...surv, mergedFrom: [rec(touched)] };
+  const l2 = [s2, tomb(touched, "S")];
+  check("a copy somebody added a note to is never removed", compactPullInClones(l2) === l2);
+  const l3 = [real];
+  check("nothing to compact returns the very same array", compactPullInClones(l3) === l3);
+  check("the store runs it on every load", /compactPullInClones\(merged\.findings\)/.test(store));
 }
 
 /* ------------------------------------------------------------------ result */

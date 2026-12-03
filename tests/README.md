@@ -94,7 +94,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `reviewreport.test.mjs` | no | 62 |
 | `reporttext.test.mjs` | no | 26 |
 | `triage.test.mjs` | no | 41 |
-| `triagecombine.test.mjs` | no | 52 |
+| `triagecombine.test.mjs` | no | 55 |
 | `triage-voice.test.mjs` | no | 23 |
 | `evidence-edit.test.mjs` | no | 9 |
 | `standard-evidence.test.mjs` | no | 31 |
@@ -134,7 +134,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `filterbar-aria.test.mjs` | no | 5 |
 | `filterpopover-a11y.test.mjs` | no | 10 |
 | `dataloss.test.mjs` | no | 17 |
-| `merge.test.mjs` | no | 84 |
+| `merge.test.mjs` | no | 89 |
 | `figures.test.mjs` | no | 7 |
 | `fieldacsatab.test.mjs` | no | 17 |
 | `field-search-prominence.test.mjs` | no | 6 |
@@ -184,7 +184,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `shared.js` | starts its own | 64 |
 | `a11y.js` | yes | 71 |
 
-**4,883 assertions in total**, every count above verified by running the suite,
+**4,891 assertions in total**, every count above verified by running the suite,
 not by remembering what it used to be. Two in this table were wrong the first
 time that was done; **eight more had gone stale by 2026-09-10, one suite was
 missing from the table entirely, and the total was understated by 223** —
