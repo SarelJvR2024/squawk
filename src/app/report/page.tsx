@@ -14,7 +14,8 @@
 
 import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useVerifications, useEntityCode, useEvidenceItems, useResponses, useStore, useVisitFindings, useVisits } from "@/lib/store";
+import { useAdhoc, useVerifications, useEntityCode, useEvidenceItems, useResponses, useStore, useVisitFindings, useVisits } from "@/lib/store";
+import { withLinkedPhotos } from "@/lib/walkPhotos";
 import { useOutstanding } from "@/lib/carryforward";
 import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from "@/components/ReviewRiskReport";
 import { downloadReportPdf } from "@/lib/reportPdf";
@@ -37,8 +38,11 @@ function ReportInner() {
   const entityCode = useEntityCode();
   const visitId = useStore((s) => s.visit);
   const auditor = useStore((s) => s.auditor);
-  const findings = useVisitFindings();
+  const ownFindings = useVisitFindings();
   const responses = useResponses();
+  const adhocItems = useAdhoc();
+  /* A finding's walk-item and check photographs belong in the report (3 Dec 2026). */
+  const findings = useMemo(() => withLinkedPhotos(ownFindings, adhocItems, responses, visitId), [ownFindings, adhocItems, responses, visitId]);
   const evidenceItems = useEvidenceItems();
   const visits = useVisits(entityCode);
   const visitLabel = visits.find((v) => v.id === visitId)?.label ?? visitId;
