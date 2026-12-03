@@ -6,8 +6,9 @@ import {
   BUNDLE_KIND,
   BUNDLE_VERSION,
   mergeBundle,
-  normalizeFinding,
   adoptUntaggedFindings,
+  compactPullInClones,
+  normalizeFinding,
   normalizeHazard,
   refuse,
   type Bundle,
@@ -2016,10 +2017,20 @@ export const useStore = create<State>()(
           for (const f of st.findings) {
             if (f.entity === st.entity && f.originVisit === st.visit && !f.deletedAt && f.findingType === "compliant" && f.checkId && !existing.has(f.checkId)) existing.set(f.checkId, f.id);
           }
+          /* Checks that already have a live issue row on this visit. A plan that
+             would make ANOTHER Non-compliance row for one of them is dropped, so
+             two passes racing, or a stale render, can never stack copies. */
+          const hasIssueRow = new Set<string>();
+          for (const f of st.findings) {
+            if (f.entity === st.entity && f.originVisit === st.visit && !f.deletedAt && f.findingType !== "compliant" && f.checkId) hasIssueRow.add(f.checkId);
+          }
           const patches = new Map<string, Partial<Finding>>();
           const created: Finding[] = [];
+          let made = 0;
           for (const p of plans) {
             const keepId = p.keep ?? existing.get(p.checkId) ?? null;
+            if (!keepId && p.asNc && hasIssueRow.has(p.checkId)) continue;
+            made++;
             if (keepId) {
               patches.set(keepId, {
                 description: p.description,
@@ -2060,15 +2071,17 @@ export const useStore = create<State>()(
                 updatedAt: now,
               } as Finding);
               existing.set(p.checkId, created[created.length - 1].id);
+              if (p.asNc) hasIssueRow.add(p.checkId);
             }
           }
+          if (made === 0) return 0;
           set((s) => ({
             findings: [
               ...s.findings.map((f) => (patches.has(f.id) ? { ...f, ...patches.get(f.id), updatedAt: now } : f)),
               ...created,
             ],
           }));
-          return plans.length;
+          return made;
         },
 
         undoCombine: (undo) => {
@@ -4818,6 +4831,7 @@ export const useStore = create<State>()(
            for the same check (merge.ts adoptUntaggedFindings). */
         if (Array.isArray(merged.findings)) {
           merged.findings = adoptUntaggedFindings(merged.findings, merged.byVisit);
+          merged.findings = compactPullInClones(merged.findings);
         }
         return merged;
       },

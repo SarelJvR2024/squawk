@@ -276,7 +276,13 @@ export function planPullIn(input: {
     const notes = found
       .map((n) => ({ ...n, key: `pull|${n.label}|${norm(n.text).slice(0, 240)}` }))
       .filter((n) => !had.has(n.key));
-    const asNc = state === "nc" && (!keep || (keep.findingType === "compliant" && !keep.ncMigrated));
+    /* A real Non-compliance row is made ONLY when the check has no issue row.
+       With one, this plan used to say asNc anyway (keep is the COMPLIANT row,
+       and there is none), so every pass created a fresh Non-compliance row for
+       the check, Triage merged it into the issue row, and the next pass made
+       another: 2,483 merged-away copies and a 14 MB store on ORTIA by 3 Dec
+       2026, which is what ran Chrome out of memory. */
+    const asNc = state === "nc" && !issueRow && (!keep || (keep.findingType === "compliant" && !keep.ncMigrated));
     if (keep && notes.length === 0 && !asNc && (!input.checks || keep.checkState === state)) continue;
     const lines = notes.map((n) => `${n.label}: ${n.text}`);
     const description = [clean(keep?.description), ...lines].filter(Boolean).join("\n");

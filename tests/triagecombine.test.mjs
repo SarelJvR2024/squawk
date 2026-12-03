@@ -167,6 +167,14 @@ check("a Non-compliance check with no issue raised is planned as a real non-comp
 const oldRow = { id: "F-OLD", checkId: "C1", findingType: "compliant", internalOnly: true, checkState: "nc", combinedNoteKeys: [], description: "" };
 const migr = planPullIn({ compliant: [oldRow], responses: { C1: R({ compliance: "NC", observation: "Cracked" }) }, checkInfo: info, checks: ["C1"].map(CHK), hasIssue: () => false });
 check("an older internal Compliant row for a Non-compliance check is converted once, then left alone (ncMigrated), so an auditor who sets it back to Compliant is not overridden", migr[0]?.asNc === true && planPullIn({ compliant: [{ ...oldRow, ncMigrated: true }], responses: { C1: R({ compliance: "NC", observation: "Cracked" }) }, checkInfo: info, checks: ["C1"].map(CHK), hasIssue: () => false }).every((x) => !x.asNc));
+{
+  const rs = { C1: R({ compliance: "NC", observation: "Cracked", internalNote: "ask site" }) };
+  const withIssue = planPullIn({ compliant: [], responses: rs, checkInfo: info, checks: ["C1"].map(CHK), hasIssue: () => true });
+  check("a Non-compliance check that ALREADY has an issue row is never planned as another Non-compliance row (that loop made 2,483 copies on ORTIA)", withIssue.every((x) => !x.asNc));
+  const settled = planPullIn({ compliant: [{ id: "F-INT", checkId: "C1", findingType: "compliant", internalOnly: true, checkState: "nc", combinedNoteKeys: withIssue[0]?.keys ?? [], description: "" }], responses: rs, checkInfo: info, checks: ["C1"].map(CHK), hasIssue: () => true });
+  check("once its internal row exists the plan is empty, so the pass settles in one go", withIssue.length === 1 && settled.length === 0);
+  check("the store also refuses to stack a second Non-compliance row for a check that has one", /hasIssueRow\.has\(p\.checkId\)\) continue/.test(store));
+}
 check("applying the plan makes the row non-compliance, not internal, and records the migration", /findingType: "non-compliance" as const, internalOnly: false, ncMigrated: true/.test(store));
 check("combineByCheck lands every new row and plain update in ONE set() (75 sets re-serialised a 7 MB store and ran Triage out of memory)", (() => { const m = store.match(/combineByCheck: \(plans\) => \{[\s\S]*?return undo;\s*\},/); return !!m && (m[0].match(/(?<![.\w])set\(/g) ?? []).length === 1 && !/addFinding\(/.test(m[0]); })());
 check("the device write keeps one write in flight and only the latest value waiting", /pendingWrite\.set\(name, value\)[\s\S]{0,400}while \(pendingWrite\.has\(name\)\)/.test(store));
