@@ -23,6 +23,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBlob } from "./media";
+import { BytesNotHereError, isElsewhere, markElsewhere } from "./bytesElsewhere";
 import { photoObjectPath } from "./photos";
 import { useStore } from "./store";
 import type { VisitData } from "./store";
@@ -49,7 +50,7 @@ export interface Outstanding {
 }
 
 function wantsUpload(a: Attachment): boolean {
-  return a.kind === "photo" && !!a.blobKey && !a.unavailable && !a.cloudUrl;
+  return a.kind === "photo" && !!a.blobKey && !a.unavailable && !a.cloudUrl && !isElsewhere(a.blobKey);
 }
 
 /** EVERY ATTACHMENT-CARRYING RECORD, found the hard way — 14 October 2026,
@@ -185,7 +186,7 @@ export async function uploadOne(
   a: Attachment
 ): Promise<{ url: string }> {
   const blob = await getBlob(a.blobKey!);
-  if (!blob) throw new Error("The image is no longer stored on this device.");
+  if (!blob) throw new BytesNotHereError("The image is no longer stored on this device.");
   const form = new FormData();
   form.append("file", blob, `${a.ref ?? a.id}.jpg`);
   form.append("pathname", photoObjectPath(entityCode, visitId, a));
@@ -291,7 +292,14 @@ export function usePhotoSync(): SyncState {
           const { url } = await uploadOne(s.entity, s.visit, a);
           write({ cloudUrl: url, cloudAt: Date.now(), cloudError: undefined });
         } catch (e) {
-          write({ cloudError: e instanceof Error ? e.message : "The upload failed." });
+          if (e instanceof BytesNotHereError) {
+            /* The file is on another device: stop counting it here, and clear the
+               error. Nothing is lost; see bytesElsewhere.ts. */
+            markElsewhere(a.blobKey);
+            write({ cloudError: undefined });
+          } else {
+            write({ cloudError: e instanceof Error ? e.message : "The upload failed." });
+          }
         }
       }
     } finally {

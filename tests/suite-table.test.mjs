@@ -76,6 +76,7 @@ const NEEDS_ALIAS = new Set([
   "checkresult.test.mjs",
   "evidenceimport.test.mjs",
   "triagefilters.test.mjs",
+  "byteselsewhere.test.mjs",
 ]);
 /* graph.test.mjs ALSO needs --experimental-transform-types: GraphError's
    constructor uses TS parameter properties, which Node's type-stripping
@@ -210,6 +211,7 @@ const WORDS = {
   "hundred-and-twenty-one": 121,
   "hundred-and-twenty-two": 122,
   "hundred-and-twenty-three": 123,
+  "hundred-and-twenty-three": 123,
   "hundred-and-twenty-four": 124,
   "hundred-and-twenty-five": 125,
   "hundred-and-twenty-six": 126,
@@ -222,6 +224,7 @@ const WORDS = {
   "hundred-and-thirty-three": 133,
   "hundred-and-thirty-four": 134,
   "hundred-and-thirty-five": 135,
+  "hundred-and-thirty-six": 136,
   "hundred-and-ten": 110,
   "thirty-seven": 37,
   "twenty-four": 24, "twenty-five": 25, "twenty-six": 26,
