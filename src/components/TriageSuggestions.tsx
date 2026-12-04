@@ -22,11 +22,19 @@ import { assist, useAssistAvailable, useVisionOn, type AssistImage } from "@/lib
 import { entity as entityOf } from "@/lib/programme";
 import { fullPhotoBlob } from "@/lib/recordimage";
 import { checkRefOf } from "@/lib/reportText";
-import { buildTriageContext, parseTriage, patchFor, wordingPatch, type TriageSuggestion } from "@/lib/triageSuggest";
+import { loadReference } from "@/lib/reference";
+import { buildTriageContext, parseTriage, patchFor, standardsAgreement, wordingPatch, type StandardsVerdict, type TriageSuggestion } from "@/lib/triageSuggest";
 import { basicTidy, wordDiff } from "@/lib/wordDiff";
 import { Pill } from "@/components/ui/primitives";
 import { IconSpark } from "@/components/ui/icons";
 import type { Check, Finding, Response } from "@/lib/types";
+
+const STANDARDS_LABEL: Record<StandardsVerdict, string> = {
+  "non-compliance": "Non-compliance",
+  observation: "Observation",
+  compliant: "Compliant (moves to internal notes, leaves the report)",
+  "cannot-judge": "Cannot judge from what is held",
+};
 
 interface Proposal {
   state: "loading" | "proposed" | "applied" | "error";
@@ -110,18 +118,20 @@ export default function BulkTriageSuggest({
       try {
         const check = f.checkId ? checksById.get(f.checkId) : undefined;
         const resp = f.checkId ? responses[f.checkId] : undefined;
-        const { context, shortlist } = buildTriageContext({
+        const reference = check ? (await loadReference().catch(() => ({} as Record<string, never>)))[check.id] : undefined;
+        const { context, shortlist, sources } = buildTriageContext({
           airport: entityOf(entityCode).name,
           finding: f,
           check,
           allChecks: check ? undefined : allChecks,
           deskNote: f.originVisit === visitId ? resp?.observation : undefined,
+          reference,
           photoCaptions: f.attachments.filter((a) => a.kind === "photo" && a.caption?.trim()).map((a) => a.caption!.trim()),
           transcripts: f.attachments.filter((a) => a.kind === "voice" && a.transcript?.trim()).map((a) => a.transcript!.trim()),
         });
         const images = vision ? await photoImages(f, entityCode, visitId) : [];
         const raw = await assist("triage", context, images);
-        const suggestion = parseTriage(raw, shortlist, original(f));
+        const suggestion = parseTriage(raw, shortlist, original(f), sources);
         setProposals((p) => ({ ...p, [f.id]: { state: "proposed", suggestion, shortlist } }));
       } catch (e) {
         setProposals((p) => ({
@@ -387,6 +397,36 @@ export default function BulkTriageSuggest({
                             empty={s.finding.kind === "restates-check" ? "Nothing observed yet, so no type to suggest." : "Not enough in the notes to judge."}
                             items={s.findingType ? [{ text: s.findingType.value === "observation" ? "Observation" : "Non-compliance", reason: s.findingType.reason, conf: s.findingType.confidence }] : []}
                             onApply={s.findingType ? () => apply(f, { findingType: s.findingType!.value }, false) : undefined}
+                          />
+                          {/* POLICY & ICAO CHECK: a second opinion, never applied by Accept all */}
+                          <FieldRow
+                            label="Policy & ICAO"
+                            now={STANDARDS_LABEL[(f.findingType === "observation" ? "observation" : f.findingType === "compliant" ? "compliant" : "non-compliance") as StandardsVerdict]}
+                            empty={f.checkId ? "No cited policy or ICAO provision settles this from the notes." : "Link this finding to an audit check first: the policies and ICAO it is judged against come from the check."}
+                            items={
+                              s.standardsCheck && s.standardsCheck.verdict !== "cannot-judge"
+                                ? [
+                                    {
+                                      text: STANDARDS_LABEL[s.standardsCheck.verdict],
+                                      reason: [
+                                        s.standardsCheck.reason,
+                                        `Held against: ${s.standardsCheck.sources.map((x) => `${x.label.slice(0, 110)}${x.label.length > 110 ? "…" : ""}`).join(" · ")}.`,
+                                        standardsAgreement(s, f) === "differs" ? "Reads differently from the Type suggestion above: decide which stands." : "",
+                                        s.standardsCheck.icaoUnverified ? "ICAO applies but its clause text is not held here: confirm the clause before quoting it in the report." : "",
+                                        s.standardsCheck.gap,
+                                      ].filter(Boolean).join(" "),
+                                      conf: s.standardsCheck.confidence,
+                                    },
+                                  ]
+                                : s.standardsCheck?.gap
+                                  ? [{ text: STANDARDS_LABEL["cannot-judge"], reason: [s.standardsCheck.reason, s.standardsCheck.gap].filter(Boolean).join(" "), conf: "low" as const }]
+                                  : []
+                            }
+                            onApply={
+                              s.standardsCheck && s.standardsCheck.verdict !== "cannot-judge"
+                                ? () => apply(f, { findingType: s.standardsCheck!.verdict as "non-compliance" | "observation" | "compliant" }, false)
+                                : undefined
+                            }
                           />
                           {/* CHECK LINK */}
                           {!f.checkId && (

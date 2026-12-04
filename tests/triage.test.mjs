@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildTriageContext, parseTriage, patchFor, shortlistChecks, titleFollowsWording, wordingPatch } from "../src/lib/triageSuggest.ts";
+import { buildTriageContext, parseStandards, parseTriage, patchFor, shortlistChecks, standardsAgreement, standardsFor, titleFollowsWording, wordingPatch } from "../src/lib/triageSuggest.ts";
 
 let failures = 0;
 const check = (name, ok) => {
@@ -105,5 +105,35 @@ check("Accept all replaces the old heading with the cleaned wording", patchFor(p
 check("the prompt asks for two or three ranked root-cause options with low confidence where the text does not settle it, plus the question", /Offer the reviewer OPTIONS/.test(prompts) && /two or three categories/.test(prompts) && /rootCauseQuestion/.test(prompts));
 check("each root-cause and impact option is a tappable tag with its own Add, and shows Added once held", /onApplyItem=\{\(c\) => apply\(f, \{ rootCauseCategories/.test(ui) && /onApplyItem=\{\(a\) => apply\(f, \{ impactAreas/.test(ui) && /Added/.test(ui));
 check("every wording path updates the heading, in the table cleanup and in the single-finding panel", /wordingPatch\(f, text\)/.test(ui) && /wordingPatch\(f, suggested\.trim\(\)\)/.test(ui) && /wordingPatch\(finding,/.test(fs.readFileSync(path.join(here, "..", "src", "components", "ReviewRiskPanel.tsx"), "utf8")));
+
+/* ---- POLICY & ICAO CHECK (job 7): a second opinion held against what the register cites ---- */
+const STD_CHECK = {
+  ...mkCheck("KSIA-CIV-013", "Civil", "Fencing", "Perimeter fencing shall be intact and free of corrosion", "Is the fence intact?"),
+  target: "No breach larger than 150 mm",
+  basis: "1. ICAO Annex 14 Vol I, Aerodrome Security 2. OHS Act 85 of 1993, GMR 2",
+  basisConfidence: "medium", basisNote: "Cited at document level.",
+  acsaRequirement: "Fence shall be maintained intact", acsaThreshold: "", acsaConflict: "",
+  acsaDocs: [{ doc: "D090MAN", clause: "4.2", title: "Maintenance manual" }], complianceTest: null,
+};
+const REF = { specs: [{ text: "Gaps under the fence shall not exceed 150 mm", source: "S010 002M" }] };
+const std = standardsFor(STD_CHECK, REF);
+const ctx = buildTriageContext({ airport: "X", finding: F({ description: "Fence leaning", checkId: STD_CHECK.id }), check: STD_CHECK, reference: REF, photoCaptions: [], transcripts: [] });
+check("a linked check's cited policies, ICAO and statute are numbered S1, S2… in the context, each once", std.sources.length >= 6 && std.sources[0].id === "S1" && new Set(std.sources.map((x) => x.id)).size === std.sources.length && /\[S1\] Audit check requirement/.test(ctx.context) && ctx.sources.length === std.sources.length);
+check("ICAO is marked as named only, never quoted, and the source kinds are right", std.sources.some((x) => x.kind === "icao" && /Annex 14/.test(x.label)) && std.sources.some((x) => x.kind === "statute" && /OHS Act/.test(x.label)) && std.sources.some((x) => x.kind === "acsa" && /D090MAN cl\. 4\.2/.test(x.label)) && std.sources.some((x) => /150 mm/.test(x.label) && x.kind === "acsa") && /ICAO's own text is not held/.test(ctx.context));
+check("a firm-citation caveat and the register note reach the model", /Citation firmness: medium/.test(ctx.context) && /Cited at document level/.test(ctx.context));
+check("an unlinked finding is told there is no standards context, and gets no sources", unlinked.sources.length === 0 && /STANDARDS AND POLICY: none supplied/.test(unlinked.context));
+check("with no ICAO line in the basis, the reference's ICAO citations are used instead", standardsFor({ ...STD_CHECK, basis: "1. SANS 10142" }, { icao: { status: "cited", items: ["ICAO Doc 9137 Part 9"] } }).sources.some((x) => x.kind === "icao" && /9137/.test(x.label)));
+const withStd = (o) => JSON.stringify({ ...JSON.parse(good), standardsCheck: o });
+const pS = (o, src = std.sources) => parseTriage(withStd(o), sl, "x", src).standardsCheck;
+check("a verdict with real source ids is kept, with those sources attached", pS({ verdict: "non-compliance", sources: ["S1", "S3"], reason: "Fence leans into the walkway", gap: "", confidence: "medium" }).verdict === "non-compliance" && pS({ verdict: "non-compliance", sources: ["S1", "S3"], reason: "r", gap: "", confidence: "medium" }).sources.map((x) => x.id).join() === "S1,S3");
+check("a source id the model invented is dropped, and a verdict left with none becomes cannot-judge, not a guess", pS({ verdict: "non-compliance", sources: ["S99"], reason: "r", gap: "", confidence: "high" }).verdict === "cannot-judge" && pS({ verdict: "non-compliance", sources: ["S99"], reason: "r", gap: "", confidence: "high" }).confidence === "low" && pS({ verdict: "compliant", sources: [], reason: "r", gap: "", confidence: "high" }).verdict === "cannot-judge");
+check("citing an ICAO source marks the result unverified; citing only ACSA or the check does not", pS({ verdict: "non-compliance", sources: [std.sources.find((x) => x.kind === "icao").id], reason: "r", gap: "", confidence: "medium" }).icaoUnverified === true && pS({ verdict: "non-compliance", sources: ["S1"], reason: "r", gap: "", confidence: "medium" }).icaoUnverified === false);
+check("a verdict outside the four values is dropped, a missing block is null, and a restated check gets none", pS({ verdict: "needs-evidence", sources: ["S1"] }) === null && parseTriage(good, sl, "x", std.sources).standardsCheck === null && parseTriage(withStd({ verdict: "observation", sources: ["S1"], reason: "r", gap: "", confidence: "low" }).replace('"kind":"observed"', '"kind":"restates-check"'), sl, "x", std.sources).standardsCheck === null);
+check("cannot-judge is kept with its gap and carries no sources", (() => { const r = pS({ verdict: "cannot-judge", sources: ["S1"], reason: "No limit stated", gap: "Extent not recorded", confidence: "high" }); return r.verdict === "cannot-judge" && r.gap === "Extent not recorded" && r.sources.length === 0; })());
+const sugg = (ft, sv) => ({ findingType: ft ? { value: ft } : null, standardsCheck: sv ? { verdict: sv } : null });
+check("agreement: same reading agrees, a different one differs, cannot-judge says nothing, and it falls back to the recorded type", standardsAgreement(sugg("observation", "observation"), F()) === "agrees" && standardsAgreement(sugg("observation", "non-compliance"), F()) === "differs" && standardsAgreement(sugg(null, "cannot-judge"), F()) === "none" && standardsAgreement(sugg(null, "non-compliance"), F({ findingType: "non-compliance" })) === "agrees" && standardsAgreement(sugg(null, "observation"), F({ findingType: "non-compliance" })) === "differs");
+check("Accept all never applies the standards verdict: it is a second opinion the reviewer applies row by row", (() => { const s = parseTriage(withStd({ verdict: "compliant", sources: ["S1"], reason: "r", gap: "", confidence: "high" }), sl, "x", std.sources); return patchFor(s, F({ description: "x", findingType: undefined }), { onlyConfident: true }).findingType === undefined; })());
+check("the prompt adds job 7: numbered sources only, no ICAO clause from memory, cannot-judge preferred to a guess, and the schema carries standardsCheck", /Do seven jobs/.test(prompts) && /POLICY AND ICAO CHECK \("standardsCheck"\)/.test(prompts) && /never quote, paraphrase or number a clause/.test(prompts) && /Prefer "cannot-judge" to a guess/.test(prompts) && /"standardsCheck":\{"verdict"/.test(prompts));
+check("the review card has a Policy & ICAO row with its own Apply, flags an ICAO clause to confirm, warns that Compliant leaves the report, and the run loads the check's reference notes", /label="Policy & ICAO"/.test(ui) && /confirm the clause before quoting/.test(ui) && /leaves the report/.test(ui) && /loadReference\(\)/.test(ui) && /parseTriage\(raw, shortlist, original\(f\), sources\)/.test(ui));
 console.log(failures === 0 ? "\nAI TRIAGE OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
