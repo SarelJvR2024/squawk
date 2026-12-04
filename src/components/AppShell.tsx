@@ -25,6 +25,7 @@ import { useAssistAvailable, useTranscribeAvailable } from "@/lib/assist";
 import { portalIdFor } from "@/lib/sites";
 import { requestPersistentStorage } from "@/lib/media";
 import { usePhotoSync } from "@/lib/sync";
+import { useRefNumbers } from "@/lib/useRefNumbers";
 import { useSignatureSync } from "@/lib/signatureSync";
 import { useShared } from "@/lib/shared";
 import ExportPanel from "@/components/ExportPanel";
@@ -424,6 +425,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
      and keeps going while they capture. */
   const sync = usePhotoSync();
   const sigSync = useSignatureSync();
+  /* Report reference numbers (ORT-CIV-F-012) for every reportable item. */
+  useRefNumbers();
 
   /* "ADD A REFRESH BUTTON SO I CAN MAKE SURE I GET THE LATEST VERSION" —
    *  Sarel, after not seeing a shipped change on his phone. This is a

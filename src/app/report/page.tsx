@@ -20,6 +20,8 @@ import { useOutstanding } from "@/lib/carryforward";
 import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from "@/components/ReviewRiskReport";
 import { downloadReportPdf } from "@/lib/reportPdf";
 import { localDate } from "@/lib/attendance";
+import { findingRef } from "@/lib/refNumbers";
+import { useRefNumbers } from "@/lib/useRefNumbers";
 
 function ReportInner() {
   const searchParams = useSearchParams();
@@ -35,6 +37,9 @@ function ReportInner() {
      component's own note on the hydration race. This page has no shell to
      borrow it from. */
   const hydrated = useStore((s) => s.hydrated);
+  /* This page has no shell, so it hands out report refs itself. */
+  useRefNumbers();
+  const everyFinding = useStore((s) => s.findings);
   const entityCode = useEntityCode();
   const visitId = useStore((s) => s.visit);
   const auditor = useStore((s) => s.auditor);
@@ -67,6 +72,7 @@ function ReportInner() {
           ].filter((t) => t && t.trim());
           return {
             key: o.key,
+            ref: o.source === "carried" ? findingRef(everyFinding.find((x) => x.id === o.key) ?? { entity: "", discipline: "", findingType: undefined, refNo: undefined }) : o.key,
             discipline: o.discipline,
             system: o.system,
             raisedAt: o.originLabel,
@@ -76,7 +82,7 @@ function ReportInner() {
             comments: notes,
           };
         }),
-    [outstanding, verifications, discipline, wholeAirport]
+    [outstanding, verifications, discipline, wholeAirport, everyFinding]
   );
 
   if (!hydrated) {

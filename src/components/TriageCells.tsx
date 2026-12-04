@@ -22,6 +22,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FINDING_TYPE_LABEL, TIMELINES, priorityFor } from "@/lib/reviewRisk";
+import { ROW_COMPLIANCE_LABEL, type RowCompliance } from "@/lib/triageCombine";
 import { LIKELIHOODS, SEVERITIES, sevLetter, likeNumber } from "@/lib/risk";
 import type { Finding, Likelihood, Severity } from "@/lib/types";
 
@@ -89,9 +90,33 @@ const TYPE_STYLE: Record<FindingType, { cls: string; icon: string; short: string
   compliant: { cls: "bg-green-50 text-green-700 border-green-200", icon: "\u{1F7E2}", short: "Compliant" },
 };
 
-/** The active type as one pill; click for a menu to change it. */
-export function TypePill({ type, label, onChange }: { type: FindingType; label: string; onChange: (t: FindingType) => void }) {
-  const s = TYPE_STYLE[type];
+/** What the row's OWN type counts as in the chips and the compliance filter. */
+const OWN_COUNT: Record<FindingType, RowCompliance> = {
+  "non-compliance": "non-compliant",
+  observation: "observation",
+  "needs-evidence": "evidence",
+  compliant: "compliant",
+};
+const COUNTED_STYLE: Record<RowCompliance, { cls: string; icon: string }> = {
+  "non-compliant": { cls: TYPE_STYLE["non-compliance"].cls, icon: TYPE_STYLE["non-compliance"].icon },
+  observation: { cls: TYPE_STYLE.observation.cls, icon: TYPE_STYLE.observation.icon },
+  evidence: { cls: TYPE_STYLE["needs-evidence"].cls, icon: TYPE_STYLE["needs-evidence"].icon },
+  compliant: { cls: TYPE_STYLE.compliant.cls, icon: TYPE_STYLE.compliant.icon },
+  na: { cls: "bg-gray-50 text-gray-600 border-gray-200", icon: "\u26AA" },
+  notset: { cls: "bg-gray-50 text-gray-600 border-gray-200", icon: "\u26AA" },
+};
+
+/** The active type as one pill; click for a menu to change it.
+ *
+ *  `counted` is what the chips and the Compliance filter count this row as.
+ *  A pulled-in note is recorded as Compliant but counted by its audit check's
+ *  verdict, so under the Non-compliant filter it showed a green "Compliant"
+ *  pill (Sarel, 4 Dec 2026: "filter does not work, it bring up compliant").
+ *  When the two differ the pill shows the counted word, so the pill and the
+ *  filter always agree; the menu still edits the row's real type. */
+export function TypePill({ type, label, onChange, counted }: { type: FindingType; label: string; onChange: (t: FindingType) => void; counted?: RowCompliance }) {
+  const differs = !!counted && counted !== OWN_COUNT[type];
+  const s = differs ? { ...COUNTED_STYLE[counted!], short: ROW_COMPLIANCE_LABEL[counted!] } : TYPE_STYLE[type];
   return (
     <Menu
       label={label}
@@ -104,6 +129,8 @@ export function TypePill({ type, label, onChange }: { type: FindingType; label: 
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={`${label}: ${s.short}. Change type`}
+          title={differs ? `Counted as ${s.short} because its audit check is marked that way. Recorded as ${FINDING_TYPE_LABEL[type]}.` : undefined}
+          data-counted-as={differs ? counted : undefined}
           className={`inline-flex h-[24px] items-center gap-[4px] whitespace-nowrap rounded-full border px-[8px] text-[11px] font-semibold ${s.cls}`}
         >
           <span aria-hidden="true">{s.icon}</span>

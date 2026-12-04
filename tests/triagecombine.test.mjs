@@ -180,5 +180,8 @@ check("combineByCheck lands every new row and plain update in ONE set() (75 sets
 check("the device write keeps one write in flight and only the latest value waiting", /pendingWrite\.set\(name, value\)[\s\S]{0,400}while \(pendingWrite\.has\(name\)\)/.test(store));
 check("a Triage pass applies its merges on a local copy, not one store write per merge (364 full-store writes froze O.R. Tambo for 40 s)", (() => { const m = store.match(/combineByCheck: \(plans\) => \{[\s\S]*?return undo;\s*\},/); return !!m && !/mergeFindings\(/.test(m[0]) && /mergeInto\(work, p\.keep/.test(m[0]); })());
 
+check("the Type pill shows what the chips and the Compliance filter count the row as: a Compliant note whose audit check is Non-compliant reads Non-compliant, not a green Compliant (Sarel, 4 Dec 2026)", /counted=\{rowCompliance\(f\)\}/.test(table) && /counted !== OWN_COUNT\[type\]/.test(cells) && /short: ROW_COMPLIANCE_LABEL\[counted!\]/.test(cells) && rowCompliance({ findingType: "compliant", checkState: "nc" }) === "non-compliant" && rowCompliance({ findingType: "compliant", checkState: "discussed" }) === "compliant");
+check("the pill's menu still edits the row's real type, and a pill that differs says why on hover", /aria-checked=\{t === type\}/.test(cells) && /Counted as \$\{s\.short\} because its audit check is marked that way/.test(cells) && /onChange=\{\(t\) => onChange\(f\.id, \{ findingType: t \}\)\}/.test(table));
+
 console.log(failures === 0 ? "\nTRIAGE COMBINE OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
 process.exit(failures === 0 ? 0 : 1);
