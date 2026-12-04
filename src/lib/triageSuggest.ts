@@ -34,7 +34,7 @@ export interface TriageSuggestion {
   finding: {
     text: string;
     changed: boolean;
-    kind: "observed" | "restates-check" | "too-sparse";
+    kind: "observed" | "restates-check" | "confirmation" | "too-sparse";
     basis: string;
     extracted: { cause: string; recommendation: string };
     needsAuditor: string[];
@@ -285,7 +285,7 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
   }
   const fd = j.finding as Record<string, unknown>;
   const text = str(fd.text) || original;
-  const kind = fd.kind === "restates-check" || fd.kind === "too-sparse" ? fd.kind : "observed";
+  const kind = fd.kind === "restates-check" || fd.kind === "confirmation" || fd.kind === "too-sparse" ? fd.kind : "observed";
   const ex = (fd.extracted ?? {}) as Record<string, unknown>;
 
   const rootCauses = (Array.isArray(j.rootCauses) ? j.rootCauses : [])
@@ -307,10 +307,15 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
      model: for an observed condition a model saying "compliant" is dropped,
      because applying it would take a real finding out of the report. */
   const findingType =
-    kind === "restates-check"
+    kind === "restates-check" || kind === "confirmation"
       ? {
           value: "compliant" as const,
-          reason: ft && str(ft.value) === "compliant" && str(ft.reason) ? str(ft.reason) : "The note repeats the audit check without recording a departure from it, so the check was most likely met.",
+          reason:
+            ft && str(ft.value) === "compliant" && str(ft.reason)
+              ? str(ft.reason)
+              : kind === "confirmation"
+                ? "The note records a discussion or confirmation that the right thing is in place, with no departure from the requirement."
+                : "The note repeats the audit check without recording a departure from it, so the check was most likely met.",
           confidence: ft && str(ft.value) === "compliant" ? (conf(ft.confidence) === "low" ? "medium" : conf(ft.confidence)) : ("medium" as Confidence),
         }
       : ft && (str(ft.value) === "non-compliance" || str(ft.value) === "observation")
@@ -320,7 +325,7 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
   const linkId = cl ? str(cl.id) : "";
   const checkLink = linkId && shortlist.some((c) => c.id === linkId) ? { id: linkId, reason: str(cl?.reason), confidence: conf(cl?.confidence) } : null;
 
-  const standardsCheck = kind === "restates-check" ? null : parseStandards(j.standardsCheck, supplied);
+  const standardsCheck = kind === "restates-check" || kind === "confirmation" ? null : parseStandards(j.standardsCheck, supplied);
 
   return {
     finding: {
@@ -410,7 +415,7 @@ export function wordingPatch(f: Pick<Finding, "title" | "description">, text: st
 export function patchFor(s: TriageSuggestion, f: Finding, opts: { onlyConfident: boolean }): Partial<Finding> {
   const ok = (c: Confidence) => !opts.onlyConfident || c !== "low";
   const patch: Partial<Finding> = {};
-  if (s.finding.changed && s.finding.kind !== "restates-check") {
+  if (s.finding.changed && s.finding.kind !== "restates-check" && s.finding.kind !== "confirmation") {
     patch.description = s.finding.text;
     patch.title = s.finding.text;
   }
