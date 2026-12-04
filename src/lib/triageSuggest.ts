@@ -24,6 +24,8 @@
 
 import { IMPACT_AREAS, ROOT_CAUSES, TIMELINES } from "./riskVocab";
 import { checkRefOf, cleanSpeech } from "./reportText";
+import { basisItems } from "./standards";
+import type { CheckReference } from "./reference";
 import type { Check, Finding } from "./types";
 
 export type Confidence = "high" | "medium" | "low";
@@ -44,7 +46,33 @@ export interface TriageSuggestion {
   /** Whether this is a departure from a requirement (non-compliance) or a noted condition (observation). */
   findingType: { value: "non-compliance" | "observation"; reason: string; confidence: Confidence } | null;
   checkLink: { id: string; reason: string; confidence: Confidence } | null;
+  /** The second opinion: the finding held against the policies, ICAO and
+   *  statute the register cites for its check. Separate from `findingType`
+   *  on purpose, so a reviewer sees two readings and any disagreement. */
+  standardsCheck: StandardsCheck | null;
   photoNotes: string;
+}
+
+export type StandardsVerdict = "non-compliance" | "observation" | "compliant" | "cannot-judge";
+
+/** One provision the model was allowed to cite, numbered S1, S2… in its context. */
+export interface StandardSource {
+  id: string;
+  kind: "check" | "acsa" | "icao" | "statute";
+  label: string;
+}
+
+export interface StandardsCheck {
+  verdict: StandardsVerdict;
+  reason: string;
+  /** What is missing, or must be confirmed before this is quoted. */
+  gap: string;
+  confidence: Confidence;
+  /** Only sources that were actually supplied; the rest are dropped by the parser. */
+  sources: StandardSource[];
+  /** True whenever an ICAO source is cited: the app holds ICAO's document
+   *  names, never its text, so the clause is for the reviewer to confirm. */
+  icaoUnverified: boolean;
 }
 
 /* ------------------------------------------------------- shortlist */
@@ -96,6 +124,8 @@ export interface TriageInput {
   allChecks?: Check[];
   /** What the check's own desk observation says, when this visit recorded one. */
   deskNote?: string;
+  /** The register's per-check reference notes (ICAO citations, spec extracts). */
+  reference?: CheckReference;
   /** Photograph captions and voice-note transcripts, already gathered. */
   photoCaptions: string[];
   transcripts: string[];
@@ -103,7 +133,47 @@ export interface TriageInput {
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
-export function buildTriageContext(i: TriageInput): { context: string; shortlist: Check[] } {
+/** The provisions a finding can be held against, numbered so the model cites
+ *  "S2" rather than typing a clause, and so the parser can refuse any id that
+ *  was not on the list. Everything here is text the register already carries:
+ *  nothing is added, and ICAO appears by document name only (its text is
+ *  licensed and not held). */
+export function standardsFor(check: Check, reference?: CheckReference): { lines: string[]; sources: StandardSource[] } {
+  const sources: StandardSource[] = [];
+  const lines: string[] = [];
+  const add = (kind: StandardSource["kind"], label: string, extra = "") => {
+    const id = `S${sources.length + 1}`;
+    sources.push({ id, kind, label });
+    lines.push(`  [${id}] ${label}${extra}`);
+  };
+  add("check", `Audit check requirement: ${clip(check.requirement, 400)}`);
+  if (check.target) add("check", `Audit check target / threshold: ${clip(check.target, 240)}`);
+  if (check.complianceTest) add("check", `What makes this check compliant: ${clip(check.complianceTest, 300)}`);
+  if (check.acsaRequirement) add("acsa", `ACSA requirement: ${clip(check.acsaRequirement, 400)}`);
+  if (check.acsaThreshold) add("acsa", `ACSA threshold: ${clip(check.acsaThreshold, 240)}`);
+  for (const d of check.acsaDocs ?? []) {
+    if (d.doc) add("acsa", `ACSA document ${d.doc}${d.clause ? ` cl. ${d.clause}` : ""}${d.title ? ` (${d.title})` : ""}`);
+  }
+  for (const sp of reference?.specs ?? []) {
+    add("acsa", `Specified limit: ${clip(sp.text, 260)}${sp.source ? ` (${sp.source})` : ""}`);
+    if (sources.length >= 14) break;
+  }
+  for (const b of basisItems(check.basis)) {
+    add(b.icao ? "icao" : "statute", clip(b.text, 240), b.icao ? " (named only; ICAO's own text is not held)" : "");
+  }
+  if (!basisItems(check.basis).some((b) => b.icao)) {
+    for (const t of reference?.icao?.items ?? []) add("icao", clip(t, 200), " (named only; ICAO's own text is not held)");
+  }
+  const head = ["STANDARDS AND POLICY THIS CHECK IS JUDGED AGAINST (the only provisions you may cite, by id):"];
+  if (check.basisConfidence && check.basisConfidence !== "high") {
+    head.push(`  Citation firmness: ${check.basisConfidence}; clauses are cited at document level, not confirmed.`);
+  }
+  if (check.basisNote) head.push(`  Register note: ${clip(check.basisNote, 300)}`);
+  if (check.acsaConflict) head.push(`  Contradiction already identified in ACSA's own wording: ${clip(check.acsaConflict, 300)}`);
+  return { lines: [...head, ...lines], sources };
+}
+
+export function buildTriageContext(i: TriageInput): { context: string; shortlist: Check[]; sources: StandardSource[] } {
   const f = i.finding;
   const raw = [f.title, f.description].map((x) => (x ?? "").trim()).filter(Boolean);
   // title and description are often the same words; say them once.
@@ -118,6 +188,7 @@ export function buildTriageContext(i: TriageInput): { context: string; shortlist
   ];
 
   let shortlist: Check[] = [];
+  let sources: StandardSource[] = [];
   if (i.check) {
     const c = i.check;
     lines.push(`LINKED AUDIT CHECK ${checkRefOf(c.id)}`);
@@ -127,14 +198,19 @@ export function buildTriageContext(i: TriageInput): { context: string; shortlist
     if (c.evidenceExpected) lines.push(`  Evidence expected: ${clip(c.evidenceExpected, 300)}`);
     if (i.deskNote?.trim()) lines.push(`  Desk note recorded for this check: ${clip(i.deskNote.trim(), 500)}`);
     lines.push("");
+    const st = standardsFor(c, i.reference);
+    sources = st.sources;
+    lines.push(...st.lines, "");
   } else if (i.allChecks?.length) {
     shortlist = shortlistChecks(f, i.allChecks);
+    lines.push("STANDARDS AND POLICY: none supplied, because the finding is not linked to a check. Set standardsCheck to cannot-judge and say so.", "");
     lines.push("NOT LINKED TO AN AUDIT CHECK. Shortlist of checks it might belong to (choose one id, or null):");
     for (const c of shortlist) {
       lines.push(`  - id ${c.id} · ${c.system || "no system"} · ${clip(c.question || c.requirement, 220)}`);
     }
     lines.push("");
   } else {
+    lines.push("STANDARDS AND POLICY: none supplied, because the finding is not linked to a check. Set standardsCheck to cannot-judge and say so.", "");
     lines.push("NOT LINKED TO AN AUDIT CHECK, and no shortlist is available. Leave checkLink null.", "");
   }
 
@@ -154,7 +230,7 @@ export function buildTriageContext(i: TriageInput): { context: string; shortlist
   lines.push(`  Timeline: ${f.timeline || "not set"}`);
   if (f.safetyTag) lines.push("  Tagged by the auditor: Immediate Safety Concern");
   if (f.critical) lines.push("  Tagged by the auditor: Immediate Critical Item");
-  return { context: lines.join("\n"), shortlist };
+  return { context: lines.join("\n"), shortlist, sources };
 }
 
 /* ---------------------------------------------------------- parser */
@@ -183,7 +259,7 @@ const conf = (v: unknown): Confidence => (v === "high" || v === "medium" || v ==
 /** Validates the model's answer. Throws a sentence a person can read when the
  *  answer is unusable; drops (never applies) any individual suggestion that
  *  falls outside the app's vocabularies. */
-export function parseTriage(raw: string, shortlist: Check[], original: string): TriageSuggestion {
+export function parseTriage(raw: string, shortlist: Check[], original: string, supplied: StandardSource[] = []): TriageSuggestion {
   const j = json(raw) as Record<string, unknown> | null;
   if (!j || typeof j !== "object" || !j.finding || typeof j.finding !== "object") {
     throw new Error("The assistant did not answer in the expected shape.");
@@ -214,6 +290,8 @@ export function parseTriage(raw: string, shortlist: Check[], original: string): 
   const linkId = cl ? str(cl.id) : "";
   const checkLink = linkId && shortlist.some((c) => c.id === linkId) ? { id: linkId, reason: str(cl?.reason), confidence: conf(cl?.confidence) } : null;
 
+  const standardsCheck = kind === "restates-check" ? null : parseStandards(j.standardsCheck, supplied);
+
   return {
     finding: {
       text,
@@ -230,8 +308,44 @@ export function parseTriage(raw: string, shortlist: Check[], original: string): 
     timeline,
     findingType,
     checkLink,
+    standardsCheck,
     photoNotes: str(j.photoNotes),
   };
+}
+
+/** The standards check, validated. A verdict needs a provision behind it: ids
+ *  the model invented are dropped, and a verdict left with none becomes
+ *  "cannot-judge". Any ICAO source marks the result as unverified, because the
+ *  app never holds ICAO's text. */
+export function parseStandards(raw: unknown, supplied: StandardSource[]): StandardsCheck | null {
+  const sc = (raw ?? null) as Record<string, unknown> | null;
+  if (!sc || typeof sc !== "object") return null;
+  const v = str(sc.verdict);
+  const wanted = v === "non-compliance" || v === "observation" || v === "compliant" || v === "cannot-judge" ? (v as StandardsVerdict) : null;
+  if (!wanted) return null;
+  const ids = new Set((Array.isArray(sc.sources) ? sc.sources : []).map(str));
+  const sources = supplied.filter((x) => ids.has(x.id));
+  const grounded = wanted === "cannot-judge" || sources.length > 0;
+  const verdict: StandardsVerdict = grounded ? wanted : "cannot-judge";
+  return {
+    verdict,
+    reason: grounded ? str(sc.reason) : "No provision from the register supports a verdict on this finding.",
+    gap: str(sc.gap),
+    confidence: grounded ? conf(sc.confidence) : "low",
+    sources: verdict === "cannot-judge" ? [] : sources,
+    icaoUnverified: verdict !== "cannot-judge" && sources.some((x) => x.kind === "icao"),
+  };
+}
+
+/** How the second opinion sits against what the finding is recorded as. */
+export function standardsAgreement(
+  s: Pick<TriageSuggestion, "findingType" | "standardsCheck">,
+  f: Pick<Finding, "findingType">
+): "none" | "agrees" | "differs" {
+  const sc = s.standardsCheck;
+  if (!sc || sc.verdict === "cannot-judge") return "none";
+  const other = s.findingType?.value ?? (f.findingType === "observation" ? "observation" : f.findingType === "compliant" ? "compliant" : "non-compliance");
+  return other === sc.verdict ? "agrees" : "differs";
 }
 
 /** What Accept applies without a second look: the wording, and every other

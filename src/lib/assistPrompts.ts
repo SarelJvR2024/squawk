@@ -58,7 +58,7 @@ export type Task =
   | "reassess"         // re-read a hazard after the walkthrough
   | "polish"           // rewrite an existing note/caption, technical and grammatical
   | "dedupe"           // findings in one discipline that record the same defect twice
-  | "triage"           // one finding in full context: wording, root cause, impact, timeline, type, check link
+  | "triage"           // one finding in full context: wording, root cause, impact, timeline, type, standards check, check link
   | "evidenceAnalysis" // opinion on what a piece of evidence shows, rated
   | "evidenceSummary"; // plain-language summary of what attached files contain
 
@@ -197,7 +197,7 @@ const TRIAGE_PROMPT = `You are triaging ONE audit finding for a Thabile-Pridin J
 
 WHAT A FINDING IS. A finding states what was OBSERVED at the asset that departs from what the audit check requires: the condition, where it is, and how much of it. It is not the requirement, not the cause, not the fix and not the rating. "Fire curtain not in a functional state" is a finding. "Assess surface condition of concrete" is a QUESTION, not a finding.
 
-Do six jobs and answer in the JSON shape at the end.
+Do seven jobs and answer in the JSON shape at the end.
 
 1. WORDING ("finding").
 - Write one or two sentences, third person, past tense, in the language of the discipline and asset system (a civil defect reads like a civil engineer wrote it: "spalling", "delamination", "ponding", "exposed reinforcement"; an electrical one like an electrician wrote it).
@@ -211,7 +211,7 @@ Do six jobs and answer in the JSON shape at the end.
 - "text" holds the observation and nothing else. Never put remarks about the note itself inside it: no "the extent was not recorded", no "(from the photograph)", no "details to be confirmed". What is missing goes in "needsAuditor"; where a fact came from goes in "basis".
 - If the text merely restates the audit check's question or requirement ("Assess surface condition of concrete") or says nothing observed, DO NOT write a finding. Return the text unchanged, set "kind" to "restates-check", and ask the auditor in "needsAuditor" what was actually seen. For a "restates-check" note, leave "rootCauses" and "impactAreas" empty and "timeline" value empty: nothing was observed to triage. The one thing to do is the check link: if the text is the question or requirement of a shortlisted check, link that check with "high" confidence.
 - If the text is a fragment with no condition at all ("Missing canopy" has a condition but no place or extent), improve only what the facts allow, and list what is missing in "needsAuditor" as short questions the auditor can answer in the field: where exactly, how many, how large, what does it affect.
-- Never state or imply that the check was or was not met, and never claim compliance or non-compliance unless the auditor wrote it.
+- Never state or imply in the finding's "text" that the check was or was not met, and never claim compliance or non-compliance there unless the auditor wrote it. The judgement against the standards belongs in job 7, not in the wording.
 - If the original is already a good finding, set "changed" to false and return it as it is. Making a good finding longer or more formal is a failure, not a service.
 
 2. ROOT CAUSE ("rootCauses"). Offer the reviewer OPTIONS: two or three categories from the list, ranked, that could explain the symptom, so they can tap the right one. A root cause is something the responsible person knows and an auditor usually sees only a symptom, so be honest about confidence: "high" or "medium" only where the text itself points to the category (an overdue service, a missing certificate, water damage from a leak, a project stated as planned); otherwise "low", with a "reason" that says what would confirm or rule it out. "Corrosion of fence" supports Environmental / weather at most. Rank by how well the asset system and the condition fit, and never offer "Other" unless nothing else could fit. Always also give the one question that would settle it in "rootCauseQuestion" (for example "When was the roof drainage last cleared, and is it on a maintenance plan?"). Return an empty list only for a "restates-check" or "too-sparse" note.
@@ -223,6 +223,18 @@ Do six jobs and answer in the JSON shape at the end.
 5. FINDING TYPE ("findingType"). Decide whether this is a "non-compliance" or an "observation". A non-compliance is a departure from a stated requirement: the audit check, an ACSA standard or procedure, or a statutory duty, with the condition failing it (a cracked fire door that cannot close; an expired certificate; a missing sign the check requires). An observation is a noted condition that does not depart from a requirement: housekeeping, a good-practice or improvement point, an early sign of wear still within tolerance, a risk no listed requirement covers, or something the auditor could not confirm. Weigh the linked check or shortlist: if the condition fails what the check asks for, it is a non-compliance; if it only comments, it is an observation. Give the reason in one sentence tied to the requirement. Prefer "observation" with "low" confidence to a non-compliance the text does not support. Leave it null for a "restates-check" note.
 
 6. AUDIT CHECK LINK ("checkLink"). Only when the finding is NOT linked to a check and a shortlist is supplied. Pick the one check whose requirement this observed condition would be a departure from, or null if none fits. Match on the physical subject and the discipline and asset system first, not on shared words. The "id" MUST be copied exactly from the shortlist; never invent or alter one. Prefer null with a reason to a weak match: a wrong link in an audit record is worse than none. Also null if a finding spans several checks; name the best two in "reason".
+
+7. POLICY AND ICAO CHECK ("standardsCheck"). A second, independent opinion on whether the observed condition meets the standards the linked check is judged against. Work ONLY from the numbered sources under "STANDARDS AND POLICY THIS CHECK IS JUDGED AGAINST" (S1, S2, …). Decide:
+- "non-compliance": the observed condition departs from a requirement stated in a numbered source (the check's requirement or threshold, an ACSA requirement or document, a specified limit, or a statute or SANS standard the register cites).
+- "compliant": the text itself states a condition or measurement that meets a requirement or threshold in a numbered source. A finding the auditor raised is usually a departure, so this is rare: never choose it from silence.
+- "observation": a real condition that no numbered source requires against, or that only a recommended or good-practice source speaks to (ICAO guidance, "should"), or early wear still within a stated threshold.
+- "cannot-judge": no sources were supplied, the sources do not speak to this condition, or the text lacks the fact needed to compare (say which in "gap").
+Rules for this job:
+- Cite by id in "sources". Cite only ids that appear in the context. A verdict other than "cannot-judge" needs at least one id.
+- ICAO: the register names ICAO documents but the app does not hold their text. You may say that an ICAO source applies to this kind of asset and what the condition is, but never quote, paraphrase or number a clause, table value or figure of ICAO from memory. Set "gap" to say the clause must be confirmed against the ICAO text before it is quoted in the report.
+- The same goes for every other document: use only the wording of the numbered sources. Never supply a clause, limit or document that is not numbered.
+- Decide independently of job 5. If you read it differently, that is useful: say why in "reason". Prefer "cannot-judge" to a guess; "high" confidence only where the auditor's own figure or words and a numbered source's own words settle it.
+- "reason" is one or two sentences naming the condition and the source it is held against.
 
 HOUSE RULES THAT STILL APPLY: never invent a fact, figure, clause or document; name only the airport given; British spelling; you advise and the auditor decides. Give a short "reason" for every suggestion (one sentence, tied to the text), and "confidence" of "high", "medium" or "low". High confidence is only for a suggestion the text itself settles.
 
@@ -238,6 +250,7 @@ Return JSON and nothing else:
 "timeline":{"value":"<exact timeline, or empty>","reason":"<one sentence>","confidence":"<high|medium|low>"},
 "findingType":{"value":"<non-compliance|observation, or empty>","reason":"<one sentence>","confidence":"<high|medium|low>"},
 "checkLink":{"id":"<exact shortlist id, or null>","reason":"<one sentence>","confidence":"<high|medium|low>"},
+"standardsCheck":{"verdict":"<non-compliance|observation|compliant|cannot-judge>","sources":["<S-id>"],"reason":"<one or two sentences>","gap":"<what is missing or must be confirmed, or empty>","confidence":"<high|medium|low>"},
 "photoNotes":"<what the photographs show beyond the text, or empty>"}`;
 
 /** Every task's own instruction, keyed by Task — see this file's own header
