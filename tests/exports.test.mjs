@@ -40,6 +40,7 @@ const check = (name, cond, detail = "") => {
 
 const ex = await import("../src/lib/exports.ts");
 const sp = await import("../src/lib/sharepoint.ts");
+const refNumbers = await import("../src/lib/refNumbers.ts");
 
 /** A cell by column HEADER, not position — so a column rename or reorder
  *  fails this test loudly instead of silently comparing against the wrong
@@ -1392,6 +1393,58 @@ check(
     });
     return cellOf(sheet, 0, "Findings behind it") === "" && cellOf(sheet, 0, "Findings") === 0;
   })()
+);
+
+/* ---- The report reference number (src/lib/refNumbers.ts), "ORT-CIV-F-012"
+   — found missing from the Findings and Evidence log sheets by the standing
+   sync-integrity review within hours of the field landing (PR #359): it
+   printed on the PDF report and the Triage table, but a reader
+   cross-referencing from the printed report to this workbook had no column
+   to find it by. Both sheets use the exact findingRef()/evidenceRef() the
+   UI itself calls, not a second hand-rolled format. --------------------- */
+
+check(
+  "the Findings sheet carries a finding's report reference, same function the UI renders",
+  (() => {
+    const f = FINDING_FOR_EXPORT({ entity: "FALE", discipline: "Electrical", refNo: 12 });
+    const sheet = ex.findingsSheet({ ...BASE, checks: [], responses: {}, findings: [f] });
+    return cellOf(sheet, 0, "Report ref") === refNumbers.findingRef(f);
+  })()
+);
+
+check(
+  "a finding with no report number yet reads blank, not undefined or a crash",
+  (() => {
+    const sheet = ex.findingsSheet({ ...BASE, checks: [], responses: {}, findings: [FINDING_FOR_EXPORT()] });
+    return cellOf(sheet, 0, "Report ref") === "";
+  })()
+);
+
+check(
+  "the Evidence log sheet carries an evidence item's report reference, same function the UI renders",
+  (() => {
+    const e = DOC_FOR_EXPORT({ discipline: "Electrical", refNo: 4 });
+    const sheet = ex.evidenceLogSheet({ ...BASE, evidenceItems: [e] });
+    return cellOf(sheet, 0, "Report ref") === refNumbers.evidenceRef(e, "Electrical");
+  })()
+);
+
+check(
+  "an evidence item with no report number yet reads blank on its own sheet too",
+  (() => {
+    const sheet = ex.evidenceLogSheet({ ...BASE, evidenceItems: [DOC_FOR_EXPORT()] });
+    return cellOf(sheet, 0, "Report ref") === "";
+  })()
+);
+
+check(
+  "an evidence item's report reference resolves discipline through a linked check, same fallback disciplineFor() uses",
+  (() => {
+    const e = DOC_FOR_EXPORT({ discipline: "", checkIds: ["KSIA-ELE-001"], refNo: 7 });
+    const sheet = ex.evidenceLogSheet({ ...BASE, evidenceItems: [e] });
+    return cellOf(sheet, 0, "Report ref") === refNumbers.evidenceRef(e, "Electrical");
+  })(),
+  "KSIA-ELE-001 is an Electrical check (BASE's own fixture) — an evidence item with no discipline of its own must take the check's"
 );
 
 console.log(`\n${failures === 0 ? "ALL PASS" : `${failures} FAILED`}`);

@@ -29,12 +29,13 @@ import { PPE_ITEMS, PPE_ITEM_LABEL } from "./ppe";
 import { BAND_AS_RATING, BAND_META, bandFor, cellCode, movement } from "./risk";
 import { entity as entityOf, PROGRAMME_VISITS } from "./programme";
 import { portalIdFor } from "./sites";
-import { priorFor } from "./register";
+import { priorFor, checksAt } from "./register";
 import { mappingFor } from "./crosswalk";
 import { effectiveWalkOutcome, findingRiskFieldsFor, flattenProgress } from "./sharepoint";
 import { docRefLabel } from "./library";
 import { findingTypeFor } from "./reviewRisk";
-import { EVIDENCE_COMPLIANCE_LABEL } from "./evidence";
+import { findingRef, evidenceRef } from "./refNumbers";
+import { EVIDENCE_COMPLIANCE_LABEL, disciplineFor } from "./evidence";
 import { evidenceAxisFor, reviewCombinedCompliance } from "./review";
 import * as erm from "./erm";
 
@@ -390,6 +391,13 @@ export function findingsSheet(x: ExportInput): Sheet {
       agreed && f.priorRating && band ? movement(f.priorRating, BAND_AS_RATING[band]) : null;
     return [
       f.id,
+      /* THE REPORT REFERENCE NUMBER (src/lib/refNumbers.ts), "ORT-CIV-F-012" —
+         found missing from this sheet by the standing sync-integrity review
+         within hours of the field landing: it printed on the PDF report and
+         the Triage table, but a reader cross-referencing from the printed
+         report to this workbook had no column to find it by. Same
+         findingRef() the UI itself calls, not a second hand-rolled format. */
+      findingRef(f),
       f.checkId ? portalIdFor(x.entity, f.checkId) : "",
       f.discipline,
       f.system,
@@ -505,6 +513,7 @@ export function findingsSheet(x: ExportInput): Sheet {
     name: "Findings",
     columns: [
       { header: "Finding", width: 12 },
+      { header: "Report ref", width: 14 },
       { header: "Check", width: 15 },
       { header: "Discipline", width: 20 },
       { header: "Asset system", width: 26 },
@@ -1454,6 +1463,16 @@ export function evidenceRequestSheet(x: ExportInput): Sheet {
 
 const sigCell = (s: Signature | null): string => (s ? `${s.signedName} · ${when(s.signedAt)}` : "");
 
+/** An evidence item with no discipline of its own falls back to the
+ *  discipline of a check it is linked to — same lookup useRefNumbers.ts's own
+ *  disciplineOfCheck builds, kept local here since that module is
+ *  client-only. */
+function checkDisciplineOf(entity: string): (id: string) => string | undefined {
+  const m = new Map<string, string>();
+  for (const c of checksAt(entity)) m.set(c.id, c.discipline);
+  return (id) => m.get(id);
+}
+
 /** ONE ROW PER IMMEDIATE SAFETY FINDING — the compliance clock SWP-07 sets,
  *  in the words a reviewer asks for: raised, notified, written up, closed. */
 export function isfSheet(x: ExportInput): Sheet {
@@ -1628,10 +1647,17 @@ export function attendanceSheet(x: ExportInput): Sheet {
 /** ONE ROW PER DOCUMENT ASKED FOR OR HANDED OVER — TK-003 form 7, the
  *  custody record: requested, received, returned or declared unavailable. */
 export function evidenceLogSheet(x: ExportInput): Sheet {
+  const checkDiscipline = checkDisciplineOf(x.entity);
   const rows = (x.evidenceItems ?? [])
     .filter((e) => e.originVisit === x.visit)
     .map((e) => [
       e.id,
+      /* THE REPORT REFERENCE NUMBER, same gap and same fix as the Findings
+         sheet's own "Report ref" column just above in this file — see that
+         column's comment. Same evidenceRef()/disciplineFor() the UI itself
+         calls, resolved through a linked check the same way useRefNumbers.ts
+         does, not a second hand-rolled lookup. */
+      evidenceRef(e, disciplineFor(e, checkDiscipline)),
       e.title,
       e.documentNo,
       e.revision,
@@ -1661,6 +1687,7 @@ export function evidenceLogSheet(x: ExportInput): Sheet {
     name: "Evidence log",
     columns: [
       { header: "Item", width: 12 },
+      { header: "Report ref", width: 14 },
       { header: "Title", width: 40, wrap: true },
       { header: "Document no.", width: 18 },
       { header: "Revision", width: 12 },
