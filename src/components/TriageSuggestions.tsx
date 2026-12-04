@@ -314,7 +314,7 @@ export default function BulkTriageSuggest({
                     <>
                       {s?.finding.kind === "restates-check" && (
                         <div className="mb-1.5 rounded-[6px] border px-2 py-1.5" style={{ borderColor: "var(--warn-line, var(--line-2))", background: "var(--warn-bg, var(--sunken))" }}>
-                          This note restates the audit check. No condition was recorded, so the wording is left as it is.
+                          This note repeats the audit check. No condition was recorded, so the wording is left as it is, and the check was most likely met: see Type below.
                         </div>
                       )}
                       {s && s.finding.needsAuditor.length > 0 && (
@@ -393,9 +393,9 @@ export default function BulkTriageSuggest({
                           {/* FINDING TYPE */}
                           <FieldRow
                             label="Type"
-                            now={f.findingType === "observation" ? "Observation" : f.findingType === "needs-evidence" ? "Needs evidence" : "Non-compliance"}
-                            empty={s.finding.kind === "restates-check" ? "Nothing observed yet, so no type to suggest." : "Not enough in the notes to judge."}
-                            items={s.findingType ? [{ text: s.findingType.value === "observation" ? "Observation" : "Non-compliance", reason: s.findingType.reason, conf: s.findingType.confidence }] : []}
+                            now={f.findingType === "observation" ? "Observation" : f.findingType === "needs-evidence" ? "Needs evidence" : f.findingType === "compliant" ? "Compliant" : "Non-compliance"}
+                            empty="Not enough in the notes to judge."
+                            items={s.findingType ? [{ text: s.findingType.value === "observation" ? "Observation" : s.findingType.value === "compliant" ? "Compliant (moves to internal notes, leaves the report)" : "Non-compliance", reason: s.findingType.reason, conf: s.findingType.confidence }] : []}
                             onApply={s.findingType ? () => apply(f, { findingType: s.findingType!.value }, false) : undefined}
                           />
                           {/* POLICY & ICAO CHECK: a second opinion, never applied by Accept all */}
