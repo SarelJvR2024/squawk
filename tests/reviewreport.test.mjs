@@ -337,8 +337,8 @@ check(
   /categorised === 0/.test(report) && /Root Cause &amp; Impact Analysis:<\/strong> Pending post-audit triage \(0 of \{findings\.length\} evaluated\)/.test(report)
 );
 check(
-  "Quick wins without any action plan splits the width 35% Asset system / 65% Finding",
-  /"18%" : "35%"/.test(report) && /"67%" : "65%"/.test(report)
+  "Quick wins without any action plan splits the width 10% Ref / 30% Asset system / 60% Finding (15% Asset system when a plan column shares the row)",
+  /"15%" : "30%"/.test(report) && /<th style=\{\{ width: "60%" \}\}>Finding<\/th>/.test(report) && /<th style=\{\{ width: "10%" \}\}>Ref<\/th>/.test(report)
 );
 check(
   "ids and check codes are scrubbed from finding text, evidence titles and previous-finding text before printing",
@@ -382,8 +382,8 @@ check(
   !/\{f\.checkId\}/.test(report) && !/[^=]\{f\.id\}/.test(report) && !/Asset system &amp; ref/.test(report)
 );
 check(
-  "every report table drops its Action plan column when no row has a plan and caps it at 15% when some do (findings tables 38% Finding / 17% Root cause & impact without one, beside the fixed 130px Photo column)",
-  /finding: "38%", cause: "17%"/.test(report) && /plan: "13%"/.test(report) && /\{hasPlan && <th style=\{\{ width: w\.plan \}\}>Action plan<\/th>\}/.test(report) &&
+  "every report table drops its Action plan column when no row has a plan and caps it at 15% when some do (findings tables 34% Finding / 15% Root cause & impact without one, beside the 9% Ref and the fixed 130px Photo column)",
+  /finding: "34%", cause: "15%"/.test(report) && /plan: "12%"/.test(report) && /\{hasPlan && <th style=\{\{ width: w\.plan \}\}>Action plan<\/th>\}/.test(report) &&
     /quickWins\.some\(\(f\) => f\.actionPlan\?\.trim\(\)\)/.test(report)
 );
 check(

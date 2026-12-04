@@ -64,6 +64,8 @@ import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
 import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/riskVocab";
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
+import { evidenceRef, findingRef } from "@/lib/refNumbers";
+import { evidenceDisciplineOf } from "@/lib/useRefNumbers";
 import { PENDING_PLACEHOLDER, briefOf, checkRefOf, cleanSpeech, reportFindingText, scrubCodes, stripPlaceholders } from "@/lib/reportText";
 import type { Attachment, EvidenceItem, Finding, Response } from "@/lib/types";
 import { localDate } from "@/lib/attendance";
@@ -297,6 +299,15 @@ function TimelineBadge({ timeline }: { timeline?: string }) {
   );
 }
 
+/** The report reference as a cell: ORT-CIV-F-012. A dash until one is issued. */
+function RefCell({ value }: { value: string }) {
+  return (
+    <td data-testid="report-ref" style={{ fontWeight: 700, fontSize: 9.5, color: PURPLE, wordBreak: "keep-all", letterSpacing: 0.2 }}>
+      {value || "\u2014"}
+    </td>
+  );
+}
+
 function TaggedList({ title, list, responses, requirementOf, checkOf }: { title: string; list: Finding[]; responses: Record<string, Response>; requirementOf: RequirementOf; checkOf?: CheckOf }) {
   /* No row has an action plan: the column is dropped and its width goes to
      Finding. Some do: it is capped at 15% and wraps. */
@@ -307,8 +318,9 @@ function TaggedList({ title, list, responses, requirementOf, checkOf }: { title:
       <table className="rr-table">
         <thead>
           <tr>
-            <th style={{ width: "18%" }}>Asset system</th>
-            <th style={{ width: hasPlan ? "52%" : "64%" }}>Finding</th>
+            <th style={{ width: "10%" }}>Ref</th>
+            <th style={{ width: "15%" }}>Asset system</th>
+            <th style={{ width: hasPlan ? "45%" : "57%" }}>Finding</th>
             <th style={{ width: hasPlan ? "15%" : "18%" }}>Timeline</th>
             {hasPlan && <th style={{ width: "15%" }}>Action plan</th>}
           </tr>
@@ -316,6 +328,7 @@ function TaggedList({ title, list, responses, requirementOf, checkOf }: { title:
         <tbody>
           {list.map((f) => (
             <tr key={f.id}>
+              <RefCell value={findingRef(f)} />
               <td style={{ fontWeight: 600 }}>{f.system || "General"}</td>
               <td><FindingCell f={f} responses={responses} requirementOf={requirementOf} checkOf={checkOf} /></td>
               <td><TimelineBadge timeline={f.timeline} /></td>
@@ -369,6 +382,8 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
  *  from carryforward + the verifications, so this component stays pure. */
 export interface PreviousFindingRow {
   key: string;
+  /** Carried from an earlier visit: its own report ref. Seeded from ACSA's portal: ACSA's own number. */
+  ref: string;
   discipline: string;
   system: string;
   raisedAt: string;
@@ -553,12 +568,13 @@ export default function ReviewRiskReport({
     const hasPlan = list.some((f) => f.actionPlan?.trim());
     /* The Photo column is a fixed 130px; the rest share what is left. */
     const w = hasPlan
-      ? { asset: "13%", finding: "30%", cause: "15%", time: "11%", plan: "13%", photo: 130 }
-      : { asset: "15%", finding: "38%", cause: "17%", time: "12%", plan: "0", photo: 130 };
+      ? { ref: "9%", asset: "11%", finding: "27%", cause: "14%", time: "10%", plan: "12%", photo: 130 }
+      : { ref: "9%", asset: "13%", finding: "34%", cause: "15%", time: "11%", plan: "0", photo: 130 };
     return (
       <table className="rr-table rr-findings">
         <thead>
           <tr>
+            <th style={{ width: w.ref }}>Ref</th>
             <th style={{ width: w.asset }}>Asset system</th>
             <th style={{ width: w.finding }}>Finding &amp; technical observation</th>
             <th style={{ width: w.cause }}>Root cause &amp; impact</th>
@@ -572,6 +588,7 @@ export default function ReviewRiskReport({
           return (
             <tbody key={f.id} className="rr-unit">
               <tr>
+                <RefCell value={findingRef(f)} />
                 <td>
                   <div style={{ fontWeight: 700 }}>{f.system || "General"}</div>
                 </td>
@@ -888,15 +905,17 @@ export default function ReviewRiskReport({
             <table className="rr-table">
               <thead>
                 <tr>
-                  <th style={{ width: "30%" }}>What&rsquo;s needed</th>
-                  <th style={{ width: "15%" }}>Asset system</th>
-                  <th style={{ width: "15%" }}>Status</th>
-                  <th style={{ width: "40%" }}>Evidence feedback</th>
+                  <th style={{ width: "10%" }}>Ref</th>
+                  <th style={{ width: "26%" }}>What&rsquo;s needed</th>
+                  <th style={{ width: "14%" }}>Asset system</th>
+                  <th style={{ width: "14%" }}>Status</th>
+                  <th style={{ width: "36%" }}>Evidence feedback</th>
                 </tr>
               </thead>
               <tbody>
                 {evidenceForDiscipline.map((e) => (
                   <tr key={e.id}>
+                    <RefCell value={evidenceRef(e, evidenceDisciplineOf(e))} />
                     <td>{scrubCodes(e.title || "") || "Evidence item"}</td>
                     <td>{e.system || "General"}</td>
                     <td style={{ fontWeight: 600 }}>{TRACKING_LABEL[trackingStage(e)]}</td>
@@ -921,14 +940,16 @@ export default function ReviewRiskReport({
             <table className="rr-table rr-amber">
               <thead>
                 <tr>
-                  <th style={{ width: quickWins.some((f) => f.actionPlan?.trim()) ? "18%" : "35%" }}>Asset system</th>
-                  <th style={{ width: quickWins.some((f) => f.actionPlan?.trim()) ? "67%" : "65%" }}>Finding</th>
+                  <th style={{ width: "10%" }}>Ref</th>
+                  <th style={{ width: quickWins.some((f) => f.actionPlan?.trim()) ? "15%" : "30%" }}>Asset system</th>
+                  <th style={{ width: "60%" }}>Finding</th>
                   {quickWins.some((f) => f.actionPlan?.trim()) && <th style={{ width: "15%" }}>Action plan</th>}
                 </tr>
               </thead>
               <tbody>
                 {quickWins.map((f) => (
                   <tr key={f.id}>
+                    <RefCell value={findingRef(f)} />
                     <td style={{ fontWeight: 600 }}>{f.system || "General"}</td>
                     <td><FindingCell f={f} responses={responses} requirementOf={requirementOf} checkOf={checkOf} /></td>
                     {quickWins.some((x) => x.actionPlan?.trim()) && (
@@ -983,17 +1004,19 @@ export default function ReviewRiskReport({
             <table className="rr-table">
               <thead>
                 <tr>
-                  <th style={{ width: "13%" }}>Asset system</th>
+                  <th style={{ width: "10%" }}>Ref</th>
+                  <th style={{ width: "11%" }}>Asset system</th>
                   <th style={{ width: "9%" }}>Raised</th>
-                  <th style={{ width: "30%" }}>Original finding</th>
+                  <th style={{ width: "27%" }}>Original finding</th>
                   <th style={{ width: "9%" }}>Rating</th>
-                  <th style={{ width: "13%" }}>Status now</th>
-                  <th style={{ width: "26%" }}>Comments</th>
+                  <th style={{ width: "12%" }}>Status now</th>
+                  <th style={{ width: "22%" }}>Comments</th>
                 </tr>
               </thead>
               <tbody>
                 {previous.map((r) => (
                   <tr key={r.key}>
+                    <RefCell value={r.ref} />
                     <td style={{ fontWeight: 600 }}>{r.system || "General"}</td>
                     <td>{r.raisedAt}</td>
                     <td>{scrubCodes(r.finding)}</td>

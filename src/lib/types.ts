@@ -1057,6 +1057,10 @@ export interface LibraryPhoto {
 
 export interface Finding {
   id: string;
+  /** The running number in the report reference (`ORT-CIV-F-012` is 12).
+   *  Issued once by planRefNumbers and kept for the life of the record; the
+   *  kind letter in the reference follows `findingType`, the number does not. */
+  refNo?: number;
   checkId: string | null;
   /** Which entity this was raised at. With originVisit it is what lets the
    *  next visit to the same airport see what the last one left open. */
@@ -2900,6 +2904,9 @@ export type EvidenceComplianceRating = "compliant" | "partial" | "nonCompliant";
 export interface EvidenceItem {
   /** `DOC-xxxxx`. The prefix for this item's photographs and its signature. */
   id: string;
+  /** The running number in the report reference (`ORT-CIV-E-004` is 4). Issued
+   *  once by planRefNumbers; see src/lib/refNumbers.ts. */
+  refNo?: number;
   entity: string;
   originVisit: string;
 

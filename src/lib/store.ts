@@ -659,6 +659,10 @@ interface State {
 
   addFinding: (f: Omit<Finding, "id" | "createdAt" | "entity">) => string;
   updateFinding: (id: string, p: Partial<Finding>) => void;
+  /** Writes report reference numbers (src/lib/refNumbers.ts). Deliberately does
+   *  NOT stamp updatedAt: a number handed out here must never win a merge
+   *  against a colleague's newer edit. */
+  applyRefNumbers: (plan: { findings: Record<string, number>; evidence: Record<string, number> }) => void;
   /** A finding's OWN evidence — see Finding.attachments' own doc comment for
    *  why this exists alongside addAttachment/addAdhocAttachment rather than
    *  reusing either: this is the one that works whether or not a check-point
@@ -1869,6 +1873,12 @@ export const useStore = create<State>()(
           }));
           set({ lastSavedAt: Date.now() });
         },
+
+        applyRefNumbers: (plan) =>
+          set((s) => ({
+            findings: s.findings.map((f) => (plan.findings[f.id] ? { ...f, refNo: plan.findings[f.id] } : f)),
+            evidenceItems: s.evidenceItems.map((e) => (plan.evidence[e.id] ? { ...e, refNo: plan.evidence[e.id] } : e)),
+          })),
 
         updateFinding: (id, p) =>
           set((s) => ({
