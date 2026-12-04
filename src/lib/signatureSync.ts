@@ -38,6 +38,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getBlob } from "./media";
+import { BytesNotHereError, isElsewhere, markElsewhere } from "./bytesElsewhere";
 import { fetchRecordPhoto } from "./recordimage";
 import { signatureFilename, signatureObjectPath } from "./signatures";
 import { useRecordStore } from "./sync";
@@ -90,7 +91,7 @@ async function uploadOneSignature(
   s: Signature
 ): Promise<{ url: string }> {
   const blob = await getBlob(s.blobKey);
-  if (!blob) throw new Error("The signature is no longer stored on this device.");
+  if (!blob) throw new BytesNotHereError("The signature is no longer stored on this device.");
   const form = new FormData();
   form.append("file", blob, signatureFilename(s));
   form.append("pathname", signatureObjectPath(entityCode, visitId, s));
@@ -114,7 +115,7 @@ export interface SignatureSyncState {
  *  yet. Exactly `sync.ts`'s `wants`, for `Signature` instead of `Attachment`
  *  — both carry the same `blobKey`/`cloudUrl` shape on purpose. */
 function wants(s: Signature | null | undefined): s is Signature {
-  return !!s && !!s.blobKey && !s.cloudUrl;
+  return !!s && !!s.blobKey && !s.cloudUrl && !isElsewhere(s.blobKey);
 }
 
 /** Mounted once, in the shell, next to usePhotoSync — so the queue drains
@@ -234,7 +235,13 @@ export function useSignatureSync(): SignatureSyncState {
           const { url } = await uploadOneSignature(o.entity, o.visit, o.s);
           writeBack(o, { cloudUrl: url, cloudAt: Date.now(), cloudError: undefined });
         } catch (e) {
-          writeBack(o, { cloudError: e instanceof Error ? e.message : "The upload failed." });
+          if (e instanceof BytesNotHereError) {
+            /* On another device: stop counting it here, clear the error. */
+            markElsewhere(o.s.blobKey);
+            writeBack(o, { cloudError: undefined });
+          } else {
+            writeBack(o, { cloudError: e instanceof Error ? e.message : "The upload failed." });
+          }
         }
       }
     } finally {
