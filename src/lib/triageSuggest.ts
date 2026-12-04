@@ -44,7 +44,7 @@ export interface TriageSuggestion {
   impactAreas: { area: string; reason: string; confidence: Confidence }[];
   timeline: { value: string; reason: string; confidence: Confidence } | null;
   /** Whether this is a departure from a requirement (non-compliance) or a noted condition (observation). */
-  findingType: { value: "non-compliance" | "observation"; reason: string; confidence: Confidence } | null;
+  findingType: { value: "non-compliance" | "observation" | "compliant"; reason: string; confidence: Confidence } | null;
   checkLink: { id: string; reason: string; confidence: Confidence } | null;
   /** The second opinion: the finding held against the policies, ICAO and
    *  statute the register cites for its check. Separate from `findingType`
@@ -133,6 +133,21 @@ export interface TriageInput {
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
+/** How much of a note is just the audit check's own wording: the share of the
+ *  note's meaningful words that also appear in the check's question,
+ *  requirement or target, 0 to 1. A note at 0.7 or more is a repeat of the check
+ *  rather than an observation of the asset, and a check that is only repeated
+ *  was, in practice, ticked as met (Sarel, 4 Dec 2026). Pure, so it is tested
+ *  and shown to the model as a figure rather than left to its feel. */
+export function checkOverlap(text: string, check: Pick<Check, "question" | "requirement" | "target">): number {
+  const want = new Set(tokens(text));
+  if (want.size < 2) return 0;
+  const have = new Set(tokens(`${check.question ?? ""} ${check.requirement} ${check.target ?? ""}`));
+  let hit = 0;
+  for (const w of want) if (have.has(w)) hit++;
+  return hit / want.size;
+}
+
 /** The provisions a finding can be held against, numbered so the model cites
  *  "S2" rather than typing a clause, and so the parser can refuse any id that
  *  was not on the list. Everything here is text the register already carries:
@@ -197,6 +212,10 @@ export function buildTriageContext(i: TriageInput): { context: string; shortlist
     if (c.target) lines.push(`  Target / threshold: ${clip(c.target, 300)}`);
     if (c.evidenceExpected) lines.push(`  Evidence expected: ${clip(c.evidenceExpected, 300)}`);
     if (i.deskNote?.trim()) lines.push(`  Desk note recorded for this check: ${clip(i.deskNote.trim(), 500)}`);
+    const overlap = checkOverlap(cleaned || text.join(" "), c);
+    if (text.length) {
+      lines.push(`  Wording overlap: ${Math.round(overlap * 100)}% of the recorded note's words are the check's own words${overlap >= 0.7 ? " (a repeat of the check, not an observation of the asset)" : ""}.`);
+    }
     lines.push("");
     const st = standardsFor(c, i.reference);
     sources = st.sources;
@@ -282,10 +301,21 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
   const tl = (j.timeline ?? null) as Record<string, unknown> | null;
   const timeline = tl && TIMELINES.includes(str(tl.value)) ? { value: str(tl.value), reason: str(tl.reason), confidence: conf(tl.confidence) } : null;
   const ft = (j.findingType ?? null) as Record<string, unknown> | null;
+  /* A note that only repeats the audit check, or paraphrases it closely, records
+     no departure: in practice the check was ticked as met, so the type is most
+     likely Compliant. That is the ONLY place Compliant is accepted from the
+     model: for an observed condition a model saying "compliant" is dropped,
+     because applying it would take a real finding out of the report. */
   const findingType =
-    kind !== "restates-check" && ft && (str(ft.value) === "non-compliance" || str(ft.value) === "observation")
-      ? { value: str(ft.value) as "non-compliance" | "observation", reason: str(ft.reason), confidence: conf(ft.confidence) }
-      : null;
+    kind === "restates-check"
+      ? {
+          value: "compliant" as const,
+          reason: ft && str(ft.value) === "compliant" && str(ft.reason) ? str(ft.reason) : "The note repeats the audit check without recording a departure from it, so the check was most likely met.",
+          confidence: ft && str(ft.value) === "compliant" ? (conf(ft.confidence) === "low" ? "medium" : conf(ft.confidence)) : ("medium" as Confidence),
+        }
+      : ft && (str(ft.value) === "non-compliance" || str(ft.value) === "observation")
+        ? { value: str(ft.value) as "non-compliance" | "observation", reason: str(ft.reason), confidence: conf(ft.confidence) }
+        : null;
   const cl = (j.checkLink ?? null) as Record<string, unknown> | null;
   const linkId = cl ? str(cl.id) : "";
   const checkLink = linkId && shortlist.some((c) => c.id === linkId) ? { id: linkId, reason: str(cl?.reason), confidence: conf(cl?.confidence) } : null;
