@@ -51,6 +51,7 @@
  *  "make sure all AI cleanup is available and accessible from root cause
  *  page"). */
 
+import { findingRef } from "@/lib/refNumbers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   IMPACT_AREAS,
@@ -75,7 +76,7 @@ import { evidenceChannelStatus, inspectionStatus, interviewStatus, TONE_COLOUR, 
 import EvidenceQuickCapture from "@/components/EvidenceQuickCapture";
 import { PhotoHoverPreview, PhotoLightbox, useHoverPreview, type LightboxPhoto } from "@/components/PhotoLightbox";
 import { Menu, MultiPill, TagsMenu, TimelineSelect, TypePill } from "@/components/TriageCells";
-import { STAGE_LABEL, CHECK_STATE_LABEL } from "@/lib/triageCombine";
+import { STAGE_LABEL, CHECK_STATE_LABEL, rowCompliance } from "@/lib/triageCombine";
 import type { Attachment, Check, Finding, Response } from "@/lib/types";
 import { trackingStage } from "@/lib/evidence";
 
@@ -578,6 +579,7 @@ export default function ReviewRiskTable({
                   <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-start-2 row-start-1" onClick={(e) => e.stopPropagation()}>
                     <TypePill
                       type={type}
+                      counted={rowCompliance(f)}
                       label={`Type for ${f.title || f.id}`}
                       onChange={(t) => onChange(f.id, { findingType: t })}
                     />
@@ -587,6 +589,11 @@ export default function ReviewRiskTable({
                       muted) or a grey "General" badge, and the three
                       assessment-status icons (hover for the words). */}
                   <td className="block px-0 py-0 md:table-cell md:px-2 md:py-1 md:align-middle col-span-4 row-start-2">
+                    {findingRef(f) && (
+                      <div data-testid="finding-ref" className="text-[10.5px] font-bold leading-[14px] tracking-wide" style={{ color: "var(--acc)" }}>
+                        {findingRef(f)}
+                      </div>
+                    )}
                     <div className="break-words text-[13px] font-medium leading-[16px]" style={{ color: "var(--ink)" }}>
                       {f.discipline || "—"}
                     </div>
