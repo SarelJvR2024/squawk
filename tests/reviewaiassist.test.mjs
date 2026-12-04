@@ -46,7 +46,7 @@ check(
 );
 check(
   "a restated check or unchanged wording is explained to the auditor, never silently replaced",
-  /t\.finding\.kind === "restates-check" \|\| !t\.finding\.changed/.test(panel) && /The wording stays as written/.test(panel)
+  /t\.finding\.kind === "restates-check" \|\| t\.finding\.kind === "confirmation" \|\| !t\.finding\.changed/.test(panel) && /The wording stays as written/.test(panel)
 );
 check(
   "polishContext itself takes both new parameters, both optional, both documented",
