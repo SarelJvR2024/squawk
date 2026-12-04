@@ -522,8 +522,8 @@ check(
     /Filter by asset system/.test(table) &&
     /Filter by priority/.test(table) &&
     /Filter by timeline/.test(table) &&
-    /fx\.discipline && f\.discipline !== fx\.discipline/.test(table) &&
-    /fx\.timeline && f\.timeline !== fx\.timeline/.test(table)
+    /fx\.discipline && f\.discipline !== fx\.discipline/.test(fs.readFileSync(new URL("../src/lib/triageFilters.ts", import.meta.url), "utf8")) &&
+    /matchesToolbar\(f, fx\)/.test(table)
 );
 check(
   "the on-screen count line is computed from `visible`, the exact array the rows below render from — not findings.length, which would drift the moment a filter is active",
@@ -779,7 +779,7 @@ check(
 );
 check(
   "the Critical / Safety header counts are read from the findings' own critical / safetyTag fields, so a tag toggle moves them without a reload",
-  /criticalFindings/.test(reviewPage) && /safetyFindings/.test(reviewPage) && /critical: criticalFindings\.length/.test(reviewPage) && /safety: safetyFindings\.length/.test(reviewPage)
+  /criticalFindings/.test(reviewPage) && /safetyFindings/.test(reviewPage) && /critical: statusCount\("critical"\)/.test(reviewPage) && /safety: statusCount\("safety"\)/.test(reviewPage)
 );
 check(
   "Location wraps instead of truncating: no 'truncate' class in the Location cell, discipline medium on line 1, asset system text-xs muted on line 2",

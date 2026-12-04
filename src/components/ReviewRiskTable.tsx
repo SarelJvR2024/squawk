@@ -51,18 +51,18 @@
  *  "make sure all AI cleanup is available and accessible from root cause
  *  page"). */
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   IMPACT_AREAS,
   LEGACY_ROOT_CAUSES,
   ROOT_CAUSES,
   TIMELINES,
   findingTypeFor,
-  priorityFor,
 } from "@/lib/reviewRisk";
 import { ALL_DISCIPLINES, checksAt, systemsAt, systemsOf } from "@/lib/register";
 import { useAdhoc, useEvidenceItems, useFieldSaveStatus, useStore, useVisitId } from "@/lib/store";
 import { withLinkedPhotos } from "@/lib/walkPhotos";
+import { EMPTY_TOOLBAR, matchesToolbar, resetToolbarFilters, setToolbarFilters, useToolbarFilters, type ToolbarFilters } from "@/lib/triageFilters";
 import { getBlob, useBlobUrl } from "@/lib/media";
 import { transcribe, useTranscribeAvailable } from "@/lib/assist";
 import { CheckVoiceNotes } from "@/components/CheckVoiceNotes";
@@ -153,14 +153,11 @@ export default function ReviewRiskTable({
      system, Priority and Timeline, and they COMBINE (the old single-filter
      union replaced one choice with the next). `priority` is the Level the
      5x5 matrix gives (priorityFor), "none" meaning not yet rated. */
-  const [fx, setFx] = useState<{ q: string; discipline: string; system: string; priority: string; timeline: string }>({
-    q: "",
-    discipline: "",
-    system: "",
-    priority: "",
-    timeline: "",
-  });
-  const setFilterPart = (patch: Partial<typeof fx>) => setFx((s) => ({ ...s, ...patch }));
+  /* Held in src/lib/triageFilters.ts so the chips above this table count under
+     the SAME filters (4 Dec 2026). Starts empty each time the table opens. */
+  const fx = useToolbarFilters();
+  useEffect(() => resetToolbarFilters, []);
+  const setFilterPart = (patch: Partial<ToolbarFilters>) => setToolbarFilters({ ...fx, ...patch });
   const filtersOn = Object.values(fx).some(Boolean);
   /* CODE REVIEW ON BUILD PROMPT 8's OWN BRANCH — see the identical guard
      and comment in ReviewRiskPanel.tsx. `responses` is always the
@@ -219,22 +216,7 @@ export default function ReviewRiskTable({
   /* Sorted Discipline, then Asset system (a no-system row last in its
      discipline), as before; now filtered by every toolbar part at once. */
   const visible = useMemo(() => {
-    const q = fx.q.trim().toLowerCase();
-    const filtered = findings.filter((f) => {
-      if (fx.discipline && f.discipline !== fx.discipline) return false;
-      if (fx.system && f.system !== fx.system) return false;
-      if (fx.timeline && f.timeline !== fx.timeline) return false;
-      if (fx.priority) {
-        const p = priorityFor(f)?.priority ?? "none";
-        if (p !== fx.priority) return false;
-      }
-      if (q) {
-        /* the audit check code too (search "ELE-006"): rows whose text is the check's question never contained it */
-        const hay = `${f.checkId ?? ""} ${f.title} ${f.description} ${f.discipline} ${f.system} ${f.actionPlan ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
+    const filtered = findings.filter((f) => matchesToolbar(f, fx));
     return [...filtered].sort((a, b) => {
       const byDiscipline = (a.discipline || "").localeCompare(b.discipline || "");
       if (byDiscipline !== 0) return byDiscipline;
@@ -507,7 +489,7 @@ export default function ReviewRiskTable({
         {filtersOn && (
           <button
             type="button"
-            onClick={() => setFx({ q: "", discipline: "", system: "", priority: "", timeline: "" })}
+            onClick={() => setToolbarFilters(EMPTY_TOOLBAR)}
             className="font-semibold underline"
             style={{ color: "var(--acc)" }}
           >

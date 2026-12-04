@@ -54,6 +54,7 @@ import type { CombineUndo } from "@/lib/store";
 import { TranscribeAllVoiceNotes } from "@/components/CheckVoiceNotes";
 import { downloadWorkbook } from "@/lib/xlsx";
 import ReviewRiskTable from "@/components/ReviewRiskTable";
+import { matchesToolbar, useToolbarFilters } from "@/lib/triageFilters";
 import { FINDING_TYPE_LABEL, findingTypeFor, priorityFor } from "@/lib/reviewRisk";
 import ReviewRiskPanel from "@/components/ReviewRiskPanel";
 import Sheet from "@/components/ui/Sheet";
@@ -649,18 +650,34 @@ function IssuesPageInner() {
      fully reachable through that view's own "Context only" sub-filter,
      nothing is hidden, only the top-level number is now honest about what
      it is the count of. */
+  /* THE CHIP COUNTS FOLLOW EVERY FILTER (Sarel, 4 Dec 2026: the counts "don't add
+     up and don't update when filters are applied in other areas, i.e. per
+     discipline"). Each count is what that chip would show, with the search,
+     Discipline, Asset system, Priority and Timeline filters AND the other row of
+     chips applied:
+       - a status chip counts its own list under the compliance chips on;
+       - a compliance chip counts under the status chips on, so with no
+         compliance chip on they ADD UP to the "N findings" under the filters.
+     "Carried" and "Deleted" are their own lists and stay as they were. */
+  const tb = useToolbarFilters();
+  const passesCompliance = (f: Finding) => complianceFilters.length === 0 || complianceFilters.includes(rowCompliance(f));
   const complianceCounts: Record<RowCompliance, number> = { compliant: 0, "non-compliant": 0, observation: 0, evidence: 0, na: 0, notset: 0 };
-  /* Counted over every row (issues + audit-check rows), not just the status chip
-     in force, so "To review" can't make Compliant read 0 while 314 exist. */
-  for (const f of allShown) complianceCounts[rowCompliance(f)]++;
+  let complianceTotal = 0;
+  for (const f of unionFindings) {
+    if (!matchesToolbar(f, tb)) continue;
+    complianceCounts[rowCompliance(f)]++;
+    complianceTotal++;
+  }
+  const statusCount = (f: IssuesFilter) =>
+    (f === "all" ? allShown : listFor(f)).filter((x) => matchesToolbar(x, tb) && passesCompliance(x)).length;
   const issuesCounts = {
-    all: allShown.length,
-    toReview: findings.length,
+    all: statusCount("all"),
+    toReview: statusCount("toReview"),
     carried: outstanding.filter(carriesWork).length,
-    critical: criticalFindings.length,
-    safety: safetyFindings.length,
-    closed: closedFindings.length,
-    compliant: compliantFindings.length,
+    critical: statusCount("critical"),
+    safety: statusCount("safety"),
+    closed: statusCount("closed"),
+    compliant: statusCount("compliant"),
     deleted: deletedFindings.length,
   };
 
@@ -987,6 +1004,9 @@ function IssuesPageInner() {
                     </button>
                   );
                 })}
+                <span data-testid="compliance-total" title="The compliance counts add up to this, under the filters in force" className="font-mono text-[10px]" style={{ color: "var(--ink-4)" }}>
+                  = {complianceTotal}
+                </span>
               </div>
             )}
             {issuesFilters.every((f) => f !== "carried" && f !== "deleted") && issuesFilters.length > 0 && !issuesFilters.includes("compliant") && compliantFindings.length > 0 && (
