@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isUnverifiedClaim, isInterviewClaim, hasStatedGapOrNote, stripRepeatedTail, isWalkHeading } from "../src/lib/interviewClaim.ts";
+import { isUnverifiedClaim, isInterviewClaim, hasStatedGapOrNote, hasSightedObservation, recordsSightingOrGap, stripRepeatedTail, isWalkHeading } from "../src/lib/interviewClaim.ts";
 import { buildTriageContext, checkOverlap, parseStandards, parseTriage, patchFor, shortlistChecks, standardsAgreement, standardsFor, titleFollowsWording, wordingPatch } from "../src/lib/triageSuggest.ts";
 
 let failures = 0;
@@ -167,5 +167,8 @@ check("the prompt sends a claim that needs evidence to needs-evidence, never non
 check("the review card explains it, offers Requires evidence in the Type row, calls an untyped row Not typed yet and disables Wording only", /not a non-compliance yet: it requires evidence to verify/.test(ui) && /Requires evidence to verify \(reported as awaiting evidence/.test(ui) && /"Not typed yet"/.test(ui) && /kind === "unverified-claim"/.test(ui) && /kind === "unverified-claim"/.test(panel));
 check("a heading that repeats the clipped evidence request is stripped; one that does not is left alone", stripRepeatedTail("Interviewee reports X is done. \u2014 The daily foreign object debris (FOD) sweeping log for contact and remote stands for the I.", "The daily foreign object debris (FOD) sweeping log for contact and remote stands for the last month. More.") === "Interviewee reports X is done." && stripRepeatedTail("Interviewee reports X. \u2014 A different request altogether that is long enough.", "The daily foreign object debris sweeping log") === "Interviewee reports X. \u2014 A different request altogether that is long enough." && stripRepeatedTail("No dash here", "note") === "No dash here");
 check("'Seen on the walk' is recognised as a label, with or without its full stop, and a real heading is not", isWalkHeading("Seen on the walk.") && isWalkHeading(" Seen on the walk ") && !isWalkHeading("Seen on the walk: cracked slab") && !isWalkHeading(""));
+const SIGHTED = "Audit check: apron pavement free of cracks. Crack seen across the stand (from the photograph).";
+const sj = parseTriage(claimJson("observed", { value: "needs-evidence", reason: "r", confidence: "high" }), sl, SIGHTED);
+check("a sighted defect (Audit check: / from the photograph) or a stated gap is never auto-typed needs-evidence: left for a person to decide", sj.findingType === null && hasSightedObservation(SIGHTED) && recordsSightingOrGap("Gap: testing twice a year is below clause 4.6.3") && parseTriage(claimJson("observed", { value: "needs-evidence", reason: "r", confidence: "high" }), sl, "Gap: friction testing frequency not stated.").findingType === null && parseTriage(claimJson("observed", { value: "non-compliance", reason: "r", confidence: "high" }), sl, SIGHTED).findingType?.value === "non-compliance");
 console.log(failures === 0 ? "\nAI TRIAGE OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

@@ -82,6 +82,16 @@ check("unassessed risk and timeframe are warnings, and a draft placeholder is a 
   return r.some((x) => x.code === "risk" && x.level === "warning") && r.some((x) => x.code === "placeholder" && x.level === "blocker" && x.findingId === "f1");
 })());
 
+check("editorial checks: '[…]', '(see )' and repeated sentences are caught", (() => {
+  const r = (d) => M.readiness({ ...base, findings: [{ id: "f", title: "t", description: d, severity: null, likelihood: null }] });
+  const rep = "The drainage inlet is blocked and water ponds after rain at the apron edge. ";
+  return r("Detail [\u2026] pending").some((x) => x.code === "placeholder") && r("As noted (see ).").some((x) => x.code === "placeholder") && r(rep + rep).some((x) => x.code === "repeated") && !r(rep).some((x) => x.code === "repeated");
+})());
+check("pending rows are counted as evidence requests or verification rows, document conflicts apart", (() => {
+  const p = M.pendingBreakdown([{ findingType: "needs-evidence", description: "Provide the inspection records" }, { findingType: "needs-evidence", description: "Confirm the strip width on site" }]);
+  return p.evidenceRequests === 1 && p.verificationRows === 1 && M.isDocumentConflict({ findingType: "observation", description: "The two registers conflict" }) && !M.isDocumentConflict({ findingType: "non-compliance", description: "conflict" });
+})());
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /controlledFilename\(/.test(page) && !/Root-cause-report-/.test(page));

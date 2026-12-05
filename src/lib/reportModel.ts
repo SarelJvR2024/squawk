@@ -113,6 +113,26 @@ export function classCounts(findings: readonly Pick<Finding, "findingType">[]) {
   return c;
 }
 
+/** An observation that records two documents or sources disagreeing. Reported to
+ *  ACSA as a document conflict, apart from confirmed non-compliances and from
+ *  rows that only wait for evidence. */
+export function isDocumentConflict(f: Pick<Finding, "findingType" | "title" | "description">): boolean {
+  return findingTypeFor(f) === "observation" && /\b(conflict(?:s|ing)?|inconsisten\w*|contradict\w*|do(?:es)? not (?:match|agree))\b/i.test(`${f.title ?? ""} ${f.description ?? ""}`);
+}
+
+/** The pending rows counted two ways: requests for a record that has not been
+ *  supplied, and rows where the auditor still has to verify something on site. */
+export function pendingBreakdown(findings: readonly Pick<Finding, "findingType" | "title" | "description">[]) {
+  let evidenceRequests = 0;
+  let verificationRows = 0;
+  for (const f of findings) {
+    if (classOf(f) !== "Verification pending") continue;
+    if (/\b(provide|supply|submit|request(?:ed)?|records?|evidence of|copy of|certificate|register|report|log)\b/i.test(`${f.title ?? ""} ${f.description ?? ""}`)) evidenceRequests++;
+    else verificationRows++;
+  }
+  return { evidenceRequests, verificationRows };
+}
+
 /* ---------------------------------------------------------------- honest counts */
 
 export interface Assessment {
@@ -255,7 +275,13 @@ export interface ReadinessInput {
   previousNotVerified?: number;
 }
 
-const PLACEHOLDER = /\b(tbc|tbd|todo|xxx|lorem|\[\s*insert|placeholder)\b|\?\?\?/i;
+const PLACEHOLDER = /\b(tbc|tbd|todo|xxx|lorem|\[\s*insert|placeholder)\b|\?\?\?|\[\s*(?:\u2026|\.\.\.)\s*\]|\(\s*see\s*\)/i;
+
+/** The same paragraph or sentence of 40+ characters appearing twice in one finding. */
+export function hasRepeatedText(text: string): boolean {
+  const parts = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.replace(/\s+/g, " ").trim().toLowerCase()).filter((x) => x.length >= 40);
+  return new Set(parts).size < parts.length;
+}
 
 /** Hard blockers stop an export being issued at all. Warnings are disclosed in
  *  the report and must be acknowledged for a Final issue, but never block an
@@ -281,6 +307,7 @@ export function readiness(i: ReadinessInput, mode: "Interim" | "Final" = "Interi
   for (const f of i.findings) {
     const text = `${f.title ?? ""} ${f.description ?? ""}`;
     if (PLACEHOLDER.test(text)) out.push({ level: "blocker", code: "placeholder", message: "A finding still contains draft placeholder text.", findingId: f.id });
+    if (hasRepeatedText(`${f.description ?? ""}`)) out.push({ level: "warning", code: "repeated", message: "A finding repeats the same sentence or paragraph.", findingId: f.id });
     else if (f.description && /[A-Za-z,]$/.test(f.description.trim()) && f.description.trim().length > 60 && !/[.!?)"'”]$/.test(f.description.trim()))
       out.push({ level: "warning", code: "unfinished", message: "A finding's text ends without a full stop and may be unfinished.", findingId: f.id });
     if ((f.rootCauseCategories ?? []).length > 0 && f.rootCauseConfirmed === undefined)

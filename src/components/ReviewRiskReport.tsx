@@ -364,8 +364,9 @@ function Pill2({ children, bg, fg }: { children: React.ReactNode; bg: string; fg
 }
 
 /** A category with nothing in it is one quiet line, not an empty table. */
-function NoneChip({ label, count }: { label: string; count: number }) {
-  const zero = count === 0;
+function NoneChip({ label, count, incomplete = false }: { label: string; count: number; incomplete?: boolean }) {
+  /* While timeframes or risk ratings are missing, "none" cannot be claimed. */
+  const zero = count === 0 && !incomplete;
   return (
     <span
       style={{
@@ -379,7 +380,7 @@ function NoneChip({ label, count }: { label: string; count: number }) {
         border: `1px solid ${zero ? LINE : "#F0B9AC"}`,
       }}
     >
-      {label}: {zero ? "None recorded" : count}
+      {label}: {zero ? "None recorded" : count === 0 ? "Not assessed" : count}
     </span>
   );
 }
@@ -916,8 +917,8 @@ export default function ReviewRiskReport({
         {/* A category with nothing in it is a quiet chip; a category with items
             gets its table. */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "16px 36px 0" }}>
-          <NoneChip label="Immediate safety concerns" count={safetyList.length} />
-          <NoneChip label="Critical items" count={criticalList.length} />
+          <NoneChip label="Immediate safety concerns" count={safetyList.length} incomplete={assessment(findings).timeframeNotSet > 0} />
+          <NoneChip label="Critical items" count={criticalList.length} incomplete={assessment(findings).riskNotRated > 0} />
         </div>
         {safetyList.length > 0 && (
           <TaggedList title="Immediate safety concerns" list={safetyList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
@@ -1089,7 +1090,7 @@ export default function ReviewRiskReport({
         <div style={{ padding: "24px 36px 0" }}>
           <SectionHeading>Quick wins &mdash; immediate action items &middot; {quickWins.length}</SectionHeading>
           {quickWins.length === 0 ? (
-            <p style={{ fontSize: 12, color: INK_SOFT }}>Nothing marked Immediate in {discipline} this visit.</p>
+            <p style={{ fontSize: 12, color: INK_SOFT }}>{assessment(findings).timeframeNotSet > 0 ? `No finding is marked Immediate yet, but ${assessment(findings).timeframeNotSet} of ${findings.length} have no timeframe, so urgency is not assessed.` : `Nothing marked Immediate in ${discipline} this visit.`}</p>
           ) : (
             <table className="rr-table rr-amber">
               <thead>

@@ -21,7 +21,7 @@ import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from
 import { downloadReportPdf } from "@/lib/reportPdf";
 import { localDate } from "@/lib/attendance";
 import { findingRef } from "@/lib/refNumbers";
-import { controlledFilename, readiness, canExport, classCounts } from "@/lib/reportModel";
+import { controlledFilename, readiness, canExport, classCounts, isDocumentConflict, pendingBreakdown } from "@/lib/reportModel";
 import Link from "next/link";
 import { entity as entityOf } from "@/lib/programme";
 import { useRefNumbers } from "@/lib/useRefNumbers";
@@ -214,7 +214,7 @@ function ReportInner() {
             </ul>
           )}
           <div className="mt-2 text-[11px]" style={{ color: "#5B5570" }}>
-            {(() => { const c = classCounts(scoped.filter((f) => !f.internalOnly)); return `${c.nonCompliance} confirmed non-compliance(s), ${c.observation} observation(s), ${c.pending} awaiting verification.`; })()}
+            {(() => { const vis = scoped.filter((f) => !f.internalOnly); const c = classCounts(vis); const p = pendingBreakdown(vis); const dc = vis.filter(isDocumentConflict).length; return `${c.nonCompliance} confirmed non-compliance(s), ${c.observation} observation(s) (${dc} document conflict(s)), ${c.pending} awaiting verification (${p.evidenceRequests} evidence request(s), ${p.verificationRows} to verify on site).`; })()}
           </div>
         </div>
       )}
