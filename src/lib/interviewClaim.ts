@@ -63,3 +63,17 @@ export function stripRepeatedTail(lead: string, note: string): string {
 export function isWalkHeading(title: string | null | undefined): boolean {
   return /^\s*seen on the walk\s*\.?\s*$/i.test(title ?? "");
 }
+
+/** A note that holds BOTH an interviewee's claim and something the auditor
+ *  saw or a stated gap ("Interviewee reports X is done. Audit check: crack seen
+ *  (from the photograph)"). The claim still needs evidence; the sighting is its
+ *  own finding. Returns the two parts, or null when the note is not mixed. */
+export function splitMixedNote(text: string): { claim: string; sighted: string } | null {
+  if (!isInterviewClaim(text)) return null;
+  const m = /\b(?:walkabout\s*:|audit check\s*:|gap\s*:|note\s*:|seen on the walk\b|photos?\s+(?:confirm|show))/i.exec(text);
+  if (!m || m.index === 0) return null;
+  const claim = text.slice(0, m.index).replace(/[\s\u2014\-.;:]+$/, "").trim();
+  const sighted = text.slice(m.index).trim();
+  if (claim.length < 20 || sighted.length < 15) return null;
+  return { claim: /[.!?]$/.test(claim) ? claim : claim + ".", sighted };
+}
