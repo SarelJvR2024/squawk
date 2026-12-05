@@ -402,5 +402,9 @@ check(
   "a finding titled 'Seen on the walk' shows its comment, not the label",
   /isWalkHeading\(f\.title\) && !!f\.description\?\.trim\(\)/.test(report) && /!walkLabelled && f\.description/.test(report)
 );
+check(
+  "the report counts its previous open findings as closed, partially closed, open (repeat) and not verified, above the table",
+  /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /Not verified", b\.notVerified/.test(report)
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
