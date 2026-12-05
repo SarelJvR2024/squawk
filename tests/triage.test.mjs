@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isUnverifiedClaim, isInterviewClaim, hasStatedGapOrNote, hasSightedObservation, recordsSightingOrGap, stripRepeatedTail, isWalkHeading } from "../src/lib/interviewClaim.ts";
+import { isUnverifiedClaim, isInterviewClaim, hasStatedGapOrNote, hasSightedObservation, recordsSightingOrGap, splitMixedNote, stripRepeatedTail, isWalkHeading } from "../src/lib/interviewClaim.ts";
 import { buildTriageContext, checkOverlap, parseStandards, parseTriage, patchFor, shortlistChecks, standardsAgreement, standardsFor, titleFollowsWording, wordingPatch } from "../src/lib/triageSuggest.ts";
 
 let failures = 0;
@@ -170,5 +170,9 @@ check("'Seen on the walk' is recognised as a label, with or without its full sto
 const SIGHTED = "Audit check: apron pavement free of cracks. Crack seen across the stand (from the photograph).";
 const sj = parseTriage(claimJson("observed", { value: "needs-evidence", reason: "r", confidence: "high" }), sl, SIGHTED);
 check("a sighted defect (Audit check: / from the photograph) or a stated gap is never auto-typed needs-evidence: left for a person to decide", sj.findingType === null && hasSightedObservation(SIGHTED) && recordsSightingOrGap("Gap: testing twice a year is below clause 4.6.3") && parseTriage(claimJson("observed", { value: "needs-evidence", reason: "r", confidence: "high" }), sl, "Gap: friction testing frequency not stated.").findingType === null && parseTriage(claimJson("observed", { value: "non-compliance", reason: "r", confidence: "high" }), sl, SIGHTED).findingType?.value === "non-compliance");
+const MIXED = "Interviewee reports the apron is inspected daily and cracks are repaired, aligned with Policy. Audit check: apron pavement free of cracks. Crack seen across the stand (from the photograph).";
+const sp = splitMixedNote(MIXED);
+check("a note holding an interviewee claim AND a sighting splits in two; a pure claim, a pure sighting and a leading marker do not", sp !== null && /^Interviewee reports/.test(sp.claim) && /Aligned with Policy|aligned with Policy/.test(sp.claim) && /^Audit check:/.test(sp.sighted) && !/Audit check/.test(sp.claim) && splitMixedNote(CLAIM) === null && splitMixedNote("Audit check: crack seen across the stand, from the photograph") === null);
+check("the review card offers the split only on the reviewer's press, keeps the claim as Requires evidence and leaves the sighted row untyped", /data-testid="split-row"/.test(ui) && /Split into two findings/.test(ui) && /findingType: "needs-evidence"/.test(ui) && /findingType: undefined/.test(ui));
 console.log(failures === 0 ? "\nAI TRIAGE OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

@@ -23,6 +23,8 @@ import { entity as entityOf } from "@/lib/programme";
 import { fullPhotoBlob } from "@/lib/recordimage";
 import { checkRefOf } from "@/lib/reportText";
 import { loadReference } from "@/lib/reference";
+import { splitMixedNote } from "@/lib/interviewClaim";
+import { useStore } from "@/lib/store";
 import { buildTriageContext, parseTriage, patchFor, standardsAgreement, wordingPatch, type StandardsVerdict, type TriageSuggestion } from "@/lib/triageSuggest";
 import { basicTidy, wordDiff } from "@/lib/wordDiff";
 import { Pill } from "@/components/ui/primitives";
@@ -163,6 +165,19 @@ export default function BulkTriageSuggest({
     const link = patch.checkId ? checksById.get(patch.checkId) ?? prop.shortlist?.find((c) => c.id === patch.checkId) : undefined;
     if (link && !f.system && link.discipline === f.discipline) patch.system = link.system;
     apply(f, patch);
+  }
+
+  /* Splits a mixed note in two, only when the reviewer presses the button: the
+     interviewee's claim stays on this row as Requires evidence, and what the
+     auditor saw becomes its own finding with the same asset, check and photos. */
+  function splitRow(f: Finding) {
+    const parts = splitMixedNote(f.description || f.title);
+    if (!parts) return;
+    const { id: _id, createdAt: _c, entity: _e, ...rest } = f as Finding & { createdAt?: unknown };
+    void _id; void _c; void _e;
+    useStore.getState().addFinding({ ...rest, title: parts.sighted.slice(0, 90), description: parts.sighted, findingType: undefined } as Omit<Finding, "id" | "createdAt" | "entity">);
+    onChangeOne(f.id, { title: parts.claim.slice(0, 90), description: parts.claim, findingType: "needs-evidence" });
+    setProposals((p) => ({ ...p, [f.id]: { ...p[f.id], state: "applied" } }));
   }
 
   function reject(id: string) {
@@ -312,6 +327,13 @@ export default function BulkTriageSuggest({
                   {prop.state === "applied" && <div style={{ color: "var(--good)" }}>Applied.</div>}
                   {prop.state === "proposed" && (
                     <>
+                      {splitMixedNote(f.description || f.title) && (
+                        <div className="mb-1.5 rounded-[6px] border px-2 py-1.5" style={{ borderColor: "var(--warn-line, var(--line-2))", background: "var(--warn-bg, var(--sunken))" }} data-testid="split-row">
+                          This note holds an interviewee&rsquo;s claim and something the auditor saw or a stated gap. They are two findings.{" "}
+                          <button type="button" className="underline font-semibold" onClick={() => splitRow(f)}>Split into two findings</button>
+                          {" "}(the claim stays here as Requires evidence; the sighted part becomes its own finding, untyped, for you to rate).
+                        </div>
+                      )}
                       {s?.finding.kind === "unverified-claim" && (
                         <div className="mb-1.5 rounded-[6px] border px-2 py-1.5" style={{ borderColor: "var(--warn-line, var(--line-2))", background: "var(--warn-bg, var(--sunken))" }}>
                           This note records what an interviewee said is in place. Nothing was sighted and no gap is stated, so it is not a non-compliance yet: it requires evidence to verify. See Type below.
