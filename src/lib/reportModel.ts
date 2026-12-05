@@ -62,6 +62,12 @@ export interface IssuedRevision {
   snapshot: string;
 }
 
+/** A Final issue is approved by a named person who is not the preparer. */
+export function approverIsIndependent(approver: string | null | undefined, preparer: string | null | undefined): boolean {
+  const a = (approver ?? "").trim().toLowerCase();
+  return a.length > 1 && a !== (preparer ?? "").trim().toLowerCase();
+}
+
 /** Issue a revision. An issued revision is never overwritten: issuing again with
  *  different content makes the next revision; issuing identical content again
  *  returns the revision already on record, filename and content unchanged. */

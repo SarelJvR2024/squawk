@@ -480,6 +480,8 @@ export default function ReviewRiskReport({
   auditor,
   previous = [],
   photoAnnexure = false,
+  approval = null,
+  revisionLabel,
 }: {
   findings: Finding[];
   discipline: string;
@@ -498,6 +500,9 @@ export default function ReviewRiskReport({
   /** "Include Photographic Annexure": a 2-up grid of full-size photographs
    *  at the very end of the report. Off by default. */
   photoAnnexure?: boolean;
+  /** Set only when a named, independent approver has approved a Final issue. */
+  approval?: { approvedBy: string; approvedAt: string } | null;
+  revisionLabel?: string;
 }) {
   const airport = entityOf(entityCode);
   const visitId = useStore((st) => st.visit);
@@ -782,7 +787,7 @@ export default function ReviewRiskReport({
           size: A4 portrait;
           margin: 15mm 12mm 15mm 12mm;
           @top-left { content: "${runningHead}"; font-family: Arial, Helvetica, sans-serif; font-size: 8px; color: ${INK_SOFT}; }
-          @bottom-left { content: "Generated ${stamp} \\00B7 Interim, system-generated report: subject to update"; font-family: Arial, Helvetica, sans-serif; font-size: 7.5px; color: ${INK_SOFT}; }
+          @bottom-left { content: "Generated ${stamp} \\00B7 ${statusFor(approval) === "Final" ? "Final report" : "Interim, system-generated report: subject to update"}"; font-family: Arial, Helvetica, sans-serif; font-size: 7.5px; color: ${INK_SOFT}; }
           @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Arial, Helvetica, sans-serif; font-size: 8px; color: ${INK_SOFT}; }
         }
         @page :first { @top-left { content: none; } }
@@ -845,8 +850,9 @@ export default function ReviewRiskReport({
           </h1>
           <div style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{discipline}</div>
           <div data-testid="report-status" style={{ display: "inline-block", marginTop: 10, padding: "3px 10px", border: "1px solid rgba(255,255,255,0.6)", borderRadius: 4, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
-            {statusLabel(statusFor(null))}
+            {statusLabel(statusFor(approval))}{revisionLabel ? ` \u00b7 ${revisionLabel}` : ""}
           </div>
+          {statusFor(approval) === "Final" && approval && <div data-testid="report-approval" style={{ fontSize: 11, opacity: 0.9, marginTop: 6 }}>Approved by {approval.approvedBy} on {approval.approvedAt}</div>}
           <div style={{ fontSize: 12, opacity: 0.85, marginTop: 8 }}>
             Audit period: {auditPeriodOf(airport) || visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} by {auditor || "—"}
           </div>
@@ -1206,7 +1212,8 @@ export default function ReviewRiskReport({
           className="rr-card"
           style={{ margin: "18px 36px 0", padding: "12px 14px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 9.5, lineHeight: 1.5, color: INK }}
         >
-          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>Interim report, copyright and limitations</div>
+          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>{statusFor(approval) === "Final" ? "Copyright and limitations" : "Interim report, copyright and limitations"}</div>
+          {statusFor(approval) !== "Final" && (
           <p style={{ margin: "0 0 4px" }}>
             <strong>Interim status.</strong> This is an interim, system-generated report. It is based only on the
             information, records, evidence and observations available to the audit team at the time of generation
@@ -1215,6 +1222,7 @@ export default function ReviewRiskReport({
             may be updated, corrected or withdrawn as new information becomes available. A blank field means not yet
             captured, not a decision.
           </p>
+          )}
           <p style={{ margin: "0 0 4px" }}>
             <strong>No warranty or reliance.</strong> The content is provided in good faith for information only. No
             representation or warranty, express or implied, is given as to its completeness or accuracy, and it must not

@@ -12,7 +12,7 @@
  *  IndexedDB. No entity/visit param to keep in sync, no risk of it reading a
  *  stale query string: see ReviewRiskReport.tsx for the report itself. */
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAdhoc, useVerifications, useEntityCode, useEvidenceItems, useResponses, useStore, useVisitFindings, useVisits } from "@/lib/store";
 import { withLinkedPhotos } from "@/lib/walkPhotos";
@@ -21,7 +21,7 @@ import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from
 import { downloadReportPdf } from "@/lib/reportPdf";
 import { localDate } from "@/lib/attendance";
 import { findingRef } from "@/lib/refNumbers";
-import { controlledFilename, readiness, canExport, classCounts, isDocumentConflict, pendingBreakdown } from "@/lib/reportModel";
+import { controlledFilename, readiness, canExport, classCounts, isDocumentConflict, pendingBreakdown, issueRevision, approverIsIndependent, type IssuedRevision, type ReportStatus } from "@/lib/reportModel";
 import Link from "next/link";
 import { entity as entityOf } from "@/lib/programme";
 import { useRefNumbers } from "@/lib/useRefNumbers";
@@ -88,22 +88,32 @@ function ReportInner() {
     [outstanding, verifications, discipline, wholeAirport, everyFinding]
   );
 
-  const issues = useMemo(
-    () =>
-      readiness({
-        airportName: entityOf(entityCode)?.name ?? null,
-        disciplineName: discipline || null,
-        auditPeriod: visitLabel || null,
-        issueDate: null,
-        preparedBy: auditor || null,
-        findings: scoped.filter((f) => !f.internalOnly),
-        lowPhotoCount: 0,
-        previousNotVerified: previous.filter((p) => p.status === "Not yet verified").length,
-      }),
-    [entityCode, discipline, visitLabel, auditor, scoped, previous]
-  );
   const [showPrep, setShowPrep] = useState(false);
-  const gate = canExport(issues, "Interim", { approved: false, warningsAcknowledged: false });
+  /* Document control: revisions issued for this airport and discipline, and who
+     approved. Kept on this device (no shared store exists yet), so it is shown
+     as such in the panel. */
+  const ctlKey = `squawk.doccontrol.${entityCode}.${discipline}`;
+  const [register, setRegister] = useState<IssuedRevision[]>([]);
+  const [mode, setMode] = useState<ReportStatus>("Interim");
+  const [approver, setApprover] = useState("");
+  const [ack, setAck] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(ctlKey);
+      if (raw) { const j = JSON.parse(raw); setRegister(Array.isArray(j.register) ? j.register : []); setApprover(typeof j.approver === "string" ? j.approver : ""); }
+    } catch { /* storage unavailable: start empty */ }
+  }, [ctlKey]);
+  const saveCtl = (r: IssuedRevision[], a: string) => { try { localStorage.setItem(ctlKey, JSON.stringify({ register: r, approver: a })); } catch { /* ignore */ } };
+  const latest = register.reduce<IssuedRevision | null>((m, r) => (!m || r.revision > m.revision ? r : m), null);
+  const issueDay = localDate(Date.now());
+  const approved = approverIsIndependent(approver, auditor);
+  const issuesFor = useMemo(
+    () => readiness({ airportName: entityOf(entityCode)?.name ?? null, disciplineName: discipline || null, auditPeriod: visitLabel || null, issueDate: issueDay, preparedBy: auditor || null, findings: scoped.filter((f) => !f.internalOnly), lowPhotoCount: 0, previousNotVerified: previous.filter((p) => p.status === "Not yet verified").length }, mode),
+    [entityCode, discipline, visitLabel, auditor, scoped, previous, mode, issueDay]
+  );
+  const gate = canExport(issuesFor, mode, { approved, warningsAcknowledged: ack });
+  const snapshot = useMemo(() => JSON.stringify(scoped.filter((f) => !f.internalOnly).map((f) => [f.id, f.title, f.description, f.findingType, f.severity, f.likelihood, f.timeline, f.actionPlan])), [scoped]);
+  const airportShort = entityOf(entityCode).name.replace(/ International Airport$| Airport$/i, "");
 
   if (!hydrated) {
     return (
@@ -153,7 +163,7 @@ function ReportInner() {
             className="rounded-[8px] border px-3 py-2 text-[12px] font-semibold"
             style={{ borderColor: "#DEDAEA", color: "#2D1956", background: "#FFFFFF" }}
           >
-            Prepare report ({issues.filter((x) => x.level === "blocker").length} blocking, {issues.filter((x) => x.level === "warning").length} to review)
+            Prepare report ({issuesFor.filter((x) => x.level === "blocker").length} blocking, {issuesFor.filter((x) => x.level === "warning").length} to review)
           </button>
           <button
             type="button"
@@ -173,10 +183,12 @@ function ReportInner() {
               try {
                 const root = document.querySelector<HTMLElement>(".rr-report-page");
                 if (!root) throw new Error("Report not on screen yet");
-                const day = localDate(Date.now());
+                const res = issueRevision(register, { status: mode, issueDate: issueDay, snapshot, airportShort, discipline });
+                setRegister(res.register);
+                saveCtl(res.register, approver);
                 await downloadReportPdf(
                   root,
-                  controlledFilename({ airportShort: entityOf(entityCode).name.replace(/ International Airport$| Airport$/i, ""), discipline, status: "Interim", issueDate: day, revision: 0 }),
+                  res.issued.filename,
                   { header: `Squawk Assurance \u00b7 ${discipline} \u00b7 ${entityCode} \u00b7 ${visitLabel}` }
                 );
               } catch (e) {
@@ -195,13 +207,34 @@ function ReportInner() {
       {showPrep && (
         <div className="rr-report-toolbar border-b px-5 py-3" style={{ background: "#FBFAFD", borderColor: "#DEDAEA" }} data-testid="prepare-panel">
           <div className="mb-2 text-[12px] font-semibold" style={{ color: "#2D1956" }}>
-            Prepare report &mdash; this is an Interim export. A Final issue needs the authorised reviewer&rsquo;s approval, which is not recorded yet.
+            Prepare report &mdash; document control (kept on this device)
           </div>
-          {issues.length === 0 ? (
+          <div className="mb-2 flex flex-wrap items-center gap-3 text-[12px]" data-testid="doc-control">
+            <label>Status{" "}
+              <select value={mode} onChange={(e) => setMode(e.target.value as ReportStatus)} data-testid="doc-status" className="rounded border px-1 py-0.5">
+                <option>Interim</option>
+                <option>Final</option>
+              </select>
+            </label>
+            <span>Prepared by: <strong>{auditor || "not recorded"}</strong></span>
+            <span>Issue date: <strong>{issueDay}</strong></span>
+            <span>Latest issued: <strong data-testid="doc-latest">{latest ? `R${String(latest.revision).padStart(2, "0")} (${latest.status}, ${latest.issueDate})` : "none yet"}</strong></span>
+            {mode === "Final" && (
+              <>
+                <label>Approved by{" "}
+                  <input value={approver} onChange={(e) => { setApprover(e.target.value); saveCtl(register, e.target.value); }} data-testid="doc-approver" placeholder="name of an independent reviewer" className="rounded border px-1 py-0.5" />
+                </label>
+                {!approved && <span style={{ color: "#B3261E" }}>A Final issue needs an approver other than the preparer.</span>}
+                <label><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> I accept the open limitations below</label>
+              </>
+            )}
+            {!gate.ok && <span style={{ color: "#B3261E" }} data-testid="doc-gate">{gate.reason}</span>}
+          </div>
+          {issuesFor.length === 0 ? (
             <div className="text-[12px]" style={{ color: "#1B7F4B" }}>Nothing outstanding.</div>
           ) : (
             <ul className="space-y-1 text-[12px]">
-              {issues.map((x, i) => {
+              {issuesFor.map((x, i) => {
                 const f = x.findingId ? scoped.find((y) => y.id === x.findingId) : undefined;
                 return (
                   <li key={i} style={{ color: x.level === "blocker" ? "#B3261E" : "#8A5A00" }}>
@@ -228,6 +261,8 @@ function ReportInner() {
         auditor={auditor}
         previous={previous}
         photoAnnexure={annexure}
+        approval={mode === "Final" && approved ? { approvedBy: approver.trim(), approvedAt: issueDay } : null}
+        revisionLabel={`Draft for R${String((latest?.revision ?? 0) + 1).padStart(2, "0")}`}
       />
     </>
   );

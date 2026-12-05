@@ -92,9 +92,12 @@ check("pending rows are counted as evidence requests or verification rows, docum
   return p.evidenceRequests === 1 && p.verificationRows === 1 && M.isDocumentConflict({ findingType: "observation", description: "The two registers conflict" }) && !M.isDocumentConflict({ findingType: "non-compliance", description: "conflict" });
 })());
 
+check("a Final issue needs a named approver who is not the preparer", M.approverIsIndependent("Thabile", "Sarel") && !M.approverIsIndependent("sarel ", "Sarel") && !M.approverIsIndependent("", "Sarel") && !M.approverIsIndependent(null, "Sarel"));
+check("document control: the page records issued revisions, gates Final on the approver and passes the approval to the report", /issueRevision\(register/.test(page) && /approverIsIndependent\(approver, auditor\)/.test(page) && /data-testid="doc-approver"/.test(page) && /approval=\{mode === "Final" && approved/.test(page) && /statusFor\(approval\)/.test(report));
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
-check("the PDF uses the controlled file name, not the old generic one", /controlledFilename\(/.test(page) && !/Root-cause-report-/.test(page));
+check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));
 
 console.log(failures === 0 ? "\nREPORT MODEL OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
