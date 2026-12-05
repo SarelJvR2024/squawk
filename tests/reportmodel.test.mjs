@@ -95,6 +95,11 @@ check("pending rows are counted as evidence requests or verification rows, docum
 check("a Final issue needs a named approver who is not the preparer", M.approverIsIndependent("Thabile", "Sarel") && !M.approverIsIndependent("sarel ", "Sarel") && !M.approverIsIndependent("", "Sarel") && !M.approverIsIndependent(null, "Sarel"));
 check("document control: the page records issued revisions, gates Final on the approver and passes the approval to the report", /issueRevision\(register/.test(page) && /approverIsIndependent\(approver, auditor\)/.test(page) && /data-testid="doc-approver"/.test(page) && /approval=\{mode === "Final" && approved/.test(page) && /statusFor\(approval\)/.test(report));
 
+check("the report has a contents list whose links all land on a section, and register refs link to the finding's detail row", (() => {
+  const ids = [...report.matchAll(/\["(sec-[a-z]+)",/g)].map((m) => m[1]);
+  return /data-testid="report-contents"/.test(report) && ids.length >= 6 && ids.every((i) => report.includes(`id="${i}"`)) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && (report.match(/anchor=\{`f-\$\{f\.id\}`\}/g) ?? []).length === 2;
+})());
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));
