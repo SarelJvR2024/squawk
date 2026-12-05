@@ -24,7 +24,14 @@ export function hasStatedGapOrNote(text: string): boolean {
 
 /** Something the auditor saw: the walk or a photograph. Not a claim. */
 export function hasSightedObservation(text: string): boolean {
-  return /\bwalkabout\s*:|\bseen on the walk\b|\bphotos?\s+(?:confirm|show)/i.test(text);
+  return /\bwalkabout\s*:|\bseen on the walk\b|\bphotos?\s+(?:confirm|show)|\baudit check\s*:|\(\s*from the photograph\s*\)|\bfrom the photograph\b/i.test(text);
+}
+
+/** A note that records a sighting or states a gap is not waiting for evidence
+ *  on its own say-so: a model rating it "needs-evidence" is not applied
+ *  automatically, the row stays flagged for the reviewer to decide. */
+export function recordsSightingOrGap(text: string): boolean {
+  return hasSightedObservation(text) || hasStatedGapOrNote(text);
 }
 
 /** An interview claim with nothing sighted and no gap stated: it needs evidence. */

@@ -22,7 +22,7 @@
  *
  *  The prompt itself is in assistPrompts.ts (the `triage` task). */
 
-import { isUnverifiedClaim, isInterviewClaim } from "./interviewClaim";
+import { isUnverifiedClaim, isInterviewClaim, recordsSightingOrGap } from "./interviewClaim";
 import { IMPACT_AREAS, ROOT_CAUSES, TIMELINES } from "./riskVocab";
 import { checkRefOf, cleanSpeech } from "./reportText";
 import { basisItems } from "./standards";
@@ -334,7 +334,9 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
                 : "The note repeats the audit check without recording a departure from it, so the check was most likely met.",
           confidence: ft && str(ft.value) === "compliant" ? (conf(ft.confidence) === "low" ? "medium" : conf(ft.confidence)) : ("medium" as Confidence),
         }
-      : ft && (str(ft.value) === "non-compliance" || str(ft.value) === "observation" || str(ft.value) === "needs-evidence")
+      : ft && str(ft.value) === "needs-evidence" && recordsSightingOrGap(original)
+        ? null
+        : ft && (str(ft.value) === "non-compliance" || str(ft.value) === "observation" || str(ft.value) === "needs-evidence")
         ? { value: str(ft.value) as "non-compliance" | "observation" | "needs-evidence", reason: str(ft.reason), confidence: conf(ft.confidence) }
         : null;
   const cl = (j.checkLink ?? null) as Record<string, unknown> | null;
