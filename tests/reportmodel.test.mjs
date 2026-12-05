@@ -76,7 +76,7 @@ check("effective resolution comes from source pixels and printed width", M.effec
 /* readiness */
 const base = { airportName: "O.R. Tambo International Airport", disciplineName: "Civil Infrastructure", auditPeriod: "Sep 2026", issueDate: "2026-12-05", preparedBy: "Sarel", findings: [] };
 check("complete identification has no blockers", M.readiness(base).every((x) => x.level !== "blocker"));
-check("missing identification is a blocker, not a warning", M.readiness({ ...base, airportName: "", issueDate: null }).filter((x) => x.level === "blocker").length === 2);
+check("missing airport name blocks an Interim export; a missing issue date only blocks a Final issue", M.readiness({ ...base, airportName: "", issueDate: null }).filter((x) => x.level === "blocker").length === 1 && M.readiness({ ...base, issueDate: null }, "Final").some((x) => x.code === "issue-date" && x.level === "blocker"));
 check("unassessed risk and timeframe are warnings, and a draft placeholder is a blocker", (() => {
   const r = M.readiness({ ...base, findings: [{ id: "f1", title: "TBC", description: "x", severity: null, likelihood: null }] });
   return r.some((x) => x.code === "risk" && x.level === "warning") && r.some((x) => x.code === "placeholder" && x.level === "blocker" && x.findingId === "f1");
