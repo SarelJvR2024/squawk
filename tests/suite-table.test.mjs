@@ -227,6 +227,7 @@ const WORDS = {
   "hundred-and-thirty-five": 135,
   "hundred-and-thirty-six": 136,
   "hundred-and-thirty-seven": 137,
+  "hundred-and-thirty-eight": 138,
   "hundred-and-ten": 110,
   "thirty-seven": 37,
   "twenty-four": 24, "twenty-five": 25, "twenty-six": 26,

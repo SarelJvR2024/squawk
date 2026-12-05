@@ -62,6 +62,7 @@ import { useStore } from "@/lib/store";
 import { entity as entityOf } from "@/lib/programme";
 import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
+import { isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
 import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/riskVocab";
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
 import { evidenceRef, findingRef } from "@/lib/refNumbers";
@@ -111,16 +112,19 @@ function findingParts(f: Finding, responses: Record<string, Response>, requireme
   const lead: string[] = [];
   const note: string[] = [];
   if (r?.observation) lead.push(cleanSpeech(r.observation));
-  const main = reportFindingText(f, requirementOf(f.checkId));
+  /* "Seen on the walk" is only a label: the comment is the finding. */
+  const walkLabelled = isWalkHeading(f.title) && !!f.description?.trim();
+  const main = reportFindingText(walkLabelled ? { ...f, title: f.description } : f, requirementOf(f.checkId));
   lead.push(main.text);
   /* The detailed note is its own paragraph under the heading, never folded into
      the heading's line (Sarel, 1 Dec 2026: "the detailed note should be in the
      findings column and the report, not just the issue heading"). */
-  if (f.description && f.title && f.description !== f.title && !main.flags.includes("question-only")) note.push(cleanSpeech(f.description));
+  if (!walkLabelled && f.description && f.title && f.description !== f.title && !main.flags.includes("question-only")) note.push(cleanSpeech(f.description));
   if (r?.evidenceProves) note.push(cleanSpeech(r.evidenceProves));
   const clean = (a: string[]) => stripPlaceholders(scrubCodes(a.filter(Boolean).join(" \u2014 ")));
-  const l = clean(lead);
   const n = clean(note);
+  /* The heading and the note can carry the same evidence request, the first cut off mid-sentence. */
+  const l = stripRepeatedTail(clean(lead), n);
   return l || n ? { lead: l, note: n } : { lead: PENDING_PLACEHOLDER, note: "" };
 }
 
@@ -158,7 +162,7 @@ function FindingCell({ f, responses, requirementOf, checkOf }: { f: Finding; res
         )}
       </div>
       <div>
-        <span style={{ ...label, fontSize: 9, color: INK_SOFT }}>DEFECT OBSERVED:</span> {body}
+        <span style={{ ...label, fontSize: 9, color: INK_SOFT }}>{isInterviewClaim(lead) ? "INTERVIEW RESPONSE:" : "DEFECT OBSERVED:"}</span> {body}
       </div>
     </>
   );
@@ -445,6 +449,7 @@ export default function ReviewRiskReport({
 
   const nonCompliances = findings.filter((f) => findingTypeFor(f) === "non-compliance").length;
   const observations = findings.filter((f) => findingTypeFor(f) === "observation").length;
+  const awaitingEvidence = findings.filter((f) => findingTypeFor(f) === "needs-evidence").length;
   /* Two separate tags, reported separately (Sarel, 26 Nov 2026): an
      immediate safety concern is not the same call as a critical item. */
   const safetyList = findings.filter((f) => f.safetyTag);
@@ -503,7 +508,10 @@ export default function ReviewRiskReport({
      yet), not an error, so it is shown as a sentence, not an empty table. */
 
   const ncList = sorted.filter((f) => findingTypeFor(f) === "non-compliance");
-  const obsList = sorted.filter((f) => findingTypeFor(f) !== "non-compliance");
+  /* Something still waiting for evidence is reported as that, never as a
+     non-compliance (Sarel, 5 Dec 2026): its own section, after the real ones. */
+  const evList = sorted.filter((f) => findingTypeFor(f) === "needs-evidence");
+  const obsList = sorted.filter((f) => findingTypeFor(f) !== "non-compliance" && findingTypeFor(f) !== "needs-evidence");
 
   /* The linked audit check's own wording, so a finding whose text is only that
      question can be caught (see reportText.ts). */
@@ -628,6 +636,43 @@ export default function ReviewRiskReport({
     );
   };
 
+  /* Rows that still need evidence: what was reported, and what would verify it.
+     No root cause, urgency or "defect" wording: nothing has been found wrong. */
+  const evidenceFindingsTable = (list: Finding[]) => (
+    <table className="rr-table" data-testid="report-awaiting-evidence">
+      <thead>
+        <tr>
+          <th style={{ width: "10%" }}>Ref</th>
+          <th style={{ width: "13%" }}>Asset system</th>
+          <th style={{ width: "39%" }}>What was reported</th>
+          <th style={{ width: "38%" }}>Evidence needed to verify</th>
+        </tr>
+      </thead>
+      {list.map((f) => {
+        const { lead, note } = findingParts(f, responses, requirementOf);
+        const req = f.checkId ? requirementOf(f.checkId)?.trim() : undefined;
+        const ref = checkRefOf(f.checkId);
+        return (
+          <tbody key={f.id} className="rr-unit">
+            <tr>
+              <RefCell value={findingRef(f)} />
+              <td style={{ fontWeight: 700 }}>{f.system || "General"}</td>
+              <td>
+                {req && (
+                  <div style={{ fontSize: 9, lineHeight: 1.35, color: INK_SOFT, marginBottom: 4 }}>
+                    <span style={{ fontWeight: 700, letterSpacing: "0.04em" }}>AUDIT CHECK{ref ? ` ${ref}` : ""} &mdash; REQUIREMENT:</span> {req}
+                  </div>
+                )}
+                {lead}
+              </td>
+              <td>{note || "\u2014"}</td>
+            </tr>
+          </tbody>
+        );
+      })}
+    </table>
+  );
+
   const generated = new Date();
   /* Strings that go into CSS `content:`; quotes and backslashes removed so a name
      can never break out of the declaration. */
@@ -743,6 +788,7 @@ export default function ReviewRiskReport({
                   <>
                     <Pill2 bg="#FBE4DE" fg="#B3261E">{nonCompliances} non-compliance{nonCompliances === 1 ? "" : "s"}</Pill2>
                     <Pill2 bg={PURPLE_SOFT} fg={PURPLE}>{observations} observation{observations === 1 ? "" : "s"}</Pill2>
+                    {awaitingEvidence > 0 && <Pill2 bg="#FFF3D6" fg="#8A5A00">{awaitingEvidence} awaiting evidence</Pill2>}
                   </>
                 ),
               },
@@ -976,6 +1022,16 @@ export default function ReviewRiskReport({
             findingsTable(ncList)
           )}
         </div>
+
+        {evList.length > 0 && (
+          <div style={{ padding: "24px 36px 0" }}>
+            <SectionHeading>Requires evidence to verify &middot; {evList.length} in {discipline}</SectionHeading>
+            <p style={{ fontSize: 10.5, color: INK_SOFT, margin: "0 0 8px" }}>
+              Reported to the audit team as in place. Nothing has been sighted yet, so these are not findings: each becomes compliant or a finding once the evidence is received.
+            </p>
+            {evidenceFindingsTable(evList)}
+          </div>
+        )}
 
         <div style={{ padding: "24px 36px 0" }}>
           <SectionHeading>Observations &middot; {obsList.length} in {discipline}</SectionHeading>

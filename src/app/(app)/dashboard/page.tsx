@@ -30,6 +30,8 @@ import {
   useVisits,
 } from "@/lib/store";
 import { isOutstanding } from "@/lib/evidence";
+import { findingTypeFor } from "@/lib/reviewRisk";
+import { priorBreakdown } from "@/lib/priorBreakdown";
 import { portalIdFor } from "@/lib/sites";
 import { auditWindow, ENTITIES, PROGRAMME_VISITS } from "@/lib/programme";
 import { BAND_AS_RATING, BAND_META, LIKELIHOODS, SEVERITIES, bandFor, movement, worstBand } from "@/lib/risk";
@@ -267,6 +269,8 @@ export default function DashboardPage() {
     if (m.type === "unmapped") return false;
     return m.systems.flatMap((s) => checksOf(entityCode, p.discipline, s)).length === 0;
   }).length;
+
+  const priorSplit = priorBreakdown(priorScope.map((p) => verifications[p.portalId]?.outcome));
 
   const kpi = (label: string, value: string | number, tone?: "good" | "bad" | "warn") => (
     <div
@@ -509,6 +513,31 @@ export default function DashboardPage() {
                 {breakdown("Non-compliant", stats.NC, "bad")}
                 {breakdown("Awaiting evidence", stats.NV, "warn")}
                 {breakdown("Not applicable", stats.NA)}
+              </div>
+            </div>
+            {/* Open findings split by what they are (Sarel, 5 Dec 2026). A row still waiting for
+                evidence is not a non-compliance, so it is counted on its own. Same types the
+                Triage table and the report use. */}
+            <div className="mb-3.5 border-t pt-2.5" style={{ borderColor: "var(--line)" }} data-testid="findings-by-type">
+              <span className="label-xs" style={{ color: "var(--ink-4)" }}>
+                Open findings, by type
+              </span>
+              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+                {breakdown("Non-compliances", scopedFindings.filter((f) => findingTypeFor(f) === "non-compliance").length, "bad")}
+                {breakdown("Requires evidence to verify", scopedFindings.filter((f) => findingTypeFor(f) === "needs-evidence").length, "warn")}
+                {breakdown("Observations", scopedFindings.filter((f) => findingTypeFor(f) === "observation").length)}
+              </div>
+            </div>
+            {/* Previous open findings, by where they stand now (Sarel, 5 Dec 2026). */}
+            <div className="mb-3.5 border-t pt-2.5" style={{ borderColor: "var(--line)" }} data-testid="prior-by-outcome">
+              <span className="label-xs" style={{ color: "var(--ink-4)" }}>
+                Previous open findings, {priorSplit.total} in scope, by status now
+              </span>
+              <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+                {breakdown("Closed", priorSplit.closed, "good")}
+                {breakdown("Partially closed", priorSplit.partial, "warn")}
+                {breakdown("Open (repeat)", priorSplit.open, "bad")}
+                {breakdown("Not verified", priorSplit.notVerified)}
               </div>
             </div>
 

@@ -87,8 +87,8 @@ check(
     const fn = start === -1 ? "" : report.slice(start, report.indexOf("\n}\n", start) + 2);
     return (
       fn.length > 0 &&
-      fn.indexOf("r?.observation") < fn.indexOf("reportFindingText(f") &&
-      fn.indexOf("reportFindingText(f") < fn.indexOf("r?.evidenceProves")
+      fn.indexOf("r?.observation") < fn.indexOf("reportFindingText(") &&
+      fn.indexOf("reportFindingText(") < fn.indexOf("r?.evidenceProves")
     );
   })()
 );
@@ -393,6 +393,14 @@ check(
 check(
   "root causes and impacts sit under their own small-caps labels in the report, each group shown only when it has entries",
   /className="rr-taglabel">Root cause</.test(report) && /className="rr-taglabel">Impact</.test(report) && /\.rr-taglabel \{/.test(report)
+);
+check(
+  "the report keeps what still needs evidence out of the non-compliances: its own section and count, a different label, and nothing printed twice",
+  /findingTypeFor\(f\) === "needs-evidence"/.test(report) && /Requires evidence to verify &middot; \{evList\.length\}/.test(report) && /awaiting evidence/.test(report) && /INTERVIEW RESPONSE:/.test(report) && /stripRepeatedTail\(clean\(lead\), n\)/.test(report) && /data-testid="report-awaiting-evidence"/.test(report) && /findingTypeFor\(f\) !== "non-compliance" && findingTypeFor\(f\) !== "needs-evidence"/.test(report)
+);
+check(
+  "a finding titled 'Seen on the walk' shows its comment, not the label",
+  /isWalkHeading\(f\.title\) && !!f\.description\?\.trim\(\)/.test(report) && /!walkLabelled && f\.description/.test(report)
 );
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
