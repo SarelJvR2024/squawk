@@ -312,6 +312,11 @@ export default function BulkTriageSuggest({
                   {prop.state === "applied" && <div style={{ color: "var(--good)" }}>Applied.</div>}
                   {prop.state === "proposed" && (
                     <>
+                      {s?.finding.kind === "confirmation" && (
+                        <div className="mb-1.5 rounded-[6px] border px-2 py-1.5" style={{ borderColor: "var(--warn-line, var(--line-2))", background: "var(--warn-bg, var(--sunken))" }}>
+                          This note records a discussion or a confirmation that things are in order. No departure was recorded, so it is most likely a compliance and belongs in internal notes, not the findings: see Type below.
+                        </div>
+                      )}
                       {s?.finding.kind === "restates-check" && (
                         <div className="mb-1.5 rounded-[6px] border px-2 py-1.5" style={{ borderColor: "var(--warn-line, var(--line-2))", background: "var(--warn-bg, var(--sunken))" }}>
                           This note repeats the audit check. No condition was recorded, so the wording is left as it is, and the check was most likely met: see Type below.
@@ -472,7 +477,7 @@ export default function BulkTriageSuggest({
                           onClick={() => { apply(f, wordingPatch(f, suggested.trim())); advance(); }}
                           className="rounded-[7px] border px-3 py-1.5 text-[11px] font-semibold"
                           style={{ borderColor: "var(--line-2)", color: "var(--ink-2)" }}
-                          disabled={!suggested.trim() || s?.finding.kind === "restates-check"}
+                          disabled={!suggested.trim() || s?.finding.kind === "restates-check" || s?.finding.kind === "confirmation"}
                         >
                           Wording only
                         </button>

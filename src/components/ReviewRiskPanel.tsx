@@ -43,7 +43,8 @@ import { TRACKING_LABEL, trackingStage } from "@/lib/evidence";
 import { entity as entityOf } from "@/lib/programme";
 import { checksAt, checksOf, disciplinesAt, systemsOf } from "@/lib/register";
 import { ALL_PROCEDURES, docRefLabel, procedureMatches } from "@/lib/library";
-import { useStore, useEvidenceItems, useFieldSaveStatus, useResponses, useVisitId } from "@/lib/store";
+import { useStore, useEvidenceItems, useFieldSaveStatus, useResponses, useVisitId, useAdhoc } from "@/lib/store";
+import { withLinkedPhotos } from "@/lib/walkPhotos";
 import { AttachmentStrip, PhotoButton } from "@/components/Capture";
 import { Chip, Pill, SaveStatusPill } from "@/components/ui/primitives";
 import type { Compliance, Finding } from "@/lib/types";
@@ -119,7 +120,7 @@ export type RiskPatch = Pick<
 >;
 
 export default function ReviewRiskPanel({
-  finding,
+  finding: findingProp,
   entityCode,
   onChange: onChangeProp,
   onClose,
@@ -160,6 +161,15 @@ export default function ReviewRiskPanel({
    *  of labour as onChange/onClose. */
   onDelete: () => void;
 }) {
+  const responses = useResponses();
+  /* The photographs a finding points at (its walk item, its check) show in the
+     drawer too, not only its own — display only, nothing written back. */
+  const adhocItems = useAdhoc();
+  const visitForPhotos = useVisitId();
+  const finding = useMemo(
+    () => withLinkedPhotos([findingProp], adhocItems, responses, visitForPhotos)[0],
+    [findingProp, adhocItems, responses, visitForPhotos]
+  );
   const router = useRouter();
   const type = findingTypeFor(finding);
   /* Arms on the first click, fires on the second — a finding can carry a
@@ -245,7 +255,6 @@ export default function ReviewRiskPanel({
      evidenceAxisFor, src/lib/review.ts) — never re-derived, and never
      editable here: editing happens on the real "By check" tab, which
      "Open" below hands off to. */
-  const responses = useResponses();
   const evidenceItems = useEvidenceItems();
   const addFindingAttachment = useStore((s) => s.addFindingAttachment);
   const removeFindingAttachment = useStore((s) => s.removeFindingAttachment);
@@ -358,7 +367,7 @@ export default function ReviewRiskPanel({
         transcripts: finding.attachments.filter((a) => a.kind === "voice" && a.transcript?.trim()).map((a) => a.transcript!.trim()),
       });
       const t = parseTriage(await assist("triage", context), shortlist, original);
-      if (t.finding.kind === "restates-check" || !t.finding.changed) {
+      if (t.finding.kind === "restates-check" || t.finding.kind === "confirmation" || !t.finding.changed) {
         setAiError(
           t.finding.needsAuditor.length
             ? `The wording stays as written. To improve it the auditor needs to say: ${t.finding.needsAuditor.join(" · ")}`

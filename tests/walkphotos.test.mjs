@@ -38,6 +38,8 @@ check("nothing is written back: the original findings are untouched", f1.attachm
 const none = [f4];
 check("nothing to add returns the very same array", withLinkedPhotos(none, [], resp, "2026-09") === none);
 check("the Triage table and the report page both use it", /withLinkedPhotos\(ownFindings, adhocItems, responses, visitId\)/.test(src("components", "ReviewRiskTable.tsx")) && /withLinkedPhotos\(ownFindings, adhocItems, responses, visitId\)/.test(src("app", "report", "page.tsx")));
+check("the drawer (ReviewRiskPanel) shows them too, reading its finding through it", /withLinkedPhotos\(\[findingProp\], adhocItems, responses, visitForPhotos\)/.test(src("components", "ReviewRiskPanel.tsx")));
+check("the export is left alone: its photograph index already lists walk and check photographs from their own sources", !/withLinkedPhotos/.test(src("lib", "exports.ts")));
 
 console.log(failures === 0 ? "\nWALK PHOTOS OK" : `\n${failures} FAILURE${failures > 1 ? "S" : ""}`);
 process.exit(failures === 0 ? 0 : 1);
