@@ -63,6 +63,7 @@ import { entity as entityOf } from "@/lib/programme";
 import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
 import { isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
+import { priorBreakdown } from "@/lib/priorBreakdown";
 import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/riskVocab";
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
 import { evidenceRef, findingRef } from "@/lib/refNumbers";
@@ -1057,6 +1058,24 @@ export default function ReviewRiskReport({
           ) : (
             <>
             <SectionHeading>Previous open findings &mdash; status update &middot; {previous.length}</SectionHeading>
+            {/* How many of them are now closed, partially closed, still open and not verified (Sarel, 5 Dec 2026). */}
+            {(() => {
+              const b = priorBreakdown(previous.map((r) => (r.status === "Closed" || r.status === "Partially closed" || r.status === "Open - repeat" ? r.status : null)));
+              const cell = (label: string, n: number, color: string) => (
+                <div style={{ flex: 1, padding: "6px 10px", border: `1px solid ${LINE}`, borderRadius: 6 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color }}>{n}</div>
+                  <div style={{ fontSize: 9, color: INK_SOFT }}>{label}</div>
+                </div>
+              );
+              return (
+                <div data-testid="report-prior-breakdown" className="rr-card" style={{ display: "flex", gap: 8, margin: "0 0 10px" }}>
+                  {cell("Closed", b.closed, "#1B7F4B")}
+                  {cell("Partially closed", b.partial, "#B26A00")}
+                  {cell("Open (repeat)", b.open, "#B3261E")}
+                  {cell("Not verified", b.notVerified, INK_SOFT)}
+                </div>
+              );
+            })()}
             <table className="rr-table">
               <thead>
                 <tr>
