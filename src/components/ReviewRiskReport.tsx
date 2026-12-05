@@ -314,10 +314,10 @@ function TimelineBadge({ timeline }: { timeline?: string }) {
 }
 
 /** The report reference as a cell: ORT-CIV-F-012. A dash until one is issued. */
-function RefCell({ value }: { value: string }) {
+function RefCell({ value, anchor, link }: { value: string; anchor?: string; link?: string }) {
   return (
-    <td data-testid="report-ref" style={{ fontWeight: 700, fontSize: 9.5, color: PURPLE, wordBreak: "keep-all", letterSpacing: 0.2 }}>
-      {value || "\u2014"}
+    <td id={anchor} data-testid="report-ref" style={{ fontWeight: 700, fontSize: 9.5, color: PURPLE, wordBreak: "keep-all", letterSpacing: 0.2 }}>
+      {link && value ? <a href={`#${link}`} style={{ color: "inherit", textDecoration: "underline" }}>{value}</a> : value || "\u2014"}
     </td>
   );
 }
@@ -445,9 +445,9 @@ function auditPeriodOf(e: { auditFrom?: string; auditTo?: string } | undefined):
   return a.getTime() === b.getTime() ? opt(a, true) : `${opt(a, false)} \u2013 ${opt(b, true)}`;
 }
 
-function SectionHeading({ children }: { children: React.ReactNode }) {
+function SectionHeading({ children, id }: { children: React.ReactNode; id?: string }) {
   return (
-    <h2 style={{ fontSize: 13, fontWeight: 700, color: PURPLE, margin: "0 0 10px" }}>{children}</h2>
+    <h2 id={id} style={{ fontSize: 13, fontWeight: 700, color: PURPLE, margin: "0 0 10px" }}>{children}</h2>
   );
 }
 
@@ -672,7 +672,7 @@ export default function ReviewRiskReport({
           return (
             <tbody key={f.id} className="rr-unit">
               <tr>
-                <RefCell value={findingRef(f)} />
+                <RefCell value={findingRef(f)} anchor={`f-${f.id}`} />
                 <td>
                   <div style={{ fontWeight: 700 }}>{f.system || "General"}</div>
                 </td>
@@ -735,7 +735,7 @@ export default function ReviewRiskReport({
         return (
           <tbody key={f.id} className="rr-unit">
             <tr>
-              <RefCell value={findingRef(f)} />
+              <RefCell value={findingRef(f)} anchor={`f-${f.id}`} />
               <td style={{ fontWeight: 700 }}>{f.system || "General"}</td>
               <td>
                 {req && (
@@ -933,10 +933,31 @@ export default function ReviewRiskReport({
           <TaggedList title="Critical items to attend to" list={criticalList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
         )}
 
+        {/* CONTENTS: what the report holds and where, with live counts. */}
+        <nav data-testid="report-contents" style={{ padding: "24px 36px 0", fontSize: 11 }}>
+          <SectionHeading>Contents</SectionHeading>
+          <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+            {[
+              sorted.length > 0 ? ["sec-register", `Findings register (${sorted.length})`] : null,
+              ["sec-evreq", `Evidence requested (${evidenceForDiscipline.length})`],
+              ["sec-quick", `Quick wins (${quickWins.length})`],
+              ["sec-nc", `Non-compliances (${ncList.length})`],
+              evList.length > 0 ? ["sec-ev", `Requires evidence to verify (${evList.length})`] : null,
+              ["sec-obs", `Observations (${obsList.length})`],
+              previous.length > 0 ? ["sec-prev", `Previous open findings (${previous.length})`] : null,
+              photoAnnexure && annexureItems.length > 0 ? ["sec-annexure", `Photographic annexure (${annexureItems.length})`] : null,
+            ]
+              .filter((x): x is string[] => !!x)
+              .map(([id, label]) => (
+                <li key={id}><a href={`#${id}`} style={{ color: PURPLE }}>{label}</a></li>
+              ))}
+          </ol>
+        </nav>
+
         {/* FINDINGS REGISTER — a compact, scannable list; the detail sits below (spec 5). */}
         {sorted.length > 0 && (
           <div style={{ padding: "24px 36px 0" }} data-testid="report-register">
-            <SectionHeading>Findings register &middot; {sorted.length}</SectionHeading>
+            <SectionHeading id="sec-register">Findings register &middot; {sorted.length}</SectionHeading>
             <table className="rr-table">
               <thead>
                 <tr>
@@ -953,7 +974,7 @@ export default function ReviewRiskReport({
                   const pr = priorityFor(f);
                   return (
                     <tr key={f.id}>
-                      <RefCell value={findingRef(f)} />
+                      <RefCell value={findingRef(f)} link={`f-${f.id}`} />
                       <td style={{ fontWeight: 600 }}>{f.system || "General"}</td>
                       <td>{briefOf(findingText(f, responses, requirementOf), 90)}</td>
                       <td>{classOf(f)}</td>
@@ -1059,7 +1080,7 @@ export default function ReviewRiskReport({
             SAME trackingStage() the real Evidence tab uses, never a second
             status vocabulary invented for this report. */}
         <div style={{ padding: "24px 36px 0" }}>
-          <SectionHeading>Evidence requested &middot; {evidenceForDiscipline.length} in {discipline}</SectionHeading>
+          <SectionHeading id="sec-evreq">Evidence requested &middot; {evidenceForDiscipline.length} in {discipline}</SectionHeading>
           {evidenceForDiscipline.length === 0 ? (
             <p style={{ fontSize: 12, color: INK_SOFT }}>Nothing requested from the airport against this discipline yet.</p>
           ) : (
@@ -1094,7 +1115,7 @@ export default function ReviewRiskReport({
             of the full list below, so it can be handed to someone on its
             own without the rest of the report. */}
         <div style={{ padding: "24px 36px 0" }}>
-          <SectionHeading>Quick wins &mdash; immediate action items &middot; {quickWins.length}</SectionHeading>
+          <SectionHeading id="sec-quick">Quick wins &mdash; immediate action items &middot; {quickWins.length}</SectionHeading>
           {quickWins.length === 0 ? (
             <p style={{ fontSize: 12, color: INK_SOFT }}>{assessment(findings).timeframeNotSet > 0 ? `No finding is marked Immediate yet, but ${assessment(findings).timeframeNotSet} of ${findings.length} have no timeframe, so urgency is not assessed.` : `Nothing marked Immediate in ${discipline} this visit.`}</p>
           ) : (
@@ -1130,7 +1151,7 @@ export default function ReviewRiskReport({
             id (the table's own default order), now with the finding's own
             photographs shown inline rather than only counted. */}
         <div style={{ padding: "24px 36px 0" }}>
-          <SectionHeading>Non-compliances &middot; {ncList.length} in {discipline}</SectionHeading>
+          <SectionHeading id="sec-nc">Non-compliances &middot; {ncList.length} in {discipline}</SectionHeading>
           {ncList.length === 0 ? (
             <p style={{ fontSize: 12, color: INK_SOFT }}>No non-compliances raised against this discipline this visit.</p>
           ) : (
@@ -1140,7 +1161,7 @@ export default function ReviewRiskReport({
 
         {evList.length > 0 && (
           <div style={{ padding: "24px 36px 0" }}>
-            <SectionHeading>Requires evidence to verify &middot; {evList.length} in {discipline}</SectionHeading>
+            <SectionHeading id="sec-ev">Requires evidence to verify &middot; {evList.length} in {discipline}</SectionHeading>
             <p style={{ fontSize: 10.5, color: INK_SOFT, margin: "0 0 8px" }}>
               Reported to the audit team as in place. Nothing has been sighted yet, so these are not findings: each becomes compliant or a finding once the evidence is received.
             </p>
@@ -1149,7 +1170,7 @@ export default function ReviewRiskReport({
         )}
 
         <div style={{ padding: "24px 36px 0" }}>
-          <SectionHeading>Observations &middot; {obsList.length} in {discipline}</SectionHeading>
+          <SectionHeading id="sec-obs">Observations &middot; {obsList.length} in {discipline}</SectionHeading>
           {obsList.length === 0 ? (
             <p style={{ fontSize: 12, color: INK_SOFT }}>No observations raised against this discipline this visit.</p>
           ) : (
@@ -1171,7 +1192,7 @@ export default function ReviewRiskReport({
             </p>
           ) : (
             <>
-            <SectionHeading>Previous open findings &mdash; status update &middot; {previous.length}</SectionHeading>
+            <SectionHeading id="sec-prev">Previous open findings &mdash; status update &middot; {previous.length}</SectionHeading>
             <table className="rr-table">
               <thead>
                 <tr>
@@ -1253,7 +1274,7 @@ export default function ReviewRiskReport({
             images, "Figure N: Asset system - summary". */}
         {photoAnnexure && annexureItems.length > 0 && (
           <div className="rr-annexure" style={{ padding: "24px 36px 24px" }}>
-            <SectionHeading>Photographic annexure &middot; {annexureItems.length}</SectionHeading>
+            <SectionHeading id="sec-annexure">Photographic annexure &middot; {annexureItems.length}</SectionHeading>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
               {annexureItems.map((x) => (
                 <AnnexureFigure key={x.a.id} attachment={x.a} n={figureNo.get(x.a.id) ?? 0} system={x.f.system} brief={x.brief} entityCode={entityCode} visitId={visitId} />

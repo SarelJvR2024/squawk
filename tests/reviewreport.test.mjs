@@ -379,7 +379,7 @@ check(
 );
 check(
   "no check reference code (KSIA-…) or finding id is printed in any report table cell",
-  !/\{f\.checkId\}/.test(report) && !/[^=]\{f\.id\}/.test(report) && !/Asset system &amp; ref/.test(report)
+  !/\{f\.checkId\}/.test(report) && !/[^=$]\{f\.id\}/.test(report) && !/Asset system &amp; ref/.test(report)
 );
 check(
   "every report table drops its Action plan column when no row has a plan and caps it at 15% when some do (findings tables 28% Finding / 18% Root cause & impact without one, beside the 11% Ref and the fixed 130px Photo column)",
