@@ -22,6 +22,7 @@
  *
  *  The prompt itself is in assistPrompts.ts (the `triage` task). */
 
+import { isUnverifiedClaim, isInterviewClaim } from "./interviewClaim";
 import { IMPACT_AREAS, ROOT_CAUSES, TIMELINES } from "./riskVocab";
 import { checkRefOf, cleanSpeech } from "./reportText";
 import { basisItems } from "./standards";
@@ -34,7 +35,7 @@ export interface TriageSuggestion {
   finding: {
     text: string;
     changed: boolean;
-    kind: "observed" | "restates-check" | "confirmation" | "too-sparse";
+    kind: "observed" | "restates-check" | "confirmation" | "unverified-claim" | "too-sparse";
     basis: string;
     extracted: { cause: string; recommendation: string };
     needsAuditor: string[];
@@ -44,7 +45,7 @@ export interface TriageSuggestion {
   impactAreas: { area: string; reason: string; confidence: Confidence }[];
   timeline: { value: string; reason: string; confidence: Confidence } | null;
   /** Whether this is a departure from a requirement (non-compliance) or a noted condition (observation). */
-  findingType: { value: "non-compliance" | "observation" | "compliant"; reason: string; confidence: Confidence } | null;
+  findingType: { value: "non-compliance" | "observation" | "needs-evidence" | "compliant"; reason: string; confidence: Confidence } | null;
   checkLink: { id: string; reason: string; confidence: Confidence } | null;
   /** The second opinion: the finding held against the policies, ICAO and
    *  statute the register cites for its check. Separate from `findingType`
@@ -198,7 +199,10 @@ export function buildTriageContext(i: TriageInput): { context: string; shortlist
     `Airport: ${i.airport}`,
     `Discipline: ${f.discipline || "not set"}`,
     `Asset system: ${f.system || "not set (a general finding)"}${f.area ? ` · Area: ${f.area}` : ""}`,
-    `Recorded as: ${f.findingType === "observation" ? "an observation" : "a non-compliance"}`,
+    `Recorded as: ${f.findingType === "observation" ? "an observation" : f.findingType === "needs-evidence" ? "requires evidence to verify" : f.findingType === "non-compliance" ? "a non-compliance" : "not typed yet (the app shows it as a non-compliance until it is)"}`,
+    ...(isInterviewClaim(f.description || f.title || "")
+      ? [`Interview note: the text opens as what an interviewee said${isUnverifiedClaim(f.description || f.title || "") ? "; it states no gap and nothing was sighted, so it is a claim still waiting for evidence" : "; it also states a gap, a note or something sighted"}`]
+      : []),
     "",
   ];
 
@@ -285,7 +289,10 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
   }
   const fd = j.finding as Record<string, unknown>;
   const text = str(fd.text) || original;
-  const kind = fd.kind === "restates-check" || fd.kind === "confirmation" || fd.kind === "too-sparse" ? fd.kind : "observed";
+  const modelKind = fd.kind === "restates-check" || fd.kind === "confirmation" || fd.kind === "unverified-claim" || fd.kind === "too-sparse" ? fd.kind : "observed";
+  /* An interviewee's claim with no gap stated and nothing sighted still needs
+     evidence whatever the model said: decided from the text, not on its word. */
+  const kind = isUnverifiedClaim(original) && modelKind !== "too-sparse" ? "unverified-claim" : modelKind;
   const ex = (fd.extracted ?? {}) as Record<string, unknown>;
 
   const rootCauses = (Array.isArray(j.rootCauses) ? j.rootCauses : [])
@@ -307,7 +314,16 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
      model: for an observed condition a model saying "compliant" is dropped,
      because applying it would take a real finding out of the report. */
   const findingType =
-    kind === "restates-check" || kind === "confirmation"
+    kind === "unverified-claim"
+      ? {
+          value: "needs-evidence" as const,
+          reason:
+            ft && str(ft.value) === "needs-evidence" && str(ft.reason)
+              ? str(ft.reason)
+              : "The note records what an interviewee said is in place. Nothing has been sighted and no departure is stated, so it requires evidence to verify.",
+          confidence: ft && str(ft.value) === "needs-evidence" && conf(ft.confidence) === "high" ? ("high" as Confidence) : ("medium" as Confidence),
+        }
+      : kind === "restates-check" || kind === "confirmation"
       ? {
           value: "compliant" as const,
           reason:
@@ -318,14 +334,14 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
                 : "The note repeats the audit check without recording a departure from it, so the check was most likely met.",
           confidence: ft && str(ft.value) === "compliant" ? (conf(ft.confidence) === "low" ? "medium" : conf(ft.confidence)) : ("medium" as Confidence),
         }
-      : ft && (str(ft.value) === "non-compliance" || str(ft.value) === "observation")
-        ? { value: str(ft.value) as "non-compliance" | "observation", reason: str(ft.reason), confidence: conf(ft.confidence) }
+      : ft && (str(ft.value) === "non-compliance" || str(ft.value) === "observation" || str(ft.value) === "needs-evidence")
+        ? { value: str(ft.value) as "non-compliance" | "observation" | "needs-evidence", reason: str(ft.reason), confidence: conf(ft.confidence) }
         : null;
   const cl = (j.checkLink ?? null) as Record<string, unknown> | null;
   const linkId = cl ? str(cl.id) : "";
   const checkLink = linkId && shortlist.some((c) => c.id === linkId) ? { id: linkId, reason: str(cl?.reason), confidence: conf(cl?.confidence) } : null;
 
-  const standardsCheck = kind === "restates-check" || kind === "confirmation" ? null : parseStandards(j.standardsCheck, supplied);
+  const standardsCheck = kind === "restates-check" || kind === "confirmation" || kind === "unverified-claim" ? null : parseStandards(j.standardsCheck, supplied);
 
   return {
     finding: {
@@ -379,7 +395,7 @@ export function standardsAgreement(
 ): "none" | "agrees" | "differs" {
   const sc = s.standardsCheck;
   if (!sc || sc.verdict === "cannot-judge") return "none";
-  const other = s.findingType?.value ?? (f.findingType === "observation" ? "observation" : f.findingType === "compliant" ? "compliant" : "non-compliance");
+  const other = s.findingType?.value ?? (f.findingType === "observation" ? "observation" : f.findingType === "compliant" ? "compliant" : f.findingType === "needs-evidence" ? "needs-evidence" : "non-compliance");
   return other === sc.verdict ? "agrees" : "differs";
 }
 
@@ -415,7 +431,7 @@ export function wordingPatch(f: Pick<Finding, "title" | "description">, text: st
 export function patchFor(s: TriageSuggestion, f: Finding, opts: { onlyConfident: boolean }): Partial<Finding> {
   const ok = (c: Confidence) => !opts.onlyConfident || c !== "low";
   const patch: Partial<Finding> = {};
-  if (s.finding.changed && s.finding.kind !== "restates-check" && s.finding.kind !== "confirmation") {
+  if (s.finding.changed && s.finding.kind !== "restates-check" && s.finding.kind !== "confirmation" && s.finding.kind !== "unverified-claim") {
     patch.description = s.finding.text;
     patch.title = s.finding.text;
   }
@@ -425,7 +441,10 @@ export function patchFor(s: TriageSuggestion, f: Finding, opts: { onlyConfident:
   if (im.length) patch.impactAreas = Array.from(new Set([...(f.impactAreas ?? []), ...im]));
   if (s.timeline && ok(s.timeline.confidence) && !f.timeline) patch.timeline = s.timeline.value;
   /* A type the auditor chose themselves is never overwritten by Accept all; the per-field Apply can. */
-  if (s.findingType && ok(s.findingType.confidence) && f.findingType === undefined && s.findingType.value !== "non-compliance") patch.findingType = s.findingType.value;
+  /* An interviewee's claim still waiting for evidence also replaces "non-compliance": that is
+     what the app calls any note nobody has typed (Sarel, 5 Dec 2026). Never an observation or compliant the auditor chose. */
+  const claimOverNc = s.finding.kind === "unverified-claim" && f.findingType === "non-compliance";
+  if (s.findingType && ok(s.findingType.confidence) && (f.findingType === undefined || claimOverNc) && s.findingType.value !== "non-compliance") patch.findingType = s.findingType.value;
   if (s.checkLink && ok(s.checkLink.confidence) && !f.checkId) patch.checkId = s.checkLink.id;
   return patch;
 }

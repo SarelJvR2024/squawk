@@ -312,6 +312,11 @@ export default function BulkTriageSuggest({
                   {prop.state === "applied" && <div style={{ color: "var(--good)" }}>Applied.</div>}
                   {prop.state === "proposed" && (
                     <>
+                      {s?.finding.kind === "unverified-claim" && (
+                        <div className="mb-1.5 rounded-[6px] border px-2 py-1.5" style={{ borderColor: "var(--warn-line, var(--line-2))", background: "var(--warn-bg, var(--sunken))" }}>
+                          This note records what an interviewee said is in place. Nothing was sighted and no gap is stated, so it is not a non-compliance yet: it requires evidence to verify. See Type below.
+                        </div>
+                      )}
                       {s?.finding.kind === "confirmation" && (
                         <div className="mb-1.5 rounded-[6px] border px-2 py-1.5" style={{ borderColor: "var(--warn-line, var(--line-2))", background: "var(--warn-bg, var(--sunken))" }}>
                           This note records a discussion or a confirmation that things are in order. No departure was recorded, so it is most likely a compliance and belongs in internal notes, not the findings: see Type below.
@@ -398,9 +403,9 @@ export default function BulkTriageSuggest({
                           {/* FINDING TYPE */}
                           <FieldRow
                             label="Type"
-                            now={f.findingType === "observation" ? "Observation" : f.findingType === "needs-evidence" ? "Needs evidence" : f.findingType === "compliant" ? "Compliant" : "Non-compliance"}
+                            now={f.findingType === "observation" ? "Observation" : f.findingType === "needs-evidence" ? "Needs evidence" : f.findingType === "compliant" ? "Compliant" : f.findingType === "non-compliance" ? "Non-compliance" : "Not typed yet"}
                             empty="Not enough in the notes to judge."
-                            items={s.findingType ? [{ text: s.findingType.value === "observation" ? "Observation" : s.findingType.value === "compliant" ? "Compliant (moves to internal notes, leaves the report)" : "Non-compliance", reason: s.findingType.reason, conf: s.findingType.confidence }] : []}
+                            items={s.findingType ? [{ text: s.findingType.value === "observation" ? "Observation" : s.findingType.value === "needs-evidence" ? "Requires evidence to verify (reported as awaiting evidence, not a non-compliance)" : s.findingType.value === "compliant" ? "Compliant (moves to internal notes, leaves the report)" : "Non-compliance", reason: s.findingType.reason, conf: s.findingType.confidence }] : []}
                             onApply={s.findingType ? () => apply(f, { findingType: s.findingType!.value }, false) : undefined}
                           />
                           {/* POLICY & ICAO CHECK: a second opinion, never applied by Accept all */}
@@ -477,7 +482,7 @@ export default function BulkTriageSuggest({
                           onClick={() => { apply(f, wordingPatch(f, suggested.trim())); advance(); }}
                           className="rounded-[7px] border px-3 py-1.5 text-[11px] font-semibold"
                           style={{ borderColor: "var(--line-2)", color: "var(--ink-2)" }}
-                          disabled={!suggested.trim() || s?.finding.kind === "restates-check" || s?.finding.kind === "confirmation"}
+                          disabled={!suggested.trim() || s?.finding.kind === "restates-check" || s?.finding.kind === "confirmation" || s?.finding.kind === "unverified-claim"}
                         >
                           Wording only
                         </button>
