@@ -1,0 +1,304 @@
+/** The rules behind a submission-ready report, kept pure (no React, no store) so
+ *  they can be tested under plain node and used by the report, the readiness
+ *  step and the export alike (Sarel, 5 Dec 2026, "submission-ready TPJV report").
+ *
+ *  Nothing here assigns an assessment. It counts and describes what an auditor
+ *  has recorded, and says plainly where nothing has been recorded yet. */
+
+import type { Finding } from "./types";
+import { priorityFor, findingTypeFor } from "./reviewRisk";
+import { TIMELINES } from "./riskVocab";
+
+/* ---------------------------------------------------------------- status & file name */
+
+export type ReportStatus = "Interim" | "Final";
+
+/** Final needs the authorised approval. Anything else is Interim, however
+ *  complete the fields look and however often it is downloaded. */
+export function statusFor(approval: { approvedBy?: string | null; approvedAt?: string | null } | null | undefined): ReportStatus {
+  return approval?.approvedBy?.trim() && approval?.approvedAt?.trim() ? "Final" : "Interim";
+}
+
+export function statusLabel(status: ReportStatus): string {
+  return status === "Final" ? "Final" : "Interim — For Review";
+}
+
+/** A file-name part: letters, digits and single hyphens only. */
+export function slug(text: string): string {
+  return (
+    text
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^A-Za-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "Report"
+  );
+}
+
+export interface FilenameParts {
+  airportShort: string;
+  discipline: string;
+  status: ReportStatus;
+  /** The recorded issue date, YYYY-MM-DD. Never today's date by default. */
+  issueDate: string;
+  /** From document control. */
+  revision: number;
+}
+
+/** TPJV_[Airport]_[Discipline]_Asset-Assurance_[Status]_[IssueDate]_R[Revision].pdf */
+export function controlledFilename(p: FilenameParts): string {
+  const rev = String(Math.max(0, Math.floor(p.revision))).padStart(2, "0");
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(p.issueDate) ? p.issueDate : "Undated";
+  return `TPJV_${slug(p.airportShort)}_${slug(p.discipline)}_Asset-Assurance_${p.status}_${date}_R${rev}.pdf`;
+}
+
+/* ---------------------------------------------------------------- revisions */
+
+export interface IssuedRevision {
+  revision: number;
+  status: ReportStatus;
+  issueDate: string;
+  filename: string;
+  /** The exact text/data that was issued, frozen. */
+  snapshot: string;
+}
+
+/** Issue a revision. An issued revision is never overwritten: issuing again with
+ *  different content makes the next revision; issuing identical content again
+ *  returns the revision already on record, filename and content unchanged. */
+export function issueRevision(
+  register: readonly IssuedRevision[],
+  next: { status: ReportStatus; issueDate: string; snapshot: string; airportShort: string; discipline: string }
+): { register: IssuedRevision[]; issued: IssuedRevision; reused: boolean } {
+  const same = register.find((r) => r.status === next.status && r.snapshot === next.snapshot);
+  if (same) return { register: [...register], issued: same, reused: true };
+  const revision = register.reduce((m, r) => Math.max(m, r.revision), 0) + 1;
+  const issued: IssuedRevision = {
+    revision,
+    status: next.status,
+    issueDate: next.issueDate,
+    snapshot: next.snapshot,
+    filename: controlledFilename({ airportShort: next.airportShort, discipline: next.discipline, status: next.status, issueDate: next.issueDate, revision }),
+  };
+  return { register: [...register.map((r) => ({ ...r })), issued], issued, reused: false };
+}
+
+/* ---------------------------------------------------------------- classification */
+
+export type ReportClass = "Confirmed non-compliance" | "Observation" | "Verification pending" | "Compliant";
+
+/** What the report calls a finding. Missing evidence is "Verification pending",
+ *  never a technical non-compliance on its own. */
+export function classOf(f: Pick<Finding, "findingType">): ReportClass {
+  switch (findingTypeFor(f)) {
+    case "needs-evidence":
+      return "Verification pending";
+    case "observation":
+      return "Observation";
+    case "compliant":
+      return "Compliant";
+    default:
+      return "Confirmed non-compliance";
+  }
+}
+
+/** The same record counted three ways, each finding exactly once. */
+export function classCounts(findings: readonly Pick<Finding, "findingType">[]) {
+  const c = { nonCompliance: 0, observation: 0, pending: 0 };
+  for (const f of findings) {
+    const k = classOf(f);
+    if (k === "Confirmed non-compliance") c.nonCompliance++;
+    else if (k === "Observation") c.observation++;
+    else if (k === "Verification pending") c.pending++;
+  }
+  return c;
+}
+
+/* ---------------------------------------------------------------- honest counts */
+
+export interface Assessment {
+  total: number;
+  riskRated: number;
+  riskNotRated: number;
+  timeframeSet: number;
+  timeframeNotSet: number;
+  immediate: number;
+}
+
+export function assessment(findings: readonly Pick<Finding, "severity" | "likelihood" | "timeline">[]): Assessment {
+  let riskRated = 0;
+  let timeframeSet = 0;
+  let immediate = 0;
+  for (const f of findings) {
+    if (priorityFor(f)) riskRated++;
+    if (f.timeline && TIMELINES.includes(f.timeline)) {
+      timeframeSet++;
+      if (f.timeline === "Immediate") immediate++;
+    }
+  }
+  return {
+    total: findings.length,
+    riskRated,
+    riskNotRated: findings.length - riskRated,
+    timeframeSet,
+    timeframeNotSet: findings.length - timeframeSet,
+    immediate,
+  };
+}
+
+/** The one sentence about urgency. "Not assessed" is never printed as "none". */
+export function urgencyStatement(a: Assessment, safetyOrCritical = 0): string {
+  const s = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  if (a.total === 0) return "No findings recorded.";
+  if (a.timeframeNotSet > 0) {
+    const head = `Urgency assessment incomplete — ${s(a.timeframeNotSet, "finding")} awaiting assessment`;
+    const known = a.immediate + safetyOrCritical > 0 ? `; ${a.immediate} immediate and ${safetyOrCritical} safety or critical already identified` : "";
+    return `${head}${known}.`;
+  }
+  if (a.immediate + safetyOrCritical === 0) return "Assessment complete. No immediate items were identified.";
+  return `${a.immediate} immediate and ${safetyOrCritical} safety or critical item${safetyOrCritical === 1 ? "" : "s"} identified.`;
+}
+
+/** A finding counted once per category, even when it carries several. The sum of
+ *  the counts can exceed the number of findings. */
+export function countByCategory(findings: readonly { id?: string; cats?: readonly string[] }[]) {
+  const counts = new Map<string, number>();
+  let categorised = 0;
+  for (const f of findings) {
+    const uniq = Array.from(new Set(f.cats ?? []));
+    if (uniq.length) categorised++;
+    for (const c of uniq) counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  return { counts, categorised, sum: Array.from(counts.values()).reduce((a, b) => a + b, 0) };
+}
+
+/* ---------------------------------------------------------------- action plan column */
+
+const EMPTY_PLAN = /^\s*(|[—–-]+|not yet planned|n\/?a|none|tbc|tbd)\s*\.?\s*$/i;
+
+export function hasRealPlan(plan: string | null | undefined): boolean {
+  return !EMPTY_PLAN.test(plan ?? "");
+}
+
+/** Whether an inline Action plan column earns its place, and how wide. Never
+ *  more than 15% of the table. */
+export function actionPlanColumn(findings: readonly Pick<Finding, "actionPlan">[]): { show: boolean; widthPct: number } {
+  const show = findings.some((f) => hasRealPlan(f.actionPlan));
+  return { show, widthPct: show ? 15 : 0 };
+}
+
+/* ---------------------------------------------------------------- photos */
+
+/** Effective pixels per inch of an image printed at a given width. */
+export function effectiveDpi(sourcePx: number, printedWidthMm: number): number {
+  if (!(sourcePx > 0) || !(printedWidthMm > 0)) return 0;
+  return Math.round(sourcePx / (printedWidthMm / 25.4));
+}
+
+export type PhotoQuality = "good" | "acceptable" | "low";
+
+/** Target is about 200 to 300 ppi. Below 150 is flagged. Never "fixed" by upscaling. */
+export function photoQuality(dpi: number): PhotoQuality {
+  if (dpi >= 200) return "good";
+  if (dpi >= 150) return "acceptable";
+  return "low";
+}
+
+/** The original upload, not the interface thumbnail. */
+export function pickPhotoSource(a: { dataUrl?: string | null; thumbDataUrl?: string | null }): { src: string; original: boolean } | null {
+  if (a.dataUrl) return { src: a.dataUrl, original: true };
+  if (a.thumbDataUrl) return { src: a.thumbDataUrl, original: false };
+  return null;
+}
+
+/* ---------------------------------------------------------------- AI proposals */
+
+export interface TextProposal {
+  original: string;
+  proposed: string;
+  status: "proposed" | "approved" | "rejected";
+  history: { at: string; by: string; action: "proposed" | "approved" | "rejected" }[];
+}
+
+export function propose(original: string, proposed: string, at: string, by: string): TextProposal {
+  return { original, proposed, status: "proposed", history: [{ at, by, action: "proposed" }] };
+}
+
+export function decide(p: TextProposal, action: "approved" | "rejected", at: string, by: string): TextProposal {
+  if (!by.trim()) return p;
+  return { ...p, status: action, history: [...p.history, { at, by, action }] };
+}
+
+/** The text the report prints. A proposal changes nothing until a person approves it. */
+export function reportTextFor(p: TextProposal): string {
+  return p.status === "approved" ? p.proposed : p.original;
+}
+
+/* ---------------------------------------------------------------- readiness */
+
+export interface ReadinessIssue {
+  level: "blocker" | "warning";
+  code: string;
+  message: string;
+  /** Record to open, where there is one. */
+  findingId?: string;
+}
+
+export interface ReadinessInput {
+  airportName: string | null;
+  disciplineName: string | null;
+  auditPeriod: string | null;
+  issueDate: string | null;
+  preparedBy: string | null;
+  findings: readonly Pick<Finding, "id" | "findingType" | "severity" | "likelihood" | "timeline" | "title" | "description" | "rootCauseConfirmed" | "rootCauseCategories">[];
+  /** Photos whose source is only a thumbnail, or too small for print. */
+  lowPhotoCount?: number;
+  previousNotVerified?: number;
+}
+
+const PLACEHOLDER = /\b(tbc|tbd|todo|xxx|lorem|\[\s*insert|placeholder)\b|\?\?\?/i;
+
+/** Hard blockers stop an export being issued at all. Warnings are disclosed in
+ *  the report and must be acknowledged for a Final issue, but never block an
+ *  Interim one. */
+export function readiness(i: ReadinessInput): ReadinessIssue[] {
+  const out: ReadinessIssue[] = [];
+  const need = (v: string | null, code: string, message: string) => {
+    if (!v?.trim()) out.push({ level: "blocker", code, message });
+  };
+  need(i.airportName, "airport", "The airport's full name is not recorded.");
+  need(i.disciplineName, "discipline", "The discipline's display name is not recorded.");
+  need(i.auditPeriod, "period", "The audit period is not recorded.");
+  need(i.issueDate, "issue-date", "The report issue date is not recorded.");
+  need(i.preparedBy, "prepared-by", "Who prepared the report is not recorded.");
+
+  const a = assessment(i.findings);
+  if (a.riskNotRated > 0) out.push({ level: "warning", code: "risk", message: `${a.riskNotRated} of ${a.total} findings have no severity and likelihood yet.` });
+  if (a.timeframeNotSet > 0) out.push({ level: "warning", code: "timeframe", message: `${a.timeframeNotSet} of ${a.total} findings have no action timeframe yet.` });
+
+  for (const f of i.findings) {
+    const text = `${f.title ?? ""} ${f.description ?? ""}`;
+    if (PLACEHOLDER.test(text)) out.push({ level: "blocker", code: "placeholder", message: "A finding still contains draft placeholder text.", findingId: f.id });
+    else if (f.description && /[A-Za-z,]$/.test(f.description.trim()) && f.description.trim().length > 60 && !/[.!?)"'”]$/.test(f.description.trim()))
+      out.push({ level: "warning", code: "unfinished", message: "A finding's text ends without a full stop and may be unfinished.", findingId: f.id });
+    if ((f.rootCauseCategories ?? []).length > 0 && f.rootCauseConfirmed === undefined)
+      out.push({ level: "warning", code: "root-cause-state", message: "A possible root cause has no confirmation state recorded.", findingId: f.id });
+  }
+  if ((i.lowPhotoCount ?? 0) > 0) out.push({ level: "warning", code: "photos", message: `${i.lowPhotoCount} photograph(s) are only available at low resolution.` });
+  if ((i.previousNotVerified ?? 0) > 0) out.push({ level: "warning", code: "previous", message: `${i.previousNotVerified} previous finding(s) are awaiting verification.` });
+  return out;
+}
+
+/** A Final issue needs the approval and every warning acknowledged; an Interim
+ *  export needs no blockers. A warning acknowledgement never replaces the approval. */
+export function canExport(
+  issues: readonly ReadinessIssue[],
+  mode: "Interim" | "Final",
+  o: { approved: boolean; warningsAcknowledged: boolean }
+): { ok: boolean; reason?: string } {
+  if (issues.some((x) => x.level === "blocker")) return { ok: false, reason: "Resolve the blocking items first." };
+  if (mode === "Final") {
+    if (!o.approved) return { ok: false, reason: "A Final issue needs the authorised reviewer's approval." };
+    if (issues.some((x) => x.level === "warning") && !o.warningsAcknowledged) return { ok: false, reason: "Accept the open limitations first." };
+  }
+  return { ok: true };
+}

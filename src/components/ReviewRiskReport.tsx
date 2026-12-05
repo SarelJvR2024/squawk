@@ -64,6 +64,7 @@ import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
 import { isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
 import { priorBreakdown } from "@/lib/priorBreakdown";
+import { assessment, urgencyStatement, statusLabel, statusFor } from "@/lib/reportModel";
 import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/riskVocab";
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
 import { evidenceRef, findingRef } from "@/lib/refNumbers";
@@ -764,13 +765,17 @@ export default function ReviewRiskReport({
             discipline + airport, then the audit-identity line. */}
         <div style={{ background: PURPLE, color: "#FFFFFF", padding: "28px 36px" }}>
           <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", opacity: 0.85 }}>
-            Asset Assurance &middot; Root Cause Report
+            Asset Assurance Audit Report
           </div>
           <h1 style={{ fontSize: 26, fontWeight: 700, margin: "6px 0 0" }}>
-            {discipline}: {airport.name}
+            {airport.name}
           </h1>
+          <div style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{discipline}</div>
+          <div data-testid="report-status" style={{ display: "inline-block", marginTop: 10, padding: "3px 10px", border: "1px solid rgba(255,255,255,0.6)", borderRadius: 4, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
+            {statusLabel(statusFor(null))}
+          </div>
           <div style={{ fontSize: 12, opacity: 0.85, marginTop: 8 }}>
-            {visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} by {auditor || "—"}
+            Audit period: {visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} by {auditor || "—"}
           </div>
         </div>
 
@@ -799,13 +804,7 @@ export default function ReviewRiskReport({
                 tone: "imm",
                 sub: (
                   <span>
-                    {[
-                      safetyList.length ? `${safetyList.length} safety` : "",
-                      criticalList.length ? `${criticalList.length} critical` : "",
-                      immediate ? `${immediate} immediate timeline` : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" \u00b7 ") || "Nothing urgent recorded"}
+                    {urgencyStatement(assessment(findings), new Set([...safetyList, ...criticalList].map((f) => f.id)).size)}
                   </span>
                 ),
               },

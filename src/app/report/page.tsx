@@ -21,6 +21,8 @@ import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from
 import { downloadReportPdf } from "@/lib/reportPdf";
 import { localDate } from "@/lib/attendance";
 import { findingRef } from "@/lib/refNumbers";
+import { controlledFilename } from "@/lib/reportModel";
+import { entity as entityOf } from "@/lib/programme";
 import { useRefNumbers } from "@/lib/useRefNumbers";
 
 function ReportInner() {
@@ -146,7 +148,7 @@ function ReportInner() {
                 const day = localDate(Date.now());
                 await downloadReportPdf(
                   root,
-                  `Root-cause-report-${entityCode}-${discipline.replace(/\s+/g, "-")}-${day}.pdf`,
+                  controlledFilename({ airportShort: entityOf(entityCode).name.replace(/ International Airport$| Airport$/i, ""), discipline, status: "Interim", issueDate: day, revision: 0 }),
                   { header: `Squawk Assurance \u00b7 ${discipline} \u00b7 ${entityCode} \u00b7 ${visitLabel}` }
                 );
               } catch (e) {

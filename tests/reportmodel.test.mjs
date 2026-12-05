@@ -1,0 +1,90 @@
+/* SUBMISSION-READY REPORT RULES (src/lib/reportModel.ts) — behavioural. */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import * as M from "../src/lib/reportModel.ts";
+import { SEVERITIES, LIKELIHOODS, bandFor, BAND_AS_PRIORITY } from "../src/lib/risk.ts";
+import { priorityFor } from "../src/lib/reviewRisk.ts";
+
+let failures = 0;
+const check = (name, ok) => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}`);
+  if (!ok) failures++;
+};
+const here = path.dirname(fileURLToPath(import.meta.url));
+const report = fs.readFileSync(path.join(here, "..", "src", "components", "ReviewRiskReport.tsx"), "utf8");
+const page = fs.readFileSync(path.join(here, "..", "src", "app", "report", "page.tsx"), "utf8");
+
+/* file name */
+const fn = M.controlledFilename({ airportShort: "OR Tambo", discipline: "Civil", status: "Interim", issueDate: "2026-12-05", revision: 1 });
+check("controlled filename follows the pattern", fn === "TPJV_OR-Tambo_Civil_Asset-Assurance_Interim_2026-12-05_R01.pdf");
+check("unsafe characters are removed and the extension is not doubled", !/[\\/:*?"<>|\s]/.test(M.controlledFilename({ airportShort: "A/B:C", discipline: "Civil .pdf", status: "Interim", issueDate: "2026-12-05", revision: 2 })) && !/\.pdf\.pdf$/.test(M.controlledFilename({ airportShort: "A", discipline: "x.pdf", status: "Interim", issueDate: "2026-12-05", revision: 2 })));
+check("an unrecorded issue date is not replaced by today's", M.controlledFilename({ airportShort: "A", discipline: "B", status: "Interim", issueDate: "", revision: 1 }).includes("Undated"));
+
+/* status */
+check("no approval means Interim, never Final", M.statusFor(null) === "Interim" && M.statusFor({ approvedBy: "A", approvedAt: "" }) === "Interim");
+check("approval by a named person on a date means Final", M.statusFor({ approvedBy: "A", approvedAt: "2026-12-05" }) === "Final");
+check("an unapproved export cannot be issued as Final", !M.canExport([], "Final", { approved: false, warningsAcknowledged: true }).ok && M.canExport([], "Interim", { approved: false, warningsAcknowledged: false }).ok);
+check("a warning acknowledgement never replaces the approval", !M.canExport([{ level: "warning", code: "x", message: "" }], "Final", { approved: false, warningsAcknowledged: true }).ok);
+check("a blocker stops even an Interim export", !M.canExport([{ level: "blocker", code: "x", message: "" }], "Interim", { approved: false, warningsAcknowledged: true }).ok);
+
+/* revisions */
+const r1 = M.issueRevision([], { status: "Interim", issueDate: "2026-12-05", snapshot: "A", airportShort: "OR Tambo", discipline: "Civil" });
+const r2 = M.issueRevision(r1.register, { status: "Interim", issueDate: "2026-12-06", snapshot: "B", airportShort: "OR Tambo", discipline: "Civil" });
+const r3 = M.issueRevision(r2.register, { status: "Interim", issueDate: "2026-12-09", snapshot: "A", airportShort: "OR Tambo", discipline: "Civil" });
+check("changed content becomes a new revision; the issued one is untouched", r2.issued.revision === 2 && r2.register[0].snapshot === "A" && r2.register[0].filename === r1.issued.filename);
+check("re-downloading the same issued content keeps its filename and content", r3.reused && r3.issued.filename === r1.issued.filename && r3.register.length === 2);
+
+/* classification and counts */
+check("missing evidence is 'Verification pending', not a non-compliance", M.classOf({ findingType: "needs-evidence" }) === "Verification pending" && M.classOf({ findingType: "non-compliance" }) === "Confirmed non-compliance");
+const mixed = [{ findingType: "needs-evidence" }, { findingType: "observation" }, { findingType: "non-compliance" }, { findingType: "compliant" }];
+check("each finding is counted once, and compliant ones are in none of the three", JSON.stringify(M.classCounts(mixed)) === JSON.stringify({ nonCompliance: 1, observation: 1, pending: 1 }));
+
+/* urgency */
+const unassessed = Array.from({ length: 59 }, () => ({ severity: null, likelihood: null, timeline: undefined }));
+const msg = M.urgencyStatement(M.assessment(unassessed));
+check("59 unassessed timeframes say so, not 'nothing urgent'", /Urgency assessment incomplete/.test(msg) && /59 findings awaiting assessment/.test(msg) && !/nothing urgent|no immediate/i.test(msg));
+check("'no immediate items' appears only when every timeframe is assessed", /No immediate items/.test(M.urgencyStatement(M.assessment([{ severity: null, likelihood: null, timeline: "Long term" }]))));
+check("the report uses that sentence", /urgencyStatement\(assessment\(findings\)/.test(report) && !/Nothing urgent recorded/.test(report));
+
+/* multi-select */
+const cc = M.countByCategory([{ cats: ["A", "B", "A"] }, { cats: ["A"] }, { cats: [] }]);
+check("a finding counts once per category, and totals may exceed the findings", cc.counts.get("A") === 2 && cc.counts.get("B") === 1 && cc.categorised === 2 && cc.sum === 3);
+
+/* action plan */
+check("an empty or placeholder Action plan column disappears", !M.actionPlanColumn([{ actionPlan: "" }, { actionPlan: "—" }, { actionPlan: "Not yet planned" }, {}]).show);
+check("a populated inline Action plan column is capped at 15%", M.actionPlanColumn([{ actionPlan: "Reseal joints" }]).widthPct === 15);
+
+/* risk matrix */
+let allCells = true;
+for (const s of SEVERITIES) for (const l of LIKELIHOODS) {
+  const band = bandFor(s, l);
+  if (priorityFor({ severity: s, likelihood: l })?.priority !== BAND_AS_PRIORITY[band]) allCells = false;
+}
+check("all 25 matrix cells give the same priority as the authoritative matrix", allCells);
+
+/* AI proposals */
+let p = M.propose("Old text.", "New text.", "t1", "AI");
+check("a proposal changes nothing until approved", M.reportTextFor(p) === "Old text.");
+check("an approval needs a named approver and is kept in the history", M.reportTextFor(M.decide(p, "approved", "t2", "")) === "Old text." && M.reportTextFor(M.decide(p, "approved", "t2", "Sarel")) === "New text." && M.decide(p, "approved", "t2", "Sarel").history.length === 2);
+check("a rejected proposal leaves the original", M.reportTextFor(M.decide(p, "rejected", "t2", "Sarel")) === "Old text.");
+
+/* photos */
+check("the original upload is chosen over the thumbnail", M.pickPhotoSource({ dataUrl: "big", thumbDataUrl: "small" }).original && !M.pickPhotoSource({ thumbDataUrl: "small" }).original);
+check("effective resolution comes from source pixels and printed width", M.effectiveDpi(1800, 152.4) === 300 && M.photoQuality(M.effectiveDpi(600, 152.4)) === "low" && M.photoQuality(250) === "good");
+
+/* readiness */
+const base = { airportName: "O.R. Tambo International Airport", disciplineName: "Civil Infrastructure", auditPeriod: "Sep 2026", issueDate: "2026-12-05", preparedBy: "Sarel", findings: [] };
+check("complete identification has no blockers", M.readiness(base).every((x) => x.level !== "blocker"));
+check("missing identification is a blocker, not a warning", M.readiness({ ...base, airportName: "", issueDate: null }).filter((x) => x.level === "blocker").length === 2);
+check("unassessed risk and timeframe are warnings, and a draft placeholder is a blocker", (() => {
+  const r = M.readiness({ ...base, findings: [{ id: "f1", title: "TBC", description: "x", severity: null, likelihood: null }] });
+  return r.some((x) => x.code === "risk" && x.level === "warning") && r.some((x) => x.code === "placeholder" && x.level === "blocker" && x.findingId === "f1");
+})());
+
+/* the report itself */
+check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
+check("the PDF uses the controlled file name, not the old generic one", /controlledFilename\(/.test(page) && !/Root-cause-report-/.test(page));
+
+console.log(failures === 0 ? "\nREPORT MODEL OK" : `\n${failures} FAILURES`);
+process.exit(failures === 0 ? 0 : 1);
