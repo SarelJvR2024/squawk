@@ -403,8 +403,8 @@ check(
   /isWalkHeading\(f\.title\) && !!f\.description\?\.trim\(\)/.test(report) && /!walkLabelled && f\.description/.test(report)
 );
 check(
-  "the report counts its previous open findings as closed, partially closed, open (repeat) and not verified, above the table",
-  /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /Not verified", b\.notVerified/.test(report)
+  "the report counts its previous open findings as closed, partially closed, open (repeat) and not verified, at the top of the report, with the table kept below",
+  /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /label: "Not verified", n: b\.notVerified/.test(report) && /<PriorSummary previous=\{previous\} \/>/.test(report) && report.indexOf("<PriorSummary previous") < report.indexOf("Findings by timeline</SectionHeading>")
 );
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
