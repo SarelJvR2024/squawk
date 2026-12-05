@@ -375,6 +375,55 @@ function NoneChip({ label, count }: { label: string; count: number }) {
   );
 }
 
+/** Previous open findings at a glance, at the top of the report (Sarel, 5 Dec 2026):
+ *  one panel with a proportion bar and the four statuses with their share. */
+function PriorSummary({ previous }: { previous: PreviousFindingRow[] }) {
+  if (previous.length === 0) return null;
+  const b = priorBreakdown(previous.map((r) => (r.status === "Closed" || r.status === "Partially closed" || r.status === "Open - repeat" ? r.status : null)));
+  const parts = [
+    { label: "Closed", n: b.closed, color: "#1B7F4B" },
+    { label: "Partially closed", n: b.partial, color: "#C58A1B" },
+    { label: "Open (repeat)", n: b.open, color: "#B3261E" },
+    { label: "Not verified", n: b.notVerified, color: "#8A8799" },
+  ];
+  const pct = (n: number) => Math.round((n / b.total) * 100);
+  return (
+    <div style={{ padding: "16px 36px 0" }}>
+      <div
+        data-testid="report-prior-breakdown"
+        className="report-card rr-card"
+        style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: "12px 16px", background: "#fff" }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+          <div style={{ fontSize: 9.5, color: INK_SOFT, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 600 }}>
+            Previous open findings &mdash; status now
+          </div>
+          <div style={{ fontSize: 9.5, color: INK_SOFT }}>{b.total} carried in from earlier audits</div>
+        </div>
+        <div style={{ display: "flex", height: 6, borderRadius: 3, overflow: "hidden", background: "#ECEAF3", marginBottom: 12 }} aria-hidden="true">
+          {parts.filter((x) => x.n > 0).map((x) => (
+            <div key={x.label} style={{ width: `${(x.n / b.total) * 100}%`, background: x.color }} />
+          ))}
+        </div>
+        <div style={{ display: "flex" }}>
+          {parts.map((x, i) => (
+            <div key={x.label} style={{ flex: 1, paddingLeft: i === 0 ? 0 : 14, marginLeft: i === 0 ? 0 : 14, borderLeft: i === 0 ? "none" : `1px solid ${LINE}` }}>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                <span style={{ fontSize: 24, fontWeight: 700, color: x.n === 0 ? INK_SOFT : INK, lineHeight: 1 }}>{x.n}</span>
+                <span style={{ fontSize: 10, color: INK_SOFT }}>{pct(x.n)}%</span>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 5, fontSize: 10, color: INK }}>
+                <span style={{ width: 7, height: 7, borderRadius: 2, background: x.color, display: "inline-block" }} />
+                {x.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
     <h2 style={{ fontSize: 13, fontWeight: 700, color: PURPLE, margin: "0 0 10px" }}>{children}</h2>
@@ -840,6 +889,8 @@ export default function ReviewRiskReport({
           ))}
         </div>
 
+        <PriorSummary previous={previous} />
+
         {/* A category with nothing in it is a quiet chip; a category with items
             gets its table. */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "16px 36px 0" }}>
@@ -1058,24 +1109,6 @@ export default function ReviewRiskReport({
           ) : (
             <>
             <SectionHeading>Previous open findings &mdash; status update &middot; {previous.length}</SectionHeading>
-            {/* How many of them are now closed, partially closed, still open and not verified (Sarel, 5 Dec 2026). */}
-            {(() => {
-              const b = priorBreakdown(previous.map((r) => (r.status === "Closed" || r.status === "Partially closed" || r.status === "Open - repeat" ? r.status : null)));
-              const cell = (label: string, n: number, color: string) => (
-                <div style={{ flex: 1, padding: "6px 10px", border: `1px solid ${LINE}`, borderRadius: 6 }}>
-                  <div style={{ fontSize: 15, fontWeight: 700, color }}>{n}</div>
-                  <div style={{ fontSize: 9, color: INK_SOFT }}>{label}</div>
-                </div>
-              );
-              return (
-                <div data-testid="report-prior-breakdown" className="rr-card" style={{ display: "flex", gap: 8, margin: "0 0 10px" }}>
-                  {cell("Closed", b.closed, "#1B7F4B")}
-                  {cell("Partially closed", b.partial, "#B26A00")}
-                  {cell("Open (repeat)", b.open, "#B3261E")}
-                  {cell("Not verified", b.notVerified, INK_SOFT)}
-                </div>
-              );
-            })()}
             <table className="rr-table">
               <thead>
                 <tr>
