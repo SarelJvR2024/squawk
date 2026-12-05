@@ -43,6 +43,7 @@ const check = (name, cond, detail = "") => {
    here instead of being silently counted as zero. */
 const NEEDS_ALIAS = new Set([
   "reporttext.test.mjs",
+  "reportmodel.test.mjs",
   "triage.test.mjs",
   "dedupe.test.mjs",
   "photolibrary.test.mjs",
@@ -228,6 +229,7 @@ const WORDS = {
   "hundred-and-thirty-six": 136,
   "hundred-and-thirty-seven": 137,
   "hundred-and-thirty-eight": 138,
+  "hundred-and-thirty-nine": 139,
   "hundred-and-ten": 110,
   "thirty-seven": 37,
   "twenty-four": 24, "twenty-five": 25, "twenty-six": 26,
