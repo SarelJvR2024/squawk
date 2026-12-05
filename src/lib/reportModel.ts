@@ -260,16 +260,19 @@ const PLACEHOLDER = /\b(tbc|tbd|todo|xxx|lorem|\[\s*insert|placeholder)\b|\?\?\?
 /** Hard blockers stop an export being issued at all. Warnings are disclosed in
  *  the report and must be acknowledged for a Final issue, but never block an
  *  Interim one. */
-export function readiness(i: ReadinessInput): ReadinessIssue[] {
+export function readiness(i: ReadinessInput, mode: "Interim" | "Final" = "Interim"): ReadinessIssue[] {
   const out: ReadinessIssue[] = [];
-  const need = (v: string | null, code: string, message: string) => {
-    if (!v?.trim()) out.push({ level: "blocker", code, message });
+  /* Identification the report cannot be read without blocks an export. The issue
+     date and the preparer block a Final issue; an Interim export discloses them. */
+  const need = (v: string | null, code: string, message: string, level: "blocker" | "warning" = "blocker") => {
+    if (!v?.trim()) out.push({ level, code, message });
   };
   need(i.airportName, "airport", "The airport's full name is not recorded.");
   need(i.disciplineName, "discipline", "The discipline's display name is not recorded.");
   need(i.auditPeriod, "period", "The audit period is not recorded.");
-  need(i.issueDate, "issue-date", "The report issue date is not recorded.");
-  need(i.preparedBy, "prepared-by", "Who prepared the report is not recorded.");
+  const finalOnly = mode === "Final" ? "blocker" : "warning";
+  need(i.issueDate, "issue-date", "The report issue date is not recorded.", finalOnly);
+  need(i.preparedBy, "prepared-by", "Who prepared the report is not recorded.", finalOnly);
 
   const a = assessment(i.findings);
   if (a.riskNotRated > 0) out.push({ level: "warning", code: "risk", message: `${a.riskNotRated} of ${a.total} findings have no severity and likelihood yet.` });

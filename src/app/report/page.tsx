@@ -21,7 +21,8 @@ import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from
 import { downloadReportPdf } from "@/lib/reportPdf";
 import { localDate } from "@/lib/attendance";
 import { findingRef } from "@/lib/refNumbers";
-import { controlledFilename } from "@/lib/reportModel";
+import { controlledFilename, readiness, canExport, classCounts } from "@/lib/reportModel";
+import Link from "next/link";
 import { entity as entityOf } from "@/lib/programme";
 import { useRefNumbers } from "@/lib/useRefNumbers";
 
@@ -32,7 +33,7 @@ function ReportInner() {
   const wholeAirport = raw.toLowerCase() === "all";
   const discipline = wholeAirport ? ALL_DISCIPLINES_LABEL : raw;
   const [busy, setBusy] = useState(false);
-  const [annexure, setAnnexure] = useState(false);
+  const [annexure, setAnnexure] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
   /* Same hydration gate AppShell gives every other screen — see that
@@ -87,6 +88,23 @@ function ReportInner() {
     [outstanding, verifications, discipline, wholeAirport, everyFinding]
   );
 
+  const issues = useMemo(
+    () =>
+      readiness({
+        airportName: entityOf(entityCode)?.name ?? null,
+        disciplineName: discipline || null,
+        auditPeriod: visitLabel || null,
+        issueDate: null,
+        preparedBy: auditor || null,
+        findings: scoped.filter((f) => !f.internalOnly),
+        lowPhotoCount: 0,
+        previousNotVerified: previous.filter((p) => p.status === "Not yet verified").length,
+      }),
+    [entityCode, discipline, visitLabel, auditor, scoped, previous]
+  );
+  const [showPrep, setShowPrep] = useState(false);
+  const gate = canExport(issues, "Interim", { approved: false, warningsAcknowledged: false });
+
   if (!hydrated) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center">
@@ -126,8 +144,17 @@ function ReportInner() {
           )}
           <label className="flex items-center gap-2 text-[12px]" style={{ color: "#2D1956" }}>
             <input type="checkbox" checked={annexure} onChange={(e) => setAnnexure(e.target.checked)} />
-            Include Photographic Annexure
+            Include Photographic evidence section
           </label>
+          <button
+            type="button"
+            onClick={() => setShowPrep((v) => !v)}
+            data-testid="prepare-report"
+            className="rounded-[8px] border px-3 py-2 text-[12px] font-semibold"
+            style={{ borderColor: "#DEDAEA", color: "#2D1956", background: "#FFFFFF" }}
+          >
+            Prepare report ({issues.filter((x) => x.level === "blocker").length} blocking, {issues.filter((x) => x.level === "warning").length} to review)
+          </button>
           <button
             type="button"
             onClick={() => window.print()}
@@ -138,7 +165,8 @@ function ReportInner() {
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !gate.ok}
+            title={gate.ok ? undefined : gate.reason}
             onClick={async () => {
               setBusy(true);
               setErr(null);
@@ -164,6 +192,32 @@ function ReportInner() {
           </button>
         </div>
       </div>
+      {showPrep && (
+        <div className="rr-report-toolbar border-b px-5 py-3" style={{ background: "#FBFAFD", borderColor: "#DEDAEA" }} data-testid="prepare-panel">
+          <div className="mb-2 text-[12px] font-semibold" style={{ color: "#2D1956" }}>
+            Prepare report &mdash; this is an Interim export. A Final issue needs the authorised reviewer&rsquo;s approval, which is not recorded yet.
+          </div>
+          {issues.length === 0 ? (
+            <div className="text-[12px]" style={{ color: "#1B7F4B" }}>Nothing outstanding.</div>
+          ) : (
+            <ul className="space-y-1 text-[12px]">
+              {issues.map((x, i) => {
+                const f = x.findingId ? scoped.find((y) => y.id === x.findingId) : undefined;
+                return (
+                  <li key={i} style={{ color: x.level === "blocker" ? "#B3261E" : "#8A5A00" }}>
+                    <strong>{x.level === "blocker" ? "Blocking" : "To review"}:</strong> {x.message}{" "}
+                    {f && <span>({findingRef(f)}) </span>}
+                    <Link href={f ? "/review" : "/setup"} className="underline">Open</Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <div className="mt-2 text-[11px]" style={{ color: "#5B5570" }}>
+            {(() => { const c = classCounts(scoped.filter((f) => !f.internalOnly)); return `${c.nonCompliance} confirmed non-compliance(s), ${c.observation} observation(s), ${c.pending} awaiting verification.`; })()}
+          </div>
+        </div>
+      )}
       <ReviewRiskReport
         findings={scoped}
         discipline={discipline}

@@ -266,12 +266,12 @@ check(
   /rr-amber/.test(report) && /\.rr-table\.rr-amber th/.test(report)
 );
 check(
-  "the findings table's Photo cell is ONE 120x80 thumbnail (thumbDataUrl, no async hook) with a 'Photo N' caption and a 4px rounded border; no photo shows a dash, never the word None",
+  "the findings table's Photo cell is one small uncropped preview (thumbDataUrl, no async hook) naming every photograph ('Photos 3, 4'), pointing to the Photographic evidence section; no photo shows a dash, never the word None",
   (() => {
     const start = report.indexOf("function PhotoCell");
     const fn = start === -1 ? "" : report.slice(start, report.indexOf("\n}\n", start) + 2);
-    return fn.length > 0 && /first\.thumbDataUrl \|\| first\.dataUrl/.test(fn) && /width: 120, height: 80, objectFit: "cover", borderRadius: 4/.test(fn) &&
-      /Photo \{n\}/.test(fn) && /\\u2014/.test(fn) && !/>None</.test(fn) && !/useBlobUrl|useRecordImage/.test(fn);
+    return fn.length > 0 && /first\.thumbDataUrl \|\| first\.dataUrl/.test(fn) && /maxWidth: 120, maxHeight: 90, objectFit: "contain", borderRadius: 4/.test(fn) &&
+      /Photos \$\{nums\.join/.test(fn) && !/objectFit: "cover"/.test(fn) && /\\u2014/.test(fn) && !/>None</.test(fn) && !/useBlobUrl|useRecordImage/.test(fn);
   })()
 );
 check(
@@ -329,8 +329,8 @@ check(
   })()
 );
 check(
-  "the annexure is opt-in: default false, switched by an 'Include Photographic Annexure' checkbox on the report toolbar, and the PDF engine forces a page break before it",
-  /photoAnnexure = false/.test(report) && /Include Photographic Annexure/.test(reportPage) && /photoAnnexure=\{annexure\}/.test(reportPage) && /\.rr-annexure/.test(src("lib", "reportPdf.ts"))
+  "the photographic evidence section is on by default, switched by a checkbox on the report toolbar, and the PDF engine forces a page break before it",
+  /photoAnnexure = false/.test(report) && /useState\(true\)/.test(reportPage) && /Include Photographic evidence section/.test(reportPage) && /photoAnnexure=\{annexure\}/.test(reportPage) && /\.rr-annexure/.test(src("lib", "reportPdf.ts"))
 );
 check(
   "page 1: when no finding has a root cause or impact the two zero tables are replaced by a muted 'Pending post-audit triage (0 of N evaluated)' pill",
@@ -382,8 +382,8 @@ check(
   !/\{f\.checkId\}/.test(report) && !/[^=]\{f\.id\}/.test(report) && !/Asset system &amp; ref/.test(report)
 );
 check(
-  "every report table drops its Action plan column when no row has a plan and caps it at 15% when some do (findings tables 34% Finding / 15% Root cause & impact without one, beside the 9% Ref and the fixed 130px Photo column)",
-  /finding: "34%", cause: "15%"/.test(report) && /plan: "12%"/.test(report) && /\{hasPlan && <th style=\{\{ width: w\.plan \}\}>Action plan<\/th>\}/.test(report) &&
+  "every report table drops its Action plan column when no row has a plan and caps it at 15% when some do (findings tables 28% Finding / 18% Root cause & impact without one, beside the 11% Ref and the fixed 130px Photo column)",
+  /finding: "28%", cause: "18%"/.test(report) && /plan: "12%"/.test(report) && /\{hasPlan && <th style=\{\{ width: w\.plan \}\}>Action plan<\/th>\}/.test(report) &&
     /quickWins\.some\(\(f\) => f\.actionPlan\?\.trim\(\)\)/.test(report)
 );
 check(
@@ -392,7 +392,7 @@ check(
 );
 check(
   "root causes and impacts sit under their own small-caps labels in the report, each group shown only when it has entries",
-  /className="rr-taglabel">Root cause</.test(report) && /className="rr-taglabel">Impact</.test(report) && /\.rr-taglabel \{/.test(report)
+  /className="rr-taglabel">Possible root cause \/ contributing factor</.test(report) && /Not yet confirmed/.test(report) && /className="rr-taglabel">Impact</.test(report) && /\.rr-taglabel \{/.test(report)
 );
 check(
   "the report keeps what still needs evidence out of the non-compliances: its own section and count, a different label, and nothing printed twice",
@@ -405,6 +405,10 @@ check(
 check(
   "the report counts its previous open findings as closed, partially closed, open (repeat) and not verified, at the top of the report, with the table kept below",
   /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /label: "Not verified", n: b\.notVerified/.test(report) && /<PriorSummary previous=\{previous\} \/>/.test(report) && report.indexOf("<PriorSummary previous") < report.indexOf("Findings by timeline</SectionHeading>")
+);
+check(
+  "the report opens its findings with a compact register (ref, asset system, finding, classification, priority, timeframe), saying 'Not assessed' where nothing is recorded, and never crops a photograph",
+  /data-testid="report-register"/.test(report) && /classOf\(f\)/.test(report) && /Not assessed/.test(report) && !/aspectRatio: "3 \/ 2", objectFit: "cover"/.test(report) && /effectiveDpi\(px, 85\)/.test(report)
 );
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

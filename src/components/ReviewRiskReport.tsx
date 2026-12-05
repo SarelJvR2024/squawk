@@ -56,7 +56,7 @@
  *  report printed from a dark-mode session must not print dark-mode, so it
  *  does not read the app's theme tokens at all. */
 
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { fullPhotoBlob, useRecordImage } from "@/lib/recordimage";
 import { useStore } from "@/lib/store";
 import { entity as entityOf } from "@/lib/programme";
@@ -64,7 +64,8 @@ import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
 import { isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
 import { priorBreakdown } from "@/lib/priorBreakdown";
-import { assessment, urgencyStatement, statusLabel, statusFor } from "@/lib/reportModel";
+import { assessment, urgencyStatement, statusLabel, statusFor, classOf, effectiveDpi, photoQuality } from "@/lib/reportModel";
+import { priorityFor } from "@/lib/reviewRisk";
 import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/riskVocab";
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
 import { evidenceRef, findingRef } from "@/lib/refNumbers";
@@ -212,11 +213,11 @@ function PhotoCell({
 }) {
   if (photos.length === 0) return <span style={{ color: INK_SOFT }}>{"\u2014"}</span>;
   const first = photos[0];
-  const n = figureNo.get(first.id) ?? 0;
-  const more = photos.length - 1;
+  const nums = photos.map((a) => figureNo.get(a.id) ?? 0).filter(Boolean);
+  const label = nums.length > 1 ? `Photos ${nums.join(", ")}` : `Photo ${nums[0] ?? ""}`;
   return (
     <a
-      href={annexure ? `#fig-${n}` : "#"}
+      href={annexure ? `#fig-${figureNo.get(first.id) ?? 0}` : "#"}
       target="_blank"
       rel="noreferrer"
       onClick={(e) => {
@@ -225,14 +226,15 @@ function PhotoCell({
       }}
       style={{ display: "block", color: PURPLE, textDecoration: "none", fontSize: 9, fontWeight: 600 }}
     >
+      {/* One small preview, never cropped; every photograph is in the Photographic evidence section. */}
       {/* eslint-disable-next-line @next/next/no-img-element -- local data URL */}
       <img
         src={first.thumbDataUrl || first.dataUrl}
-        alt={`Photo ${n}`}
-        style={{ display: "block", width: 120, height: 80, objectFit: "cover", borderRadius: 4, border: `1px solid ${LINE}`, marginBottom: 3 }}
+        alt={label}
+        style={{ display: "block", maxWidth: 120, maxHeight: 90, objectFit: "contain", borderRadius: 4, border: `1px solid ${LINE}`, marginBottom: 3 }}
       />
-      Photo {n}
-      {more > 0 && <span style={{ color: INK_SOFT, fontWeight: 400 }}>{` (+${more} more${annexure ? ", see annexure" : ""})`}</span>}
+      {label}
+      {annexure && <span style={{ color: INK_SOFT, fontWeight: 400 }}>{" \u2014 see Photographic evidence"}</span>}
     </a>
   );
 }
@@ -240,19 +242,25 @@ function PhotoCell({
 /** One annexure figure: the full-size photograph (local blob, else record
  *  copy, else the best inline image) with "Figure N: Asset system - summary". */
 function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId }: { attachment: Attachment; n: number; system: string; brief: string; entityCode: string; visitId: string }) {
-  const { url } = useRecordImage(attachment, entityCode, visitId);
+  const { url, thumbOnly } = useRecordImage(attachment, entityCode, visitId);
+  const [px, setPx] = useState(0);
   if (!url) return null;
   const caption = attachment.caption?.trim() ? briefOf(attachment.caption.trim(), 70) : brief;
+  /* Printed about 85 mm wide (two to a page width). Disclosed, never "fixed" by upscaling. */
+  const quality = px && !thumbOnly ? photoQuality(effectiveDpi(px, 85)) : null;
   return (
     <figure id={`fig-${n}`} className="report-card" style={{ margin: 0 }}>
       {/* eslint-disable-next-line @next/next/no-img-element -- local blob/data URL */}
       <img
         src={url}
         alt={attachment.caption?.trim() || `Figure ${n}`}
-        style={{ display: "block", width: "100%", aspectRatio: "3 / 2", objectFit: "cover", borderRadius: 6, border: `1px solid ${LINE}` }}
+        onLoad={(e) => setPx(e.currentTarget.naturalWidth)}
+        style={{ display: "block", width: "100%", height: "auto", maxHeight: 330, objectFit: "contain", background: "#F3F1F8", borderRadius: 6, border: `1px solid ${LINE}` }}
       />
       <figcaption style={{ fontSize: 10, lineHeight: 1.35, color: INK_SOFT, marginTop: 5 }}>
         Figure {n}: {system || "General"} &mdash; {caption}
+        {thumbOnly && <span style={{ color: "#8A5A00" }}> (preview only: the original is not available on this device)</span>}
+        {quality === "low" && <span style={{ color: "#8A5A00" }}> (low-resolution original: {effectiveDpi(px, 85)} ppi at this size)</span>}
       </figcaption>
     </figure>
   );
@@ -282,7 +290,7 @@ function Tag({ children, kind }: { children: React.ReactNode; kind: "cause" | "i
 /** Red for Immediate, amber for Before next audit, green for Long term. */
 function TimelineBadge({ timeline }: { timeline?: string }) {
   const bg: Record<string, string> = { Immediate: "#FBE4DE", "Before next audit": "#FDF0D5", "Long term": "#E1F1E8" };
-  if (!timeline) return <span style={{ fontSize: 10, color: INK_SOFT }}>Not set</span>;
+  if (!timeline) return <span style={{ fontSize: 10, color: INK_SOFT }}>Not assessed</span>;
   return (
     <span
       style={{
@@ -423,6 +431,17 @@ function PriorSummary({ previous }: { previous: PreviousFindingRow[] }) {
       </div>
     </div>
   );
+}
+
+/** The audit's recorded dates, e.g. "29 Sep \u2013 2 Oct 2026". Nothing is guessed: empty when not recorded. */
+function auditPeriodOf(e: { auditFrom?: string; auditTo?: string } | undefined): string {
+  if (!e?.auditFrom) return "";
+  const d = (iso: string) => new Date(`${iso}T00:00:00`);
+  const a = d(e.auditFrom);
+  const b = e.auditTo ? d(e.auditTo) : a;
+  const M = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const opt = (x: Date, y: boolean) => `${x.getDate()} ${M[x.getMonth()]}${y ? ` ${x.getFullYear()}` : ""}`;
+  return a.getTime() === b.getTime() ? opt(a, true) : `${opt(a, false)} \u2013 ${opt(b, true)}`;
 }
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
@@ -627,8 +646,8 @@ export default function ReviewRiskReport({
     const hasPlan = list.some((f) => f.actionPlan?.trim());
     /* The Photo column is a fixed 130px; the rest share what is left. */
     const w = hasPlan
-      ? { ref: "9%", asset: "11%", finding: "27%", cause: "14%", time: "10%", plan: "12%", photo: 130 }
-      : { ref: "9%", asset: "13%", finding: "34%", cause: "15%", time: "11%", plan: "0", photo: 130 };
+      ? { ref: "11%", asset: "12%", finding: "23%", cause: "17%", time: "13%", plan: "12%", photo: 130 }
+      : { ref: "11%", asset: "13%", finding: "28%", cause: "18%", time: "14%", plan: "0", photo: 130 };
     return (
       <table className="rr-table rr-findings">
         <thead>
@@ -661,8 +680,9 @@ export default function ReviewRiskReport({
                     <>
                       {(f.rootCauseCategories ?? []).length > 0 && (
                         <div className="rr-tagblock">
-                          <div className="rr-taglabel">Root cause</div>
+                          <div className="rr-taglabel">Possible root cause / contributing factor</div>
                           {(f.rootCauseCategories ?? []).map((c) => <Tag key={c} kind="cause">{c}</Tag>)}
+                          <div style={{ fontSize: 9, color: INK_SOFT }}>{f.rootCauseConfirmed ? "Confirmed with airport" : "Not yet confirmed"}</div>
                         </div>
                       )}
                       {(f.impactAreas ?? []).length > 0 && (
@@ -674,7 +694,10 @@ export default function ReviewRiskReport({
                     </>
                   )}
                 </td>
-                <td><TimelineBadge timeline={f.timeline} /></td>
+                <td>
+                  <TimelineBadge timeline={f.timeline} />
+                  <div style={{ fontSize: 9, color: INK_SOFT, marginTop: 4 }}>{priorityFor(f) ? `Priority ${priorityFor(f)!.priority}` : "Risk not assessed"}</div>
+                </td>
                 {hasPlan && <td className="rr-plan" style={{ color: f.actionPlan ? undefined : INK_SOFT }}>{f.actionPlan || "\u2014"}</td>}
                 <td>
                   <PhotoCell photos={photos} figureNo={figureNo} entityCode={entityCode} visitId={visitId} annexure={photoAnnexure} />
@@ -777,10 +800,10 @@ export default function ReviewRiskReport({
           .rr-annexure { break-before: page; page-break-before: always; }
         }
         .rr-tagblock { margin-bottom: 6px; }
-        .rr-taglabel { font-size: 8.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6B6880; margin-bottom: 3px; }
+        .rr-taglabel { font-size: 8px; font-weight: 700; letter-spacing: .03em; overflow-wrap: normal; word-break: normal; text-transform: uppercase; color: #6B6880; margin-bottom: 3px; }
         .rr-table { width: 100%; border-collapse: collapse; font-size: 11px; table-layout: fixed; }
         .rr-table th { background: ${PURPLE}; color: #FFFFFF; text-align: left; padding: 8px 10px; font-weight: 600; font-size: 10.5px; }
-        .rr-table td { padding: 8px 10px; border-bottom: 1px solid ${LINE}; vertical-align: top; color: ${INK}; overflow-wrap: anywhere; }
+        .rr-table td { padding: 8px 8px; border-bottom: 1px solid ${LINE}; vertical-align: top; color: ${INK}; overflow-wrap: break-word; }
         .rr-table tbody:nth-of-type(even) td, .rr-table tbody tr:nth-child(even) td { background: #FAF9FC; }
         /* Action plan: captured in a large box, printed small so the plan does not dominate the row. */
         .rr-table td.rr-plan { font-size: 9px; line-height: 1.3; }
@@ -824,7 +847,7 @@ export default function ReviewRiskReport({
             {statusLabel(statusFor(null))}
           </div>
           <div style={{ fontSize: 12, opacity: 0.85, marginTop: 8 }}>
-            Audit period: {visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} by {auditor || "—"}
+            Audit period: {auditPeriodOf(airport) || visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} by {auditor || "—"}
           </div>
         </div>
 
@@ -901,6 +924,40 @@ export default function ReviewRiskReport({
         )}
         {criticalList.length > 0 && (
           <TaggedList title="Critical items to attend to" list={criticalList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
+        )}
+
+        {/* FINDINGS REGISTER — a compact, scannable list; the detail sits below (spec 5). */}
+        {sorted.length > 0 && (
+          <div style={{ padding: "24px 36px 0" }} data-testid="report-register">
+            <SectionHeading>Findings register &middot; {sorted.length}</SectionHeading>
+            <table className="rr-table">
+              <thead>
+                <tr>
+                  <th style={{ width: "11%" }}>Ref</th>
+                  <th style={{ width: "17%" }}>Asset system</th>
+                  <th style={{ width: "32%" }}>Finding</th>
+                  <th style={{ width: "16%" }}>Classification</th>
+                  <th style={{ width: "12%" }}>Priority</th>
+                  <th style={{ width: "12%" }}>Timeframe</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((f) => {
+                  const pr = priorityFor(f);
+                  return (
+                    <tr key={f.id}>
+                      <RefCell value={findingRef(f)} />
+                      <td style={{ fontWeight: 600 }}>{f.system || "General"}</td>
+                      <td>{briefOf(findingText(f, responses, requirementOf), 90)}</td>
+                      <td>{classOf(f)}</td>
+                      <td>{pr ? pr.priority : <span style={{ color: INK_SOFT }}>Not assessed</span>}</td>
+                      <td>{f.timeline ? f.timeline : <span style={{ color: INK_SOFT }}>Not assessed</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
 
         {/* FINDINGS BY TIMELINE */}
@@ -1112,12 +1169,12 @@ export default function ReviewRiskReport({
               <thead>
                 <tr>
                   <th style={{ width: "10%" }}>Ref</th>
-                  <th style={{ width: "11%" }}>Asset system</th>
+                  <th style={{ width: "13%" }}>Asset system</th>
                   <th style={{ width: "9%" }}>Raised</th>
-                  <th style={{ width: "27%" }}>Original finding</th>
-                  <th style={{ width: "9%" }}>Rating</th>
+                  <th style={{ width: "25%" }}>Original finding</th>
+                  <th style={{ width: "12%" }}>Rating</th>
                   <th style={{ width: "12%" }}>Status now</th>
-                  <th style={{ width: "22%" }}>Comments</th>
+                  <th style={{ width: "19%" }}>Comments</th>
                 </tr>
               </thead>
               <tbody>
