@@ -938,7 +938,6 @@ export default function ReviewRiskReport({
           <SectionHeading>Contents</SectionHeading>
           <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
             {[
-              sorted.length > 0 ? ["sec-register", `Findings register (${sorted.length})`] : null,
               ["sec-evreq", `Evidence requested (${evidenceForDiscipline.length})`],
               ["sec-quick", `Quick wins (${quickWins.length})`],
               ["sec-nc", `Non-compliances (${ncList.length})`],
@@ -953,40 +952,6 @@ export default function ReviewRiskReport({
               ))}
           </ol>
         </nav>
-
-        {/* FINDINGS REGISTER — a compact, scannable list; the detail sits below (spec 5). */}
-        {sorted.length > 0 && (
-          <div style={{ padding: "24px 36px 0" }} data-testid="report-register">
-            <SectionHeading id="sec-register">Findings register &middot; {sorted.length}</SectionHeading>
-            <table className="rr-table">
-              <thead>
-                <tr>
-                  <th style={{ width: "11%" }}>Ref</th>
-                  <th style={{ width: "17%" }}>Asset system</th>
-                  <th style={{ width: "32%" }}>Finding</th>
-                  <th style={{ width: "16%" }}>Classification</th>
-                  <th style={{ width: "12%" }}>Priority</th>
-                  <th style={{ width: "12%" }}>Timeframe</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((f) => {
-                  const pr = priorityFor(f);
-                  return (
-                    <tr key={f.id}>
-                      <RefCell value={findingRef(f)} link={`f-${f.id}`} />
-                      <td style={{ fontWeight: 600 }}>{f.system || "General"}</td>
-                      <td>{briefOf(findingText(f, responses, requirementOf), 90)}</td>
-                      <td>{classOf(f)}</td>
-                      <td>{pr ? pr.priority : <span style={{ color: INK_SOFT }}>Not assessed</span>}</td>
-                      <td>{f.timeline ? f.timeline : <span style={{ color: INK_SOFT }}>Not assessed</span>}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
 
         {/* FINDINGS BY TIMELINE */}
         <div style={{ padding: "24px 36px 0" }}>
@@ -1112,8 +1077,8 @@ export default function ReviewRiskReport({
         {/* QUICK WINS — IMMEDIATE ACTION ITEMS. Sarel: "list of specifically
             the quick wins or immediate action items" — its own highlighted
             table (the amber header/row tint, rr-amber), not merely a filter
-            of the full list below, so it can be handed to someone on its
-            own without the rest of the report. */}
+            of the full list below, as a short action list (the full
+            finding sits once, in the tables below, and each ref links to it). */}
         <div style={{ padding: "24px 36px 0" }}>
           <SectionHeading id="sec-quick">Quick wins &mdash; immediate action items &middot; {quickWins.length}</SectionHeading>
           {quickWins.length === 0 ? (
@@ -1131,9 +1096,9 @@ export default function ReviewRiskReport({
               <tbody>
                 {quickWins.map((f) => (
                   <tr key={f.id}>
-                    <RefCell value={findingRef(f)} />
+                    <RefCell value={findingRef(f)} link={`f-${f.id}`} />
                     <td style={{ fontWeight: 600 }}>{f.system || "General"}</td>
-                    <td><FindingCell f={f} responses={responses} requirementOf={requirementOf} checkOf={checkOf} /></td>
+                    <td>{briefOf(findingText(f, responses, requirementOf), 140)} <span style={{ color: INK_SOFT }}>(detail below)</span></td>
                     {quickWins.some((x) => x.actionPlan?.trim()) && (
                       <td className="rr-plan" style={{ color: f.actionPlan?.trim() ? INK : INK_SOFT }}>
                         {f.actionPlan?.trim() || "\u2014"}
