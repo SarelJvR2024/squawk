@@ -79,7 +79,7 @@ function ProcedureList() {
 
   return (
     <div className="app-scroll mx-auto min-h-0 w-full max-w-[900px] flex-1 overflow-y-auto px-4 py-4">
-      <h1 className="mb-1 text-[18px] font-bold">Library</h1>
+      <h2 className="mb-1 text-[18px] font-bold">Library</h2>
       <p className="mb-3 text-[13px]" style={{ color: "var(--ink-3)" }}>
         ACSA&rsquo;s procedures the register cites, as reference. Read-only — the register
         itself is edited in Setup, not here.
