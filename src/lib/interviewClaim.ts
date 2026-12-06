@@ -92,7 +92,16 @@ export function dedupeLeadNote(lead: string, note: string): { lead: string; note
     }
     return w;
   };
-  const l = once(lead), n = once(note);
+  // A sentence of 40+ characters that appears twice (in either part) is kept once.
+  const seenS = new Set<string>();
+  const dropRepeats = (t: string) => t.split(/(?<=[.!?])\s+/).filter((x) => {
+    const k = norm(x);
+    if (k.length < 40) return true;
+    if (seenS.has(k)) return false;
+    seenS.add(k);
+    return true;
+  }).join(" ");
+  const l = dropRepeats(once(lead)), n = dropRepeats(once(note));
   if (!l || !n) return { lead: l, note: n };
   const nl = norm(l), nn = norm(n);
   if (nl === nn || nl.includes(nn)) return { lead: l, note: "" };

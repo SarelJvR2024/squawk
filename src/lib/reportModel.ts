@@ -289,14 +289,20 @@ const normText = (t: string | null | undefined) => (t ?? "").toLowerCase().repla
 /** Evidence requests that ask for the very same thing (same title, document
  *  number, revision, system and person asked) are one request: listed once. */
 export function dedupeEvidence<T extends { title?: string | null; documentNo?: string | null; revision?: string | null; system?: string | null; requestedFrom?: string | null }>(items: readonly T[]): T[] {
-  const seen = new Set<string>();
-  return items.filter((e) => {
-    const k = [e.title, e.documentNo, e.revision, e.system, e.requestedFrom].map(normText).join("|");
-    if (!normText(e.title)) return true;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+  // The system is deliberately not part of the key: the same document asked
+  // for under "General" and under a specific system is one request. The entry
+  // with the specific system is kept, in the position of the first one.
+  const generic = (e: T) => !normText(e.system) || normText(e.system) === "general";
+  const at = new Map<string, number>();
+  const out: T[] = [];
+  for (const e of items) {
+    if (!normText(e.title)) { out.push(e); continue; }
+    const k = [e.title, e.documentNo, e.revision, e.requestedFrom].map(normText).join("|");
+    const i = at.get(k);
+    if (i === undefined) { at.set(k, out.length); out.push(e); }
+    else if (generic(out[i]) && !generic(e)) out[i] = e;
+  }
+  return out;
 }
 
 /** Two findings that carry the same asset system and the same words. They are
