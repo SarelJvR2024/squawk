@@ -62,7 +62,7 @@ import { useStore } from "@/lib/store";
 import { entity as entityOf } from "@/lib/programme";
 import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
-import { abridgeNote, dedupeLeadNote, isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
+import { abridgeNote, dedupeLeadNote, sightingSentence, isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
 import { priorBreakdown } from "@/lib/priorBreakdown";
 import { assessment, urgencyStatement, statusLabel, statusFor, classOf, effectiveDpi, photoQuality, dedupeEvidence } from "@/lib/reportModel";
 import { priorityFor } from "@/lib/reviewRisk";
@@ -618,12 +618,14 @@ export default function ReviewRiskReport({
   const annexureItems = useMemo(
     () =>
       [...ncList, ...obsList].flatMap((f) => {
-        const brief = briefOf(reportFindingText(f, requirementOf(f.checkId)).text);
+        /* A figure shows the asset: caption it with what was SEEN when the finding records a sighting. */
+        const parts = findingParts(f, responses, requirementOf);
+        const brief = briefOf(sightingSentence(`${parts.lead} ${parts.note}`) ?? reportFindingText(f, requirementOf(f.checkId)).text, 110);
         return f.attachments
           .filter((a) => a.kind === "photo" && (a.thumbDataUrl || a.dataUrl))
           .map((a) => ({ a, f, brief }));
       }),
-    [ncList, obsList, requirementOf]
+    [ncList, obsList, requirementOf, responses]
   );
 
   /* BEFORE YOU PUBLISH — findings whose wording needs the auditor: too short to
