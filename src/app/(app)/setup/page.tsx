@@ -438,7 +438,7 @@ export default function SetupPage() {
 
   return (
     <div className="app-scroll mx-auto min-h-0 w-full max-w-[900px] flex-1 overflow-y-auto px-4 py-4">
-      <h1 className="mb-1 text-[18px] font-bold">Setup</h1>
+      <h2 className="mb-1 text-[18px] font-bold">Setup</h2>
       <p className="mb-3 text-[13px]" style={{ color: "var(--ink-3)" }}>
         Choose what each audit check needs. A check that needs no interview, evidence or walk
         will not show it on the Checks screen.

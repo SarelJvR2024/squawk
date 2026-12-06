@@ -433,6 +433,7 @@ export default function AuditPage() {
                           value={r?.observation ?? ""}
                           onChange={(e) => patch(c.id, { observation: e.target.value })}
                           placeholder="Observation, number, issuer, dates…"
+                          aria-label="Observation, number, issuer, dates"
                           className="min-h-[40px] w-full resize-y rounded-[10px] border px-[10px] py-[7px] text-[11.5px] outline-none"
                           style={{ background: "var(--sunken)", borderColor: "var(--line-2)" }}
                         />

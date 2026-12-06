@@ -1229,6 +1229,10 @@ export default function CheckDetail({
             role="img"
             aria-label={`${systemDone} of ${systemChecks.length} captured in ${check.system}`}
           >
+            {/* The state in words, in real text, so the bar's fill is decoration. */}
+            <span className="sr-only">
+              {systemDone} of {systemChecks.length} captured in {check.system}
+            </span>
             <span
               className="block h-full rounded-full"
               style={{
