@@ -112,6 +112,20 @@ export function dedupeLeadNote(lead: string, note: string): { lead: string; note
 /** A note long enough to read as meeting minutes rather than a finding. */
 export const LONG_NOTE_CHARS = 600;
 
+/** The sentence that records what was SEEN, for a photograph's caption: a figure
+ *  shows the asset, so it is captioned with the sighting, not with what an
+ *  interviewee said. Null when the text records no sighting. The label is dropped. */
+export function sightingSentence(text: string): string | null {
+  for (const raw of text.replace(/\s+/g, " ").split(/(?<=[.!?])\s+/)) {
+    const m = /^(?:walkabout|audit check|photos? (?:confirm|show)s?|observed)\s*:?\s*/i.exec(raw);
+    const hit = m || hasSightedObservation(raw);
+    if (!hit) continue;
+    const body = (m ? raw.slice(m[0].length) : raw).trim();
+    if (body.length >= 12) return body.charAt(0).toUpperCase() + body.slice(1);
+  }
+  return null;
+}
+
 /** Printed-report abridgement. What was SEEN is what the report is for, so the
  *  long list of policy clauses an interviewee's claim is "aligned with" is
  *  shortened first (the clauses stay in the audit record); only if the text is

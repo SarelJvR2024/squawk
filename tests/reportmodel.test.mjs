@@ -168,6 +168,12 @@ check("abridging shortens the policy-clause list first, so what was SEEN survive
   return t.length > IC.ABRIDGE_MAX && a.includes("razor coils and steel brackets are corroded") && a.includes("Trees close behind the wall") && a.includes("aligned with the cited Policy clauses") && !a.includes("D060 009M clause 4.17.2") && a.length < t.length && a.endsWith(IC.ABRIDGED_MARK);
 })());
 
+check("a photograph is captioned with what was SEEN, not with the interviewee's claim", (() => {
+  const t = "Interviewee reports regular inspections and planned maintenance in place. Walkabout: Photos confirm the perimeter wall razor coils and steel brackets are corroded, with rust staining along the wall top.";
+  const s = IC.sightingSentence(t);
+  return /^Photos confirm the perimeter wall razor coils/.test(s) && IC.sightingSentence("Interviewee reports regular inspections and planned maintenance in place.") === null && /sightingSentence\(/.test(report);
+})());
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));
