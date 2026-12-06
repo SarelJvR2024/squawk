@@ -284,6 +284,36 @@ export interface ReadinessInput {
 
 const PLACEHOLDER = /\b(tbc|tbd|todo|xxx|lorem|\[\s*insert|placeholder)\b|\?\?\?|\[\s*(?:\u2026|\.\.\.)\s*\]|\(\s*see\s*\)/i;
 
+const normText = (t: string | null | undefined) => (t ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Evidence requests that ask for the very same thing (same title, document
+ *  number, revision, system and person asked) are one request: listed once. */
+export function dedupeEvidence<T extends { title?: string | null; documentNo?: string | null; revision?: string | null; system?: string | null; requestedFrom?: string | null }>(items: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((e) => {
+    const k = [e.title, e.documentNo, e.revision, e.system, e.requestedFrom].map(normText).join("|");
+    if (!normText(e.title)) return true;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** Two findings that carry the same asset system and the same words. They are
+ *  not removed (that is the reviewer's call); they are flagged. */
+export function duplicateFindingIds(findings: readonly (Pick<Finding, "id" | "title" | "description"> & { system?: string | null })[]): string[] {
+  const seen = new Set<string>();
+  const dup: string[] = [];
+  for (const f of findings) {
+    const body = normText(`${f.title ?? ""} ${f.description ?? ""}`);
+    if (body.length < 25) continue;
+    const k = `${normText(f.system)}|${body}`;
+    if (seen.has(k)) dup.push(f.id);
+    else seen.add(k);
+  }
+  return dup;
+}
+
 /** The same paragraph or sentence of 40+ characters appearing twice in one finding. */
 export function hasRepeatedText(text: string): boolean {
   const parts = text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.replace(/\s+/g, " ").trim().toLowerCase()).filter((x) => x.length >= 40);
@@ -311,10 +341,12 @@ export function readiness(i: ReadinessInput, mode: "Interim" | "Final" = "Interi
   if (a.riskNotRated > 0) out.push({ level: "warning", code: "risk", message: `${a.riskNotRated} of ${a.total} findings have no severity and likelihood yet.` });
   if (a.timeframeNotSet > 0) out.push({ level: "warning", code: "timeframe", message: `${a.timeframeNotSet} of ${a.total} findings have no action timeframe yet.` });
 
+  const dupIds = new Set(duplicateFindingIds(i.findings));
   for (const f of i.findings) {
     const text = `${f.title ?? ""} ${f.description ?? ""}`;
     if (PLACEHOLDER.test(text)) out.push({ level: "blocker", code: "placeholder", message: "A finding still contains draft placeholder text.", findingId: f.id });
     if ((f.description ?? "").trim().length > LONG_NOTE_CHARS) out.push({ level: "warning", code: "long-note", message: `A finding's note is over ${LONG_NOTE_CHARS} characters: shorten it to the condition, location, extent and what is outstanding.`, findingId: f.id });
+    if (dupIds.has(f.id)) out.push({ level: "warning", code: "duplicate-finding", message: "Another finding has the same asset system and wording: merge or remove one.", findingId: f.id });
     if (hasRepeatedText(`${f.description ?? ""}`)) out.push({ level: "warning", code: "repeated", message: "A finding repeats the same sentence or paragraph.", findingId: f.id });
     else if (f.description && /[A-Za-z,]$/.test(f.description.trim()) && f.description.trim().length > 60 && !/[.!?)"'”]$/.test(f.description.trim()))
       out.push({ level: "warning", code: "unfinished", message: "A finding's text ends without a full stop and may be unfinished.", findingId: f.id });

@@ -64,7 +64,7 @@ import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
 import { dedupeLeadNote, isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
 import { priorBreakdown } from "@/lib/priorBreakdown";
-import { assessment, urgencyStatement, statusLabel, statusFor, classOf, effectiveDpi, photoQuality } from "@/lib/reportModel";
+import { assessment, urgencyStatement, statusLabel, statusFor, classOf, effectiveDpi, photoQuality, dedupeEvidence } from "@/lib/reportModel";
 import { priorityFor } from "@/lib/reviewRisk";
 import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/riskVocab";
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
@@ -566,8 +566,8 @@ export default function ReviewRiskReport({
   const evidenceForDiscipline = useMemo(
     () =>
       discipline === ALL_DISCIPLINES_LABEL
-        ? evidenceItems
-        : evidenceItems.filter((e) => disciplineFor(e, checkDisciplineOf) === discipline),
+        ? dedupeEvidence(evidenceItems)
+        : dedupeEvidence(evidenceItems.filter((e) => disciplineFor(e, checkDisciplineOf) === discipline)),
     [evidenceItems, checkDisciplineOf, discipline]
   );
 

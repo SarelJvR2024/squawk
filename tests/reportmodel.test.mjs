@@ -111,6 +111,16 @@ check("a finding never prints its note twice, and a note over the limit is flagg
 })());
 check("the report cell keeps heading and note apart only when they differ", /dedupeLeadNote\(stripRepeatedTail/.test(report));
 
+check("identical evidence requests are listed once, and identical findings are flagged, not deleted", (() => {
+  const e = { title: "Transformer oil test reports", documentNo: "", revision: "", system: "Transformers", requestedFrom: "M&E" };
+  const d = M.dedupeEvidence([e, { ...e, title: "transformer oil test reports." }, { ...e, title: "UPS maintenance contract" }]);
+  const F = (id, t) => ({ id, system: "Substations", title: t, description: "", severity: null, likelihood: null });
+  const t = "Substation Condition and Compliance Transformer room extractor off on entry - manually";
+  const ids = M.duplicateFindingIds([F("a", t), F("b", t + "."), F("c", "Something else entirely about drainage")]);
+  const r = M.readiness({ ...base, findings: [F("a", t), F("b", t)] }).filter((x) => x.code === "duplicate-finding");
+  return d.length === 2 && ids.length === 1 && ids[0] === "b" && r.length === 1 && r[0].level === "warning" && /dedupeEvidence\(/.test(report);
+})());
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));
