@@ -1,5 +1,6 @@
 "use client";
 
+import { localiseRefsFor } from "./sites";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import {
@@ -1338,6 +1339,17 @@ async function writeOne(name: string, value: string): Promise<void> {
     }
 }
 
+/** Titles and notes never carry another airport's check-id prefix (the register is
+ *  numbered KSIA- internally): rewritten on every write, so a wrong-airport id cannot be saved. */
+function ownAirportRefs(title: string | undefined, description: string | undefined, entity: string | undefined): { title?: string; description?: string } {
+  if (!entity) return {};
+  const out: { title?: string; description?: string } = {};
+  if (title !== undefined) out.title = localiseRefsFor(title, entity);
+  if (description !== undefined) out.description = localiseRefsFor(description, entity);
+  return out;
+}
+const next0 = (f: Finding, p: Partial<Finding>) => ({ title: p.title ?? f.title, description: p.description ?? f.description });
+
 export const useStore = create<State>()(
   persist(
     (set, get) => {
@@ -1781,7 +1793,7 @@ export const useStore = create<State>()(
           set((s) => ({
             findings: [
               ...s.findings,
-              { ...f, entity: s.entity, id, createdAt: Date.now(), updatedAt: Date.now() },
+              { ...f, ...ownAirportRefs(f.title, f.description, s.entity), entity: s.entity, id, createdAt: Date.now(), updatedAt: Date.now() },
             ],
           }));
           return id;
@@ -1884,7 +1896,7 @@ export const useStore = create<State>()(
           set((s) => ({
             findings: s.findings.map((f) => {
               if (f.id !== id) return f;
-              const next = { ...f, ...p, updatedAt: Date.now() };
+              const next = { ...f, ...p, ...(p.title !== undefined || p.description !== undefined ? ownAirportRefs(next0(f, p).title, next0(f, p).description, f.entity) : {}), updatedAt: Date.now() };
               /* Compliant is never an issue and never in a report: choosing it
                  makes the note internal; choosing anything else takes it out
                  of Compliant and puts it back in the reports. */
@@ -4842,6 +4854,17 @@ export const useStore = create<State>()(
         if (Array.isArray(merged.findings)) {
           merged.findings = adoptUntaggedFindings(merged.findings, merged.byVisit);
           merged.findings = compactPullInClones(merged.findings);
+          /* A check id written with another airport's prefix (KSIA-PSR-036 on an
+             ORTIA finding: the register is numbered KSIA- internally) is rewritten
+             to this airport's. Runs on every load; changes nothing else. */
+          if (merged.findings.some((f) => f.entity && (/[A-Z]{2,5}-[A-Z]{2,5}-\d/.test(f.title ?? "") || /[A-Z]{2,5}-[A-Z]{2,5}-\d/.test(f.description ?? "")))) {
+            merged.findings = merged.findings.map((f) => {
+              if (!f.entity) return f;
+              const title = localiseRefsFor(f.title ?? "", f.entity);
+              const description = localiseRefsFor(f.description ?? "", f.entity);
+              return title === (f.title ?? "") && description === (f.description ?? "") ? f : { ...f, title, description: f.description == null ? f.description : description };
+            });
+          }
         }
         return merged;
       },
