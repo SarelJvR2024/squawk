@@ -121,6 +121,16 @@ check("identical evidence requests are listed once, and identical findings are f
   return d.length === 2 && ids.length === 1 && ids[0] === "b" && r.length === 1 && r[0].level === "warning" && /dedupeEvidence\(/.test(report);
 })());
 
+check("the same evidence under General and a specific system is one request; repeated sentences print once", (() => {
+  const e = { title: "Oil separator cleaning records", documentNo: "", revision: "", requestedFrom: "M&E" };
+  const d = M.dedupeEvidence([{ ...e, system: "General" }, { ...e, system: "Markings" }, { ...e, title: "Other record", system: "General" }]);
+  const s1 = "Audit check: Oil leakage was observed beneath the separator during the walkabout.";
+  const s2 = "Evidence review: Oil separator cleaning records were not available for verification.";
+  const r = IC.dedupeLeadNote(`${s1} ${s2}`, `${s1} ${s2} Follow up with the contractor.`);
+  const all = `${r.lead} ${r.note}`;
+  return d.length === 2 && d[0].system === "Markings" && all.split("Audit check:").length === 2 && all.split("Evidence review:").length === 2 && all.includes("Follow up with the contractor.");
+})());
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));
