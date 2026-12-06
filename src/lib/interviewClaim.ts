@@ -112,14 +112,20 @@ export function dedupeLeadNote(lead: string, note: string): { lead: string; note
 /** A note long enough to read as meeting minutes rather than a finding. */
 export const LONG_NOTE_CHARS = 600;
 
-/** Printed-report abridgement: whole sentences up to the limit, never a cut
- *  mid-sentence, with a plain marker that the full note is held in the record.
- *  The record itself is never changed. */
+/** Printed-report abridgement. What was SEEN is what the report is for, so the
+ *  long list of policy clauses an interviewee's claim is "aligned with" is
+ *  shortened first (the clauses stay in the audit record); only if the text is
+ *  still over the limit are whole sentences dropped from the end. Never a cut
+ *  mid-sentence. The record itself is never changed. */
 export const ABRIDGED_MARK = "(abridged; full note held in the audit record)";
-export function abridgeNote(text: string, max = LONG_NOTE_CHARS): string {
+export const ABRIDGE_MAX = 700;
+export function abridgeNote(text: string, max = ABRIDGE_MAX): string {
   const t = text.trim();
   if (t.length <= max) return t;
-  const sentences = t.split(/(?<=[.!?])\s+/);
+  // "..., aligned with Policy: D060 014M clause 4.7.2 (...), ... and ... (...)." -> one short clause
+  const compact = t.replace(/,?\s*aligned with Policy:[\s\S]*?(?=\.(?:\s|$))/g, ", aligned with the cited Policy clauses");
+  if (compact.length <= max) return `${compact} ${ABRIDGED_MARK}`;
+  const sentences = compact.split(/(?<=[.!?])\s+/);
   let out = "";
   for (const x of sentences) {
     if (out && (out + " " + x).length > max) break;
