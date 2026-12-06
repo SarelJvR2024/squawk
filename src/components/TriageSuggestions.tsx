@@ -22,6 +22,7 @@ import { assist, useAssistAvailable, useVisionOn, type AssistImage } from "@/lib
 import { entity as entityOf } from "@/lib/programme";
 import { fullPhotoBlob } from "@/lib/recordimage";
 import { checkRefOf } from "@/lib/reportText";
+import { localiseRefsFor } from "@/lib/sites";
 import { loadReference } from "@/lib/reference";
 import { splitMixedNote } from "@/lib/interviewClaim";
 import { useStore } from "@/lib/store";
@@ -103,7 +104,7 @@ export default function BulkTriageSuggest({
   const proposedList = eligible.filter((f) => proposals[f.id]?.state === "proposed");
   const appliedCount = Object.values(proposals).filter((p) => p.state === "applied").length;
   const failed = eligible.filter((f) => proposals[f.id]?.state === "error");
-  const original = (f: Finding) => (f.description || f.title).trim();
+  const original = (f: Finding) => localiseRefsFor((f.description || f.title).trim(), entityCode);
 
   async function run(offline = false) {
     if (runningRef.current) return;
@@ -123,6 +124,7 @@ export default function BulkTriageSuggest({
         const reference = check ? (await loadReference().catch(() => ({} as Record<string, never>)))[check.id] : undefined;
         const { context, shortlist, sources } = buildTriageContext({
           airport: entityOf(entityCode).name,
+          localise: (t) => localiseRefsFor(t, entityCode),
           finding: f,
           check,
           allChecks: check ? undefined : allChecks,
@@ -133,7 +135,7 @@ export default function BulkTriageSuggest({
         });
         const images = vision ? await photoImages(f, entityCode, visitId) : [];
         const raw = await assist("triage", context, images);
-        const suggestion = parseTriage(raw, shortlist, original(f), sources);
+        const suggestion = parseTriage(localiseRefsFor(raw, entityCode), shortlist, original(f), sources);
         setProposals((p) => ({ ...p, [f.id]: { state: "proposed", suggestion, shortlist } }));
       } catch (e) {
         setProposals((p) => ({
@@ -308,7 +310,7 @@ export default function BulkTriageSuggest({
               return (
                 <div key={f.id} className="rounded-[10px] border p-2.5 text-[11.5px]" style={{ borderColor: "var(--line-2)", background: "var(--panel)" }}>
                   <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                    <span className="font-semibold" style={{ color: "var(--ink)" }}>{f.title || f.id}</span>
+                    <span className="font-semibold" style={{ color: "var(--ink)" }}>{localiseRefsFor(f.title || f.id, entityCode)}</span>
                     <span className="text-[10px]" style={{ color: "var(--ink-3)" }}>
                       {f.discipline}{f.system ? ` · ${f.system}` : ""}
                     </span>

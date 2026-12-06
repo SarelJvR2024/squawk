@@ -93,6 +93,16 @@ export function scrubCodes(text: string): string {
   return t.replace(/\(\s*\)/g, "").replace(/\s{2,}/g, " ").replace(/\s+([.,;:])/g, "$1").trim();
 }
 
+/** Pure: rewrite check-point ids that carry another airport's site code to `mine`.
+ *  Only the listed site codes are touched, so finding refs (ORT-CIV-F-012) are left alone. */
+export function localiseRefs(text: string, mine: string, siteCodes: readonly string[]): string {
+  if (!text) return text;
+  const codes = [...new Set(siteCodes.filter((c) => c && c !== mine))].sort((a, b) => b.length - a.length);
+  if (!codes.length) return text;
+  const re = new RegExp(`\\b(?:${codes.map((c) => c.replace(/[^A-Za-z0-9]/g, "")).join("|")})-([A-Z]{2,5}-\\d{2,4})\\b`, "g");
+  return text.replace(re, `${mine}-$1`);
+}
+
 /** The draft placeholder, audio-metadata tokens and the dash that joined them. */
 export function stripPlaceholders(text: string): string {
   return text
