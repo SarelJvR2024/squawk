@@ -5,6 +5,7 @@
  *  Nothing here assigns an assessment. It counts and describes what an auditor
  *  has recorded, and says plainly where nothing has been recorded yet. */
 
+import { LONG_NOTE_CHARS } from "./interviewClaim";
 import type { Finding } from "./types";
 import { priorityFor, findingTypeFor } from "./reviewRisk";
 import { TIMELINES } from "./riskVocab";
@@ -313,6 +314,7 @@ export function readiness(i: ReadinessInput, mode: "Interim" | "Final" = "Interi
   for (const f of i.findings) {
     const text = `${f.title ?? ""} ${f.description ?? ""}`;
     if (PLACEHOLDER.test(text)) out.push({ level: "blocker", code: "placeholder", message: "A finding still contains draft placeholder text.", findingId: f.id });
+    if ((f.description ?? "").trim().length > LONG_NOTE_CHARS) out.push({ level: "warning", code: "long-note", message: `A finding's note is over ${LONG_NOTE_CHARS} characters: shorten it to the condition, location, extent and what is outstanding.`, findingId: f.id });
     if (hasRepeatedText(`${f.description ?? ""}`)) out.push({ level: "warning", code: "repeated", message: "A finding repeats the same sentence or paragraph.", findingId: f.id });
     else if (f.description && /[A-Za-z,]$/.test(f.description.trim()) && f.description.trim().length > 60 && !/[.!?)"'”]$/.test(f.description.trim()))
       out.push({ level: "warning", code: "unfinished", message: "A finding's text ends without a full stop and may be unfinished.", findingId: f.id });

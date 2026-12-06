@@ -201,6 +201,7 @@ Do seven jobs and answer in the JSON shape at the end.
 
 1. WORDING ("finding").
 - Write one or two sentences, third person, past tense, in the language of the discipline and asset system (a civil defect reads like a civil engineer wrote it: "spalling", "delamination", "ponding", "exposed reinforcement"; an electrical one like an electrician wrote it).
+- Keep "text" to 60 words or fewer. A long note (meeting minutes, a repeated paragraph, the same point said twice) is tightened to the condition, location, extent and what is still outstanding; drop repeated sentences and narrative about who said what unless the speaker matters. Never add a fact, and never drop a figure, name, date or asset reference.
 - Put the facts in this order where the text gives them: WHAT the item is, WHERE it is (airport area, asset), the CONDITION observed, the EXTENT (size, number, length), and what that stops it doing. Use only the facts given. The photograph captions and the audit check are context for choosing words, never a source of facts the auditor did not state, with one exception: a fact a photograph caption or the photographs themselves state may be used and must be marked "from the photograph" in "basis".
 - Where the auditor wrote or spoke in Afrikaans or mixed languages, write "text" in English and keep names, tags and numbers as given.
 - Remove speech artefacts and repetition ("uh", "you know", a sentence said twice). Fix spelling. Keep every number, unit, quantity and location exactly. Never round, convert or drop one.

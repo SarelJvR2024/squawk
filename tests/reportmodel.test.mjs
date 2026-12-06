@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as M from "../src/lib/reportModel.ts";
+import * as IC from "../src/lib/interviewClaim.ts";
 import { SEVERITIES, LIKELIHOODS, bandFor, BAND_AS_PRIORITY } from "../src/lib/risk.ts";
 import { priorityFor } from "../src/lib/reviewRisk.ts";
 
@@ -99,6 +100,16 @@ check("the report has a contents list whose links all land on a section, and reg
   const ids = [...report.matchAll(/\["(sec-[a-z]+)",/g)].map((m) => m[1]);
   return /data-testid="report-contents"/.test(report) && ids.length >= 6 && ids.every((i) => report.includes(`id="${i}"`)) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && (report.match(/anchor=\{`f-\$\{f\.id\}`\}/g) ?? []).length === 2;
 })());
+
+check("a finding never prints its note twice, and a note over the limit is flagged to shorten", (() => {
+  const t = "The transformer rooms at Substations 1 and 8 were physically inspected during the walkabout. Records were not available for verification.";
+  const a = IC.dedupeLeadNote(t, t.toUpperCase().replace(/\./g, ""));
+  const b = IC.dedupeLeadNote("Displayed status not correct", "Displayed status not correct. PLC needs updating after the generator project.");
+  const c = IC.dedupeLeadNote(t + " " + t, "");
+  const long = "x".repeat(IC.LONG_NOTE_CHARS + 20);
+  return a.note === "" && a.lead.length > 0 && b.lead.startsWith("Displayed status not correct. PLC") && b.note === "" && c.lead === t && M.readiness({ ...base, findings: [{ id: "f", title: "t", description: long, severity: null, likelihood: null }] }).some((x) => x.code === "long-note");
+})());
+check("the report cell keeps heading and note apart only when they differ", /dedupeLeadNote\(stripRepeatedTail/.test(report));
 
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
