@@ -77,3 +77,28 @@ export function splitMixedNote(text: string): { claim: string; sighted: string }
   if (claim.length < 20 || sighted.length < 15) return null;
   return { claim: /[.!?]$/.test(claim) ? claim : claim + ".", sighted };
 }
+
+/** The same note must never be printed twice in one finding. A heading and a
+ *  note that say the same thing (ignoring case, spacing and punctuation) are
+ *  one: the longer wording is kept as the heading and the note is dropped. A
+ *  text that is itself the same paragraph twice is cut back to one copy. */
+export function dedupeLeadNote(lead: string, note: string): { lead: string; note: string } {
+  const once = (t: string) => {
+    const w = t.trim();
+    const h = Math.floor(w.length / 2);
+    for (let i = Math.max(20, h - 3); i <= h + 3 && i < w.length; i++) {
+      const a = w.slice(0, i), b = w.slice(i);
+      if (norm(a).length >= 20 && norm(a) === norm(b)) return (a + (/^[.!?;:)]*/.exec(b)?.[0] ?? "")).trim();
+    }
+    return w;
+  };
+  const l = once(lead), n = once(note);
+  if (!l || !n) return { lead: l, note: n };
+  const nl = norm(l), nn = norm(n);
+  if (nl === nn || nl.includes(nn)) return { lead: l, note: "" };
+  if (nn.includes(nl)) return { lead: n, note: "" };
+  return { lead: l, note: n };
+}
+
+/** A note long enough to read as meeting minutes rather than a finding. */
+export const LONG_NOTE_CHARS = 600;

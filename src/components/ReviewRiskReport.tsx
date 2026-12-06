@@ -62,7 +62,7 @@ import { useStore } from "@/lib/store";
 import { entity as entityOf } from "@/lib/programme";
 import { checksAt } from "@/lib/register";
 import { countByMultiSelect, findingTypeFor } from "@/lib/reviewRisk";
-import { isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
+import { dedupeLeadNote, isInterviewClaim, isWalkHeading, stripRepeatedTail } from "@/lib/interviewClaim";
 import { priorBreakdown } from "@/lib/priorBreakdown";
 import { assessment, urgencyStatement, statusLabel, statusFor, classOf, effectiveDpi, photoQuality } from "@/lib/reportModel";
 import { priorityFor } from "@/lib/reviewRisk";
@@ -127,8 +127,8 @@ function findingParts(f: Finding, responses: Record<string, Response>, requireme
   const clean = (a: string[]) => stripPlaceholders(scrubCodes(a.filter(Boolean).join(" \u2014 ")));
   const n = clean(note);
   /* The heading and the note can carry the same evidence request, the first cut off mid-sentence. */
-  const l = stripRepeatedTail(clean(lead), n);
-  return l || n ? { lead: l, note: n } : { lead: PENDING_PLACEHOLDER, note: "" };
+  const d = dedupeLeadNote(stripRepeatedTail(clean(lead), n), n);
+  return d.lead || d.note ? d : { lead: PENDING_PLACEHOLDER, note: "" };
 }
 
 function findingText(f: Finding, responses: Record<string, Response>, requirementOf: RequirementOf): string {
