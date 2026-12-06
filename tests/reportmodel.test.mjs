@@ -140,6 +140,11 @@ check("a note over the limit prints as whole sentences with an abridged marker; 
   return IC.abridgeNote(sent) === sent && body.length <= IC.LONG_NOTE_CHARS && body.endsWith(".") && a.endsWith(IC.ABRIDGED_MARK) && IC.abridgeNote(one).length < one.length && /abridgeNote\(d\.note\)/.test(report);
 })());
 
+check("the interim / copyright / limitations notice sits on page one, before the contents", (() => {
+  const i = report.indexOf("copyright and limitations"), j = report.indexOf('data-testid="report-contents"'), k = report.indexOf("Findings by timeline");
+  return i > 0 && j > 0 && i < j && (k < 0 || i < k);
+})());
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));

@@ -933,6 +933,43 @@ export default function ReviewRiskReport({
           <TaggedList title="Critical items to attend to" list={criticalList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
         )}
 
+        {/* ON PAGE ONE (Sarel, 6 Dec 2026). INTERIM-REPORT NOTICE AND COPYRIGHT — Sarel, 26 Nov 2026: "add a
+            detailed clause of copyright and that this is an interim system
+            generated report... to cover us". Wording is drafted for him to
+            have his legal advisers confirm. */}
+        <div
+          className="rr-card"
+          style={{ margin: "16px 36px 0", padding: "12px 14px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 9.5, lineHeight: 1.5, color: INK }}
+        >
+          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>{statusFor(approval) === "Final" ? "Copyright and limitations" : "Interim report, copyright and limitations"}</div>
+          {statusFor(approval) !== "Final" && (
+          <p style={{ margin: "0 0 4px" }}>
+            <strong>Interim status.</strong> This is an interim, system-generated report. It is based only on the
+            information, records, evidence and observations available to the audit team at the time of generation
+            ({localDate(Date.now())}), and is shared to show project progress. It is not a final audit
+            report. Findings, ratings, root causes, impacts, timelines, action plans and statuses may be incomplete and
+            may be updated, corrected or withdrawn as new information becomes available. A blank field means not yet
+            captured, not a decision.
+          </p>
+          )}
+          <p style={{ margin: "0 0 4px" }}>
+            <strong>No warranty or reliance.</strong> The content is provided in good faith for information only. No
+            representation or warranty, express or implied, is given as to its completeness or accuracy, and it must not
+            be treated as a certificate of compliance, a safety clearance or professional advice. To the fullest extent
+            permitted by law, the authors and their employers accept no liability for loss or damage arising from
+            reliance on this interim report. Decisions affecting safety or operations should be confirmed against the
+            current records and the final report. Nothing here amends the contract or any contractual notice, rating or
+            instruction.
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong>Copyright.</strong> &copy; {new Date().getFullYear()} the audit team and their employers. All rights
+            reserved. The report is confidential and is issued solely to the intended recipient for this project. It
+            may not be copied, reproduced, published or disclosed to a third party, in whole or in part, without prior
+            written consent. Third-party material referred to (including ACSA procedures and ICAO documents) remains
+            the property of its owners.
+          </p>
+        </div>
+
         {/* CONTENTS: what the report holds and where, with live counts. */}
         <nav data-testid="report-contents" style={{ padding: "24px 36px 0", fontSize: 11 }}>
           <SectionHeading>Contents</SectionHeading>
@@ -1188,43 +1225,6 @@ export default function ReviewRiskReport({
             </table>
             </>
           )}
-        </div>
-
-        {/* INTERIM-REPORT NOTICE AND COPYRIGHT — Sarel, 26 Nov 2026: "add a
-            detailed clause of copyright and that this is an interim system
-            generated report... to cover us". Wording is drafted for him to
-            have his legal advisers confirm. */}
-        <div
-          className="rr-card"
-          style={{ margin: "18px 36px 0", padding: "12px 14px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 9.5, lineHeight: 1.5, color: INK }}
-        >
-          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>{statusFor(approval) === "Final" ? "Copyright and limitations" : "Interim report, copyright and limitations"}</div>
-          {statusFor(approval) !== "Final" && (
-          <p style={{ margin: "0 0 4px" }}>
-            <strong>Interim status.</strong> This is an interim, system-generated report. It is based only on the
-            information, records, evidence and observations available to the audit team at the time of generation
-            ({localDate(Date.now())}), and is shared to show project progress. It is not a final audit
-            report. Findings, ratings, root causes, impacts, timelines, action plans and statuses may be incomplete and
-            may be updated, corrected or withdrawn as new information becomes available. A blank field means not yet
-            captured, not a decision.
-          </p>
-          )}
-          <p style={{ margin: "0 0 4px" }}>
-            <strong>No warranty or reliance.</strong> The content is provided in good faith for information only. No
-            representation or warranty, express or implied, is given as to its completeness or accuracy, and it must not
-            be treated as a certificate of compliance, a safety clearance or professional advice. To the fullest extent
-            permitted by law, the authors and their employers accept no liability for loss or damage arising from
-            reliance on this interim report. Decisions affecting safety or operations should be confirmed against the
-            current records and the final report. Nothing here amends the contract or any contractual notice, rating or
-            instruction.
-          </p>
-          <p style={{ margin: 0 }}>
-            <strong>Copyright.</strong> &copy; {new Date().getFullYear()} the audit team and their employers. All rights
-            reserved. The report is confidential and is issued solely to the intended recipient for this project. It
-            may not be copied, reproduced, published or disclosed to a third party, in whole or in part, without prior
-            written consent. Third-party material referred to (including ACSA procedures and ICAO documents) remains
-            the property of its owners.
-          </p>
         </div>
 
         <p style={{ padding: "24px 36px 0", fontSize: 10, color: INK_SOFT, borderTop: `1px solid ${LINE}`, marginTop: 20, paddingTop: 14 }}>
