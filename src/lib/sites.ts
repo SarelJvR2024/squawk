@@ -31,6 +31,7 @@
  *  tests/sites.test.mjs recomputes 324 / 319 / 200 from the register itself
  *  rather than trusting the numbers written here. */
 
+import { localiseRefs } from "./reportText";
 import sitesRaw from "@/data/source/sites_RevA2.json";
 import type { Check } from "./types";
 
@@ -99,6 +100,14 @@ export function suffixOf(checkId: string): string {
 
 export function portalIdFor(entityCode: string, checkId: string): string {
   return `${siteCodeFor(entityCode)}-${suffixOf(checkId)}`;
+}
+
+/** Check-point ids in free text written with another airport's prefix, rewritten
+ *  to this airport's (the register is numbered KSIA- internally, so "KSIA-PSR-036"
+ *  can sit in a title, a note or a model reply at O.R. Tambo). */
+export function localiseRefsFor(text: string, entityCode: string): string {
+  const mine = siteCodeFor(entityCode);
+  return localiseRefs(text, mine, SITES.map((x) => x.siteCode));
 }
 
 /** True when this check-point is on this site's checklist. */

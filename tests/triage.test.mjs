@@ -6,8 +6,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { localiseRefs } from "../src/lib/reportText.ts";
 import { isUnverifiedClaim, isInterviewClaim, hasStatedGapOrNote, hasSightedObservation, recordsSightingOrGap, splitMixedNote, stripRepeatedTail, isWalkHeading } from "../src/lib/interviewClaim.ts";
-import { buildTriageContext, checkOverlap, parseStandards, parseTriage, patchFor, shortlistChecks, standardsAgreement, standardsFor, titleFollowsWording, wordingPatch } from "../src/lib/triageSuggest.ts";
+import { asksAboutReference, buildTriageContext, checkOverlap, parseStandards, parseTriage, patchFor, shortlistChecks, standardsAgreement, standardsFor, titleFollowsWording, wordingPatch } from "../src/lib/triageSuggest.ts";
 
 let failures = 0;
 const check = (name, ok) => {
@@ -136,7 +137,7 @@ const sugg = (ft, sv) => ({ findingType: ft ? { value: ft } : null, standardsChe
 check("agreement: same reading agrees, a different one differs, cannot-judge says nothing, and it falls back to the recorded type", standardsAgreement(sugg("observation", "observation"), F()) === "agrees" && standardsAgreement(sugg("observation", "non-compliance"), F()) === "differs" && standardsAgreement(sugg(null, "cannot-judge"), F()) === "none" && standardsAgreement(sugg(null, "non-compliance"), F({ findingType: "non-compliance" })) === "agrees" && standardsAgreement(sugg(null, "observation"), F({ findingType: "non-compliance" })) === "differs");
 check("Accept all never applies the standards verdict: it is a second opinion the reviewer applies row by row", (() => { const s = parseTriage(withStd({ verdict: "compliant", sources: ["S1"], reason: "r", gap: "", confidence: "high" }), sl, "x", std.sources); return patchFor(s, F({ description: "x", findingType: undefined }), { onlyConfident: true }).findingType === undefined; })());
 check("the prompt adds job 7: numbered sources only, no ICAO clause from memory, cannot-judge preferred to a guess, and the schema carries standardsCheck", /Do seven jobs/.test(prompts) && /POLICY AND ICAO CHECK \("standardsCheck"\)/.test(prompts) && /never quote, paraphrase or number a clause/.test(prompts) && /Prefer "cannot-judge" to a guess/.test(prompts) && /"standardsCheck":\{"verdict"/.test(prompts));
-check("the review card has a Policy & ICAO row with its own Apply, flags an ICAO clause to confirm, warns that Compliant leaves the report, and the run loads the check's reference notes", /label="Policy & ICAO"/.test(ui) && /confirm the clause before quoting/.test(ui) && /leaves the report/.test(ui) && /loadReference\(\)/.test(ui) && /parseTriage\(raw, shortlist, original\(f\), sources\)/.test(ui));
+check("the review card has a Policy & ICAO row with its own Apply, flags an ICAO clause to confirm, warns that Compliant leaves the report, and the run loads the check's reference notes", /label="Policy & ICAO"/.test(ui) && /confirm the clause before quoting/.test(ui) && /leaves the report/.test(ui) && /loadReference\(\)/.test(ui) && /parseTriage\(localiseRefsFor\(raw, entityCode\), shortlist, original\(f\), sources\)/.test(ui));
 
 /* ---- a repeat of the audit check is most likely a compliance ---- */
 const RQ = { question: "Is the fence intact and free of corrosion?", requirement: "Perimeter fencing shall be intact and free of corrosion", target: null };
@@ -174,5 +175,15 @@ const MIXED = "Interviewee reports the apron is inspected daily and cracks are r
 const sp = splitMixedNote(MIXED);
 check("a note holding an interviewee claim AND a sighting splits in two; a pure claim, a pure sighting and a leading marker do not", sp !== null && /^Interviewee reports/.test(sp.claim) && /Aligned with Policy|aligned with Policy/.test(sp.claim) && /^Audit check:/.test(sp.sighted) && !/Audit check/.test(sp.claim) && splitMixedNote(CLAIM) === null && splitMixedNote("Audit check: crack seen across the stand, from the photograph") === null);
 check("the review card offers the split only on the reviewer's press, keeps the claim as Requires evidence and leaves the sighted row untyped", /data-testid="split-row"/.test(ui) && /Split into two findings/.test(ui) && /findingType: "needs-evidence"/.test(ui) && /findingType: undefined/.test(ui));
+const CODES = ["KSIA", "ORTIA", "CTIA", "CO"];
+check("another airport's check id is rewritten to this airport's; finding refs and plain words are left alone", localiseRefs("KSIA-PSR-036 — Contractor agreements; see CTIA-ELE-005 and ORT-CIV-F-012", "ORTIA", CODES) === "ORTIA-PSR-036 — Contractor agreements; see ORTIA-ELE-005 and ORT-CIV-F-012" && localiseRefs("ORTIA-PSR-036 stays", "ORTIA", CODES) === "ORTIA-PSR-036 stays");
+check("the model is never given a foreign id, and a question about a reference or its prefix is dropped", (() => {
+  const f = { id: "x", title: "KSIA-PSR-036 \u2014 Contractor agreements", description: "Audit check: done per project.", discipline: "Process Safety & Risk", system: "", attachments: [] };
+  const c = buildTriageContext({ airport: "O.R. Tambo International Airport", finding: f, photoCaptions: [], transcripts: [], localise: (t) => localiseRefs(t, "ORTIA", CODES) }).context;
+  const raw = JSON.stringify({ finding: { text: "Done per project.", kind: "restates-check", needsAuditor: ["The reference begins KSIA; this audit is at O.R. Tambo. Is that a comparison or a mistake?", "Were the permits produced on the day?"] } });
+  const p = parseTriage(raw, [], "Done per project.");
+  return !/KSIA/.test(c) && /ORTIA-PSR-036/.test(c) && asksAboutReference("The reference begins KSIA") && !asksAboutReference("Were the permits produced on the day?") && p.finding.needsAuditor.length === 1 && /permits/.test(p.finding.needsAuditor[0]);
+})());
+check("the review card shows and sends localised ids, and the prompt forbids asking about references", /localiseRefsFor\(raw, entityCode\)/.test(ui) && /localise: \(t\) => localiseRefsFor/.test(ui) && /never ask the auditor about a reference, its prefix or its airport code/i.test(fs.readFileSync(path.join(here, "../src/lib/assistPrompts.ts"), "utf8")));
 console.log(failures === 0 ? "\nAI TRIAGE OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

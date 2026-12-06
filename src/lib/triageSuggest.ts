@@ -130,6 +130,8 @@ export interface TriageInput {
   /** Photograph captions and voice-note transcripts, already gathered. */
   photoCaptions: string[];
   transcripts: string[];
+  /** Rewrites ids written with another airport's prefix to this airport's, so the model never sees a foreign one. */
+  localise?: (t: string) => string;
 }
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -253,7 +255,8 @@ export function buildTriageContext(i: TriageInput): { context: string; shortlist
   lines.push(`  Timeline: ${f.timeline || "not set"}`);
   if (f.safetyTag) lines.push("  Tagged by the auditor: Immediate Safety Concern");
   if (f.critical) lines.push("  Tagged by the auditor: Immediate Critical Item");
-  return { context: lines.join("\n"), shortlist, sources };
+  const ctx = lines.join("\n");
+  return { context: i.localise ? i.localise(ctx) : ctx, shortlist, sources };
 }
 
 /* ---------------------------------------------------------- parser */
@@ -282,6 +285,11 @@ const conf = (v: unknown): Confidence => (v === "high" || v === "medium" || v ==
 /** Validates the model's answer. Throws a sentence a person can read when the
  *  answer is unusable; drops (never applies) any individual suggestion that
  *  falls outside the app's vocabularies. */
+/** A question about the record's own reference or its prefix is never for the auditor at the asset. */
+export function asksAboutReference(q: string): boolean {
+  return /\b(reference|ref\.?|id|identifier)\s+(begins|starts|number|nr|prefix)\b|\bprefix\b|\b[A-Z]{2,5}-[A-Z]{2,5}-\d{2,4}\b/i.test(q);
+}
+
 export function parseTriage(raw: string, shortlist: Check[], original: string, supplied: StandardSource[] = []): TriageSuggestion {
   const j = json(raw) as Record<string, unknown> | null;
   if (!j || typeof j !== "object" || !j.finding || typeof j.finding !== "object") {
@@ -353,7 +361,7 @@ export function parseTriage(raw: string, shortlist: Check[], original: string, s
       kind,
       basis: str(fd.basis),
       extracted: { cause: str(ex.cause), recommendation: str(ex.recommendation) },
-      needsAuditor: (Array.isArray(fd.needsAuditor) ? fd.needsAuditor : []).map(str).filter(Boolean).slice(0, 4),
+      needsAuditor: (Array.isArray(fd.needsAuditor) ? fd.needsAuditor : []).map(str).filter((q) => q && !asksAboutReference(q)).slice(0, 4),
     },
     rootCauses,
     rootCauseQuestion: str(j.rootCauseQuestion),
