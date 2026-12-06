@@ -111,3 +111,24 @@ export function dedupeLeadNote(lead: string, note: string): { lead: string; note
 
 /** A note long enough to read as meeting minutes rather than a finding. */
 export const LONG_NOTE_CHARS = 600;
+
+/** Printed-report abridgement: whole sentences up to the limit, never a cut
+ *  mid-sentence, with a plain marker that the full note is held in the record.
+ *  The record itself is never changed. */
+export const ABRIDGED_MARK = "(abridged; full note held in the audit record)";
+export function abridgeNote(text: string, max = LONG_NOTE_CHARS): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const sentences = t.split(/(?<=[.!?])\s+/);
+  let out = "";
+  for (const x of sentences) {
+    if (out && (out + " " + x).length > max) break;
+    out = out ? out + " " + x : x;
+    if (out.length > max) break;
+  }
+  if (out.length > max) {
+    const cut = out.slice(0, max);
+    out = cut.slice(0, Math.max(cut.lastIndexOf(" "), 40)).replace(/[,;:\s\u2014-]+$/, "") + "\u2026";
+  }
+  return `${out} ${ABRIDGED_MARK}`;
+}
