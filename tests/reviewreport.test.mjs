@@ -407,8 +407,8 @@ check(
   /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /label: "Not verified", n: b\.notVerified/.test(report) && /<PriorSummary previous=\{previous\} \/>/.test(report) && report.indexOf("<PriorSummary previous") < report.indexOf("Findings by timeline</SectionHeading>")
 );
 check(
-  "the report opens its findings with a compact register (ref, asset system, finding, classification, priority, timeframe), saying 'Not assessed' where nothing is recorded, and never crops a photograph",
-  /data-testid="report-register"/.test(report) && /classOf\(f\)/.test(report) && /Not assessed/.test(report) && !/aspectRatio: "3 \/ 2", objectFit: "cover"/.test(report) && /effectiveDpi\(px, 85\)/.test(report)
+  "each finding is written out once: no separate register repeats the tables, Quick wins is a short linked list, 'Not assessed' shows where nothing is recorded, and a photograph is never cropped",
+  !/data-testid="report-register"/.test(report) && !/sec-register/.test(report) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && /\(detail below\)/.test(report) && /Not assessed/.test(report) && !/aspectRatio: "3 \/ 2", objectFit: "cover"/.test(report) && /effectiveDpi\(px, 85\)/.test(report)
 );
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
