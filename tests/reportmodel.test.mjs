@@ -145,6 +145,23 @@ check("the interim / copyright / limitations notice sits on page one, before the
   return i > 0 && j > 0 && i < j && (k < 0 || i < k);
 })());
 
+const F2 = (id, type, description) => ({ id, findingType: type, title: description.slice(0, 40), description, severity: null, likelihood: null });
+const codesOf = (fs_) => M.readiness({ ...base, findings: fs_ }).map((x) => `${x.code}:${x.findingId}`);
+check("readiness warns on cut-off text, a non-compliance that reads compliant, and a Requires-evidence row that records a sighting; clean rows raise none", (() => {
+  const c = codesOf([
+    F2("a", "observation", "The precision approach path indicator (P."),
+    F2("b", "non-compliance", "Walkabout: the windsock is installed and in serviceable condition, the fabric is intact."),
+    F2("c", "needs-evidence", "Interviewee reports regular inspections. Audit check: red paint worn across the band (from the photograph)."),
+    F2("d", "non-compliance", "Grass was encroaching onto the asphalt runway edge, with loose aggregate at the edge."),
+    F2("e", "needs-evidence", "Interviewee reports regular inspections, aligned with Policy: D060 014M clause 4.1 (monthly inspection)."),
+  ]);
+  return c.includes("cut-text:a") && c.includes("nc-reads-compliant:b") && c.includes("sighting-needs-evidence:c") && !c.some((x) => /:(d|e)$/.test(x) && /cut-text|nc-reads|sighting/.test(x));
+})());
+const storeSrc = fs.readFileSync(path.join(here, "..", "src", "lib", "store.ts"), "utf8");
+const issuesSrc = fs.readFileSync(path.join(here, "..", "src", "app", "(app)", "issues", "page.tsx"), "utf8");
+check("another airport's check id can never be saved: written own-airport at the source, on every add and edit, and healed on load", /label: `\$\{portalIdFor\(entityCode, c\.id\)\} \u2014/.test(issuesSrc) && (storeSrc.match(/ownAirportRefs\(/g) ?? []).length >= 3 && /localiseRefsFor\(f\.title/.test(storeSrc));
+check("the pending stand-in is not printed beside real text", /main\.text !== PENDING_PLACEHOLDER \|\| lead\.length === 0/.test(report));
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));

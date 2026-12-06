@@ -715,7 +715,7 @@ function IssuesPageInner() {
       id: c.id,
       discipline: c.discipline,
       system: c.system ?? "",
-      label: `${c.id} — ${(c.requirement || c.question || "").slice(0, 80)}`.trim(),
+      label: `${portalIdFor(entityCode, c.id)} — ${(c.requirement || c.question || "").slice(0, 80)}`.trim(),
     }));
   /** Read from the store at the moment of the pass, not from this render's
    *  copy, so a pass can never plan against a stale list. */

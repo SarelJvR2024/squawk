@@ -118,7 +118,8 @@ function findingParts(f: Finding, responses: Record<string, Response>, requireme
   /* "Seen on the walk" is only a label: the comment is the finding. */
   const walkLabelled = isWalkHeading(f.title) && !!f.description?.trim();
   const main = reportFindingText(walkLabelled ? { ...f, title: f.description } : f, requirementOf(f.checkId));
-  lead.push(main.text);
+  /* The "[Defect assessment pending]" stand-in is only for a finding with nothing else to say. */
+  if (main.text !== PENDING_PLACEHOLDER || lead.length === 0) lead.push(main.text);
   /* The detailed note is its own paragraph under the heading, never folded into
      the heading's line (Sarel, 1 Dec 2026: "the detailed note should be in the
      findings column and the report, not just the issue heading"). */

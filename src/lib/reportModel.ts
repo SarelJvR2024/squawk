@@ -5,7 +5,7 @@
  *  Nothing here assigns an assessment. It counts and describes what an auditor
  *  has recorded, and says plainly where nothing has been recorded yet. */
 
-import { LONG_NOTE_CHARS } from "./interviewClaim";
+import { LONG_NOTE_CHARS, hasSightedObservation } from "./interviewClaim";
 import type { Finding } from "./types";
 import { priorityFor, findingTypeFor } from "./reviewRisk";
 import { TIMELINES } from "./riskVocab";
@@ -352,6 +352,10 @@ export function readiness(i: ReadinessInput, mode: "Interim" | "Final" = "Interi
     const text = `${f.title ?? ""} ${f.description ?? ""}`;
     if (PLACEHOLDER.test(text)) out.push({ level: "blocker", code: "placeholder", message: "A finding still contains draft placeholder text.", findingId: f.id });
     if ((f.description ?? "").trim().length > LONG_NOTE_CHARS) out.push({ level: "warning", code: "long-note", message: `A finding's note is over ${LONG_NOTE_CHARS} characters: shorten it to the condition, location, extent and what is outstanding.`, findingId: f.id });
+    const body = `${f.title ?? ""} ${f.description ?? ""}`.trim();
+    if ((body.match(/\(/g) ?? []).length > (body.match(/\)/g) ?? []).length) out.push({ level: "warning", code: "cut-text", message: "A finding's text is cut off mid-sentence (an open bracket is never closed): complete or re-run AI cleanup.", findingId: f.id });
+    if (findingTypeFor(f) === "non-compliance" && /\b(in serviceable condition|no defects?|is compliant|fully compliant|meets the requirement)\b/i.test(body) && !/\b(not|no longer|cannot|fails?)\s+(serviceable|compliant|meet)/i.test(body)) out.push({ level: "warning", code: "nc-reads-compliant", message: "A non-compliance whose text describes a conforming asset: check its type (Compliant or Observation?).", findingId: f.id });
+    if (findingTypeFor(f) === "needs-evidence" && hasSightedObservation(body)) out.push({ level: "warning", code: "sighting-needs-evidence", message: "A Requires-evidence finding also records something sighted: split it, or type it as an Observation.", findingId: f.id });
     if (dupIds.has(f.id)) out.push({ level: "warning", code: "duplicate-finding", message: "Another finding has the same asset system and wording: merge or remove one.", findingId: f.id });
     if (hasRepeatedText(`${f.description ?? ""}`)) out.push({ level: "warning", code: "repeated", message: "A finding repeats the same sentence or paragraph.", findingId: f.id });
     else if (f.description && /[A-Za-z,]$/.test(f.description.trim()) && f.description.trim().length > 60 && !/[.!?)"'”]$/.test(f.description.trim()))
