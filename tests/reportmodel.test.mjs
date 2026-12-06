@@ -131,6 +131,15 @@ check("the same evidence under General and a specific system is one request; rep
   return d.length === 2 && d[0].system === "Markings" && all.split("Audit check:").length === 2 && all.split("Evidence review:").length === 2 && all.includes("Follow up with the contractor.");
 })());
 
+check("a note over the limit prints as whole sentences with an abridged marker; short notes are untouched", (() => {
+  const sent = "The oil separator cleaning records for the airside workshop were not available for verification on the day.";
+  const long = Array(10).fill(0).map((_, i) => sent.replace("workshop", "workshop " + i)).join(" ");
+  const a = IC.abridgeNote(long);
+  const body = a.replace(IC.ABRIDGED_MARK, "").trim();
+  const one = "x".repeat(IC.LONG_NOTE_CHARS + 50);
+  return IC.abridgeNote(sent) === sent && body.length <= IC.LONG_NOTE_CHARS && body.endsWith(".") && a.endsWith(IC.ABRIDGED_MARK) && IC.abridgeNote(one).length < one.length && /abridgeNote\(d\.note\)/.test(report);
+})());
+
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
 check("the PDF uses the controlled file name, not the old generic one", /issueRevision\(/.test(page) && /res\.issued\.filename/.test(page) && !/Root-cause-report-/.test(page));
