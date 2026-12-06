@@ -136,8 +136,8 @@ check("a note over the limit prints as whole sentences with an abridged marker; 
   const long = Array(10).fill(0).map((_, i) => sent.replace("workshop", "workshop " + i)).join(" ");
   const a = IC.abridgeNote(long);
   const body = a.replace(IC.ABRIDGED_MARK, "").trim();
-  const one = "x".repeat(IC.LONG_NOTE_CHARS + 50);
-  return IC.abridgeNote(sent) === sent && body.length <= IC.LONG_NOTE_CHARS && body.endsWith(".") && a.endsWith(IC.ABRIDGED_MARK) && IC.abridgeNote(one).length < one.length && /abridgeNote\(d\.note\)/.test(report);
+  const one = "x".repeat(IC.ABRIDGE_MAX + 50);
+  return IC.abridgeNote(sent) === sent && body.length <= IC.ABRIDGE_MAX && body.endsWith(".") && a.endsWith(IC.ABRIDGED_MARK) && IC.abridgeNote(one).length < one.length && /abridgeNote\(d\.note\)/.test(report);
 })());
 
 check("the interim / copyright / limitations notice sits on page one, before the contents", (() => {
@@ -161,6 +161,12 @@ const storeSrc = fs.readFileSync(path.join(here, "..", "src", "lib", "store.ts")
 const issuesSrc = fs.readFileSync(path.join(here, "..", "src", "app", "(app)", "issues", "page.tsx"), "utf8");
 check("another airport's check id can never be saved: written own-airport at the source, on every add and edit, and healed on load", /label: `\$\{portalIdFor\(entityCode, c\.id\)\} \u2014/.test(issuesSrc) && (storeSrc.match(/ownAirportRefs\(/g) ?? []).length >= 3 && /localiseRefsFor\(f\.title/.test(storeSrc));
 check("the pending stand-in is not printed beside real text", /main\.text !== PENDING_PLACEHOLDER \|\| lead\.length === 0/.test(report));
+
+check("abridging shortens the policy-clause list first, so what was SEEN survives (ORT-CIV-O-035 shape)", (() => {
+  const t = "Interviewee reports regular inspections and planned maintenance in place, and that tender evaluation for fence repairs is in progress, aligned with Policy: D060 014M clause 4.7.2 (monthly roadway (RDS) inspection; three-yearly visual assessment), D060 009M clause 4.17.2 (roads in the markings asset group), D060 005M clause 4.6.32 (herbicide along shoulders) and D060 012M clause 4.5 (ponding risk addressed the same operational day, stormwater inspected at the stated frequencies). Walkabout: Photos confirm the perimeter wall razor coils and steel brackets are corroded, with rust staining along the wall top, which supports the repeat finding that the perimeter is not at the required standard (ORTIA-CIV-P01, D060 014M clause 4.7.2). They also confirm that some sections have already been replaced with new coils, so repair work is in progress, which agrees with the capital project the interviewee described. Trees close behind the wall need to be checked against the clearance requirement.";
+  const a = IC.abridgeNote(t);
+  return t.length > IC.ABRIDGE_MAX && a.includes("razor coils and steel brackets are corroded") && a.includes("Trees close behind the wall") && a.includes("aligned with the cited Policy clauses") && !a.includes("D060 009M clause 4.17.2") && a.length < t.length && a.endsWith(IC.ABRIDGED_MARK);
+})());
 
 /* the report itself */
 check("the report is titled Asset Assurance Audit Report and shows its status", /Asset Assurance Audit Report/.test(report) && !/Root Cause Report/.test(report) && /data-testid="report-status"/.test(report));
