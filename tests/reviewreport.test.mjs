@@ -359,6 +359,14 @@ check(
     /Interim, system-generated report: subject to update/.test(report) && /Squawk Assurance/.test(report)
 );
 check(
+  "the PDF is drawn in strips under the browser's canvas limit, never as one canvas of the whole report (a 46-page report came out as black pages)",
+  (() => {
+    const pdf = src("lib", "reportPdf.ts");
+    const strip = /const STRIP = (\d+)/.exec(pdf);
+    return !!strip && Number(strip[1]) * 2 < 32000 && /y: docTop \+ y0/.test(pdf) && /height: h,/.test(pdf) && !/html2canvas\(root, \{\s*scale: SCALE,\s*backgroundColor: "#FFFFFF",\s*useCORS: true,\s*logging: false,\s*ignoreElements/.test(pdf) && /cropJpeg\(/.test(pdf);
+  })()
+);
+check(
   "the downloaded PDF engine repeats the table header on continuation pages, draws a running header from the page's meta, and avoids orphan rows",
   (() => {
     const pdf = src("lib", "reportPdf.ts");
