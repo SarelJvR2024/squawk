@@ -92,13 +92,57 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
     .sort((a, b) => a - b);
 
   const SCALE = 2;
-  const canvas = await html2canvas(root, {
-    scale: SCALE,
-    backgroundColor: "#FFFFFF",
-    useCORS: true,
-    logging: false,
-    ignoreElements: (el) => el.hasAttribute("data-html2canvas-ignore"),
-  });
+  /* A browser cannot draw a canvas taller than about 32,000 px: past that it
+     hands back a BLANK one, and every page of the PDF came out black (the 46-page
+     Electrical report, 6 Dec 2026). So the report is drawn in strips of at most
+     STRIP css px (24,000 px at scale 2), one at a time, and each page is cut
+     from whichever strip(s) it falls in. */
+  const STRIP = 12000;
+  const rootRect = root.getBoundingClientRect();
+  const docTop = rootRect.top + window.scrollY;
+  const docLeft = rootRect.left + window.scrollX;
+  let cached: { k: number; canvas: HTMLCanvasElement } | null = null;
+  const strip = async (k: number): Promise<HTMLCanvasElement> => {
+    if (cached && cached.k === k) return cached.canvas;
+    const y0 = k * STRIP;
+    const h = Math.min(STRIP, heightPx - y0);
+    const c = await html2canvas(root, {
+      scale: SCALE,
+      backgroundColor: "#FFFFFF",
+      useCORS: true,
+      logging: false,
+      x: docLeft,
+      y: docTop + y0,
+      width: widthPx,
+      height: h,
+      windowWidth: widthPx,
+      windowHeight: h,
+      ignoreElements: (el) => el.hasAttribute("data-html2canvas-ignore"),
+    });
+    cached = { k, canvas: c };
+    return c;
+  };
+  /** Pixels [from, to) of the report, as a JPEG data URL, joined across strips. */
+  const cropJpeg = async (from: number, to: number): Promise<string> => {
+    const sh = Math.max(1, Math.round((to - from) * SCALE));
+    const part = document.createElement("canvas");
+    part.width = Math.round(widthPx * SCALE);
+    part.height = sh;
+    const ctx = part.getContext("2d")!;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, part.width, part.height);
+    for (let k = Math.floor(from / STRIP); k * STRIP < to && k * STRIP < heightPx; k++) {
+      const c = await strip(k);
+      const segFrom = Math.max(from, k * STRIP);
+      const segTo = Math.min(to, k * STRIP + c.height / SCALE);
+      if (segTo <= segFrom) continue;
+      const sy = Math.round((segFrom - k * STRIP) * SCALE);
+      const dh = Math.max(1, Math.round((segTo - segFrom) * SCALE));
+      const dy = Math.round((segFrom - from) * SCALE);
+      ctx.drawImage(c, 0, sy, c.width, dh, 0, dy, part.width, dh);
+    }
+    return part.toDataURL("image/jpeg", 0.92);
+  };
 
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageW = pdf.internal.pageSize.getWidth();
@@ -138,30 +182,22 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
   }
 
   const stamp = new Date().toLocaleString("en-ZA", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-  slices.forEach(({ y0, y1, head }, i) => {
+  for (let i = 0; i < slices.length; i++) {
+    const { y0, y1, head } = slices[i];
     if (i > 0) pdf.addPage();
-    const crop = (from: number, to: number) => {
-      const sy = Math.round(from * SCALE);
-      const sh = Math.max(1, Math.round((to - from) * SCALE));
-      const part = document.createElement("canvas");
-      part.width = canvas.width;
-      part.height = sh;
-      part.getContext("2d")!.drawImage(canvas, 0, sy, canvas.width, sh, 0, 0, canvas.width, sh);
-      return part.toDataURL("image/jpeg", 0.92);
-    };
     let yMm = i === 0 ? MX : MT;
     if (head) {
       const h = (head[1] - head[0]) * mmPerPx;
-      pdf.addImage(crop(head[0], head[1]), "JPEG", MX, yMm, pageW - 2 * MX, h);
+      pdf.addImage(await cropJpeg(head[0], head[1]), "JPEG", MX, yMm, pageW - 2 * MX, h);
       yMm += h;
     }
-    pdf.addImage(crop(y0, y1), "JPEG", MX, yMm, pageW - 2 * MX, (y1 - y0) * mmPerPx);
+    pdf.addImage(await cropJpeg(y0, y1), "JPEG", MX, yMm, pageW - 2 * MX, (y1 - y0) * mmPerPx);
 
     pdf.setFontSize(7.5);
     pdf.setTextColor(110);
     if (i > 0 && meta.header) pdf.text(meta.header, MX, 9);
     pdf.text(`Generated ${stamp} · Interim, system-generated report: subject to update`, MX, pageH - 7);
     pdf.text(`Page ${i + 1} of ${slices.length}`, pageW - MX, pageH - 7, { align: "right" });
-  });
+  }
   pdf.save(filename);
 }
