@@ -431,10 +431,11 @@ check(
   /data-testid="annexure-where"/.test(report) && /Asset system:<\/strong>/.test(report) && /Referenced in:<\/strong>/.test(report) && /where: \{ ref: findingRef\(f\), anchor: `f-\$\{f\.id\}`/.test(report) && /Audit check:<\/strong>/.test(report)
 );
 check(
-  "the triage panel lets the user override the audit-check, inspection, evidence and site-inspection verdicts, shows an overall, and the finding's type follows it",
+  "the triage panel puts a Compliance editor at the TOP (before Type): Audit check, ONE Inspection row (walk and review are the same rating, both written), Evidence, and an Overall; the finding's type follows",
   (() => {
     const panel = src("components", "ReviewRiskPanel.tsx");
-    return /data-testid="compliance-editor"/.test(panel) && /editAxis\("compliance"/.test(panel) && /editAxis\("field"/.test(panel) && /editAxis\("evidence"/.test(panel) && /editAxis\("site"/.test(panel) && /setCheckCompliance\(finding\.checkId, v\)/.test(panel) && /setCheckField\(finding\.checkId, v\)/.test(panel) && /function typeForOverall/.test(panel) && /label="Overall"/.test(panel) && /current === "observation"\) return null/.test(panel);
+    const top = panel.indexOf('data-testid="compliance-editor"');
+    return top > 0 && top < panel.indexOf('<div className="mb-2 font-display text-[11px] font-semibold">Type</div>') && /editAxis\("compliance"/.test(panel) && /editAxis\("inspection"/.test(panel) && /editAxis\("evidence"/.test(panel) && !/editAxis\("(field|site)"/.test(panel) && !/Inspection \(walk\)|Site inspection \(review\)/.test(panel) && /setCheckField\(finding\.checkId, v\);\s*patchResponse\(finding\.checkId, \{ siteInspection: v \}\)/.test(panel) && /function typeForOverall/.test(panel) && /label="Overall"/.test(panel) && /current === "observation"\) return null/.test(panel);
   })()
 );
 check(

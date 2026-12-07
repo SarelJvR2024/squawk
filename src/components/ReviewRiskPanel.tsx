@@ -286,8 +286,14 @@ export default function ReviewRiskPanel({
     const forThisCheck = evidenceItems.filter((e) => e.checkIds.includes(finding.checkId!));
     return evidenceAxisFor(linkedResponse.evidenceVerdict, forThisCheck);
   }, [linkedResponse, evidenceItems, finding.checkId]);
+  /* ONE INSPECTION RATING. The walkabout (fieldCompliance) and the reviewer's
+     site inspection (siteInspection) are the same judgement recorded on two
+     screens, so the panel shows one row (Sarel, 7 Dec 2026: "they both refer
+     to the same compliance rating"). The reviewer's value wins when both are
+     set; editing writes both so the two screens never disagree. */
+  const linkedInspection = linkedResponse ? (linkedResponse.siteInspection ?? linkedResponse.fieldCompliance ?? null) : null;
   const linkedCombined = linkedResponse
-    ? overallCompliance(linkedResponse.compliance, linkedResponse.fieldCompliance, linkedEvidenceAxis, linkedResponse.siteInspection)
+    ? overallCompliance(linkedResponse.compliance, linkedInspection, linkedEvidenceAxis, null)
     : null;
   /* OVERRIDE THE COMPLIANCE HERE (Sarel, 7 Dec 2026: "i need to be able to
      override the compliance in the triage page ... show the compliances for
@@ -304,17 +310,17 @@ export default function ReviewRiskPanel({
   function editAxis(axis: ComplianceAxis, v: Compliance | null) {
     if (!finding.checkId || !linkedResponse) return;
     if (axis === "compliance") setCheckCompliance(finding.checkId, v);
-    else if (axis === "field") setCheckField(finding.checkId, v);
-    else if (axis === "evidence") patchResponse(finding.checkId, { evidenceVerdict: v });
-    else patchResponse(finding.checkId, { siteInspection: v });
+    else if (axis === "inspection") {
+      setCheckField(finding.checkId, v);
+      patchResponse(finding.checkId, { siteInspection: v });
+    } else patchResponse(finding.checkId, { evidenceVerdict: v });
     const next = {
       compliance: axis === "compliance" ? v : linkedResponse.compliance,
-      field: axis === "field" ? v : linkedResponse.fieldCompliance,
+      inspection: axis === "inspection" ? v : linkedInspection,
       evidence: axis === "evidence" ? v : linkedResponse.evidenceVerdict,
-      site: axis === "site" ? v : linkedResponse.siteInspection,
     };
     const forCheck = evidenceItems.filter((e) => e.checkIds.includes(finding.checkId!));
-    const overall = overallCompliance(next.compliance, next.field, evidenceAxisFor(next.evidence, forCheck), next.site);
+    const overall = overallCompliance(next.compliance, next.inspection, evidenceAxisFor(next.evidence, forCheck), null);
     const type = typeForOverall(overall, finding.findingType);
     if (type && type !== finding.findingType) onChange({ findingType: type });
   }
@@ -484,6 +490,32 @@ export default function ReviewRiskPanel({
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      {/* COMPLIANCE, AT THE TOP (Sarel, 7 Dec 2026: "move these to the top of the
+          right hand panel and make more user friendly"). Three ratings, one tap
+          each, and the overall they add up to. */}
+      {finding.checkId && linkedResponse && (
+        <div data-testid="compliance-editor" className="mb-3.5 rounded-[11px] border p-2.5" style={{ borderColor: "var(--line-2)", background: "var(--panel)" }}>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-[6px]">
+            <span className="font-display text-[12px] font-semibold">Compliance</span>
+            <ComplianceChip label="Overall" value={linkedCombined} />
+          </div>
+          <div className="flex flex-col gap-[8px]">
+            <ComplianceEditRow label="Audit check" hint="Desk assessment" value={linkedResponse.compliance} onPick={(v) => editAxis("compliance", v)} allowNA />
+            <ComplianceEditRow label="Inspection" hint="Site walk and review" value={linkedInspection} onPick={(v) => editAxis("inspection", v)} allowNA />
+            <ComplianceEditRow
+              label="Evidence"
+              hint="Records supplied"
+              value={linkedResponse.evidenceVerdict}
+              shown={linkedEvidenceAxis}
+              onPick={(v) => editAxis("evidence", v)}
+            />
+          </div>
+          <div className="mt-2 text-[10.5px]" style={{ color: "var(--ink-3)" }}>
+            Overall is the worst of the three. Tap a rating to set it, tap it again to clear it, and the finding&rsquo;s type follows.
+          </div>
+        </div>
+      )}
+
       {/* 0 — the Type tag. GENUINELY NEW (see
           docs/capture-review/review-table-v2-discovery.md §2): neither
           issueIndex nor adHoc says whether this is a rule violation or a
@@ -1014,28 +1046,11 @@ export default function ReviewRiskPanel({
             </div>
           )}
           {linkedResponse.evidenceProves && (
-            <div className="mb-1.5 text-[11px]" style={{ color: "var(--ink-2)" }}>
+            <div className="text-[11px]" style={{ color: "var(--ink-2)" }}>
               <span className="font-semibold">Evidence shows: </span>
               {linkedResponse.evidenceProves}
             </div>
           )}
-          <div data-testid="compliance-editor" className="flex flex-col gap-[6px]">
-            <ComplianceEditRow label="Audit check" value={linkedResponse.compliance} onPick={(v) => editAxis("compliance", v)} allowNA />
-            <ComplianceEditRow label="Inspection (walk)" value={linkedResponse.fieldCompliance} onPick={(v) => editAxis("field", v)} allowNA />
-            <ComplianceEditRow
-              label="Evidence"
-              value={linkedResponse.evidenceVerdict}
-              shown={linkedEvidenceAxis}
-              onPick={(v) => editAxis("evidence", v)}
-            />
-            <ComplianceEditRow label="Site inspection (review)" value={linkedResponse.siteInspection} onPick={(v) => editAxis("site", v)} />
-            <div className="flex items-center justify-between border-t pt-[6px]" style={{ borderColor: "var(--line-2)" }}>
-              <ComplianceChip label="Overall" value={linkedCombined} />
-              <span className="text-[10px]" style={{ color: "var(--ink-3)" }}>
-                Worst of the four. Change one and the finding&rsquo;s type follows.
-              </span>
-            </div>
-          </div>
         </div>
       )}
 
@@ -1287,7 +1302,7 @@ function AiSuggestButton({
   );
 }
 
-type ComplianceAxis = "compliance" | "field" | "evidence" | "site";
+type ComplianceAxis = "compliance" | "inspection" | "evidence";
 
 /** Worst of the four verdicts on one audit check: the Checks screen's, the
  *  Inspection walk's, the Evidence axis and the reviewer's site inspection. */
@@ -1309,15 +1324,17 @@ function typeForOverall(overall: Compliance | null, current: Finding["findingTyp
   return "compliant";
 }
 
-/** One editable verdict: tap a value to set it, tap it again to clear it. */
+/** One editable rating as a row of four equal buttons: tap to set, tap again to clear. */
 function ComplianceEditRow({
   label,
+  hint,
   value,
   shown,
   onPick,
   allowNA = false,
 }: {
   label: string;
+  hint?: string;
   value: Compliance | null;
   /** The effective value when it differs from what is stored (Evidence is the worst of the verdict and the rated evidence items). */
   shown?: Compliance | null;
@@ -1332,25 +1349,30 @@ function ComplianceEditRow({
   ];
   const tone: Record<Compliance, string> = { C: "#1F7A4D", NC: "#B3261E", NV: "#8A5A00", "N/A": "#5B5570" };
   return (
-    <div className="flex flex-wrap items-center gap-[4px]" role="group" aria-label={label}>
-      <span className="w-[128px] shrink-0 text-[10.5px] font-semibold" style={{ color: "var(--ink-2)" }}>{label}</span>
-      {opts.map((o) => {
-        const on = value === o.key;
-        return (
-          <button
-            key={o.key}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onPick(on ? null : o.key)}
-            className="rounded-[7px] border px-[7px] py-[3px] text-[10.5px] font-semibold"
-            style={{ borderColor: on ? tone[o.key] : "var(--line-2)", background: on ? tone[o.key] : "var(--panel)", color: on ? "#fff" : "var(--ink-2)" }}
-          >
-            {o.short}
-          </button>
-        );
-      })}
+    <div role="group" aria-label={label}>
+      <div className="mb-[3px] flex items-baseline gap-[6px]">
+        <span className="text-[11.5px] font-semibold" style={{ color: "var(--ink-1)" }}>{label}</span>
+        {hint && <span className="text-[10px]" style={{ color: "var(--ink-4)" }}>{hint}</span>}
+      </div>
+      <div className="flex gap-[4px]">
+        {opts.map((o) => {
+          const on = value === o.key;
+          return (
+            <button
+              key={o.key}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPick(on ? null : o.key)}
+              className="min-w-0 flex-1 whitespace-nowrap rounded-[7px] border px-[4px] py-[6px] text-[10.5px] font-semibold"
+              style={{ borderColor: on ? tone[o.key] : "var(--line-2)", background: on ? tone[o.key] : "var(--panel)", color: on ? "#fff" : "var(--ink-2)" }}
+            >
+              {o.short}
+            </button>
+          );
+        })}
+      </div>
       {shown !== undefined && shown !== value && shown && (
-        <span className="text-[10px]" style={{ color: "var(--ink-3)" }}>counted as {COMPLIANCE_LABEL[shown]} (rated evidence)</span>
+        <div className="mt-[2px] text-[10px]" style={{ color: "var(--ink-3)" }}>counted as {COMPLIANCE_LABEL[shown]} (from rated evidence items)</div>
       )}
     </div>
   );
