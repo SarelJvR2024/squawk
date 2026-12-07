@@ -325,7 +325,7 @@ check(
     const start = report.indexOf("function AnnexureFigure");
     const fn = start === -1 ? "" : report.slice(start, report.indexOf("\n}\n", start) + 2);
     return fn.length > 0 && /useRecordImage\(attachment, entityCode, visitId\)/.test(fn) && /Figure \{n\}: \{system \|\| "General"\} &mdash; \{caption\}/.test(fn) &&
-      /gridTemplateColumns: "1fr 1fr"/.test(report) && /photoAnnexure && annexureItems\.length > 0/.test(report) && /\.rr-annexure \{ break-before: page/.test(report);
+      /gridTemplateColumns: "1fr 1fr"/.test(report) && /photoAnnexure && annexureItems\.length > 0/.test(report) && /\.rr-annexure, \.rr-newpage \{ break-before: page/.test(report) && !/briefOf\(attachment\.caption/.test(fn);
   })()
 );
 check(
@@ -345,9 +345,9 @@ check(
   /scrubCodes\(a\.filter/.test(report) && /scrubCodes\(e\.title/.test(report) && /scrubCodes\(r\.finding\)/.test(report) && !/e\.title \|\| e\.id/.test(report)
 );
 check(
-  "the KPI row is exactly four cards, the 'How to read the counts and tags' explainer is gone, and an empty category is a 'None recorded' chip, not an empty table",
+  "the KPI row is exactly four cards, the 'How to read the counts and tags' explainer is gone, and an empty category is a 'None classified' chip (never 'Not assessed'), not an empty table",
   ["Total findings", "Immediate action required", "Routine / before next audit", "Evidence outstanding"].every((l) => report.includes(`label: "${l}"`)) &&
-    !report.includes("How to read the counts and tags") && /function NoneChip/.test(report) && /None recorded/.test(report)
+    !report.includes("How to read the counts and tags") && /function NoneChip/.test(report) && /None classified/.test(report) && !/count === 0 \? "Not assessed"/.test(report)
 );
 check(
   "the Action plan column is dropped when no row in the table has one",
@@ -356,14 +356,14 @@ check(
 check(
   "running header on pages 2+ and Page X of Y + timestamp + disclaimer footer in the @page margin boxes; margins 15mm 12mm",
   /size: A4 portrait;\s*margin: 15mm 12mm 15mm 12mm/.test(report) && /@page :first \{ @top-left \{ content: none; \} \}/.test(report) && /@top-left \{ content: "\$\{runningHead\}"/.test(report) &&
-    /Interim, system-generated report: subject to update/.test(report) && /Squawk Assurance/.test(report)
+    /Audit report, updated as the audit progresses/.test(report) && /Squawk Assurance/.test(report)
 );
 check(
   "the PDF is drawn in strips under the browser's canvas limit, never as one canvas of the whole report (a 46-page report came out as black pages)",
   (() => {
     const pdf = src("lib", "reportPdf.ts");
     const strip = /const STRIP = (\d+)/.exec(pdf);
-    return !!strip && Number(strip[1]) * 2 < 32000 && /y: docTop \+ y0/.test(pdf) && /height: h,/.test(pdf) && !/html2canvas\(root, \{\s*scale: SCALE,\s*backgroundColor: "#FFFFFF",\s*useCORS: true,\s*logging: false,\s*ignoreElements/.test(pdf) && /cropJpeg\(/.test(pdf);
+    return !!strip && Number(strip[1]) * 2 < 32000 && /y: y0,/.test(pdf) && /x: 0,/.test(pdf) && !/docTop|docLeft/.test(pdf) && /height: h,/.test(pdf) && !/html2canvas\(root, \{\s*scale: SCALE,\s*backgroundColor: "#FFFFFF",\s*useCORS: true,\s*logging: false,\s*ignoreElements/.test(pdf) && /cropJpeg\(/.test(pdf);
   })()
 );
 check(
@@ -417,6 +417,14 @@ check(
 check(
   "each finding is written out once: no separate register repeats the tables, Quick wins is a short linked list, 'Not assessed' shows where nothing is recorded, and a photograph is never cropped",
   !/data-testid="report-register"/.test(report) && !/sec-register/.test(report) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && /\(detail below\)/.test(report) && /Not assessed/.test(report) && !/aspectRatio: "3 \/ 2", objectFit: "cover"/.test(report) && /effectiveDpi\(px, 85\)/.test(report)
+);
+check(
+  "removing a photograph from a finding removes the record first, and freeing the file can neither block nor undo it (the Delete button did nothing)",
+  (() => {
+    const i = storeSrc.indexOf("removeFindingAttachment: (id, attachmentId) =>");
+    const fn = storeSrc.slice(i, storeSrc.indexOf("addFindingProgress", i));
+    return i > 0 && fn.indexOf("get().updateFinding(id") > 0 && fn.indexOf("get().updateFinding(id") < fn.indexOf("blobHeldElsewhere") && /try \{/.test(fn) && /photoLibrary \?\? \[\]/.test(fn) && /\(library \?\? \[\]\)\.some/.test(src("lib", "photoLibrary.ts"));
+  })()
 );
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

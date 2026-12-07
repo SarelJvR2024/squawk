@@ -1855,12 +1855,21 @@ export const useStore = create<State>()(
           if (!f) return;
           const existing = f.attachments ?? [];
           const a = existing.find((x) => x.id === attachmentId);
-          /* A photograph that came from the photo library shares its file with
-             the library; never free a file another record still points at. */
-          if (a?.blobKey && !blobHeldElsewhere(a.blobKey, get().photoLibrary, get().findings, a.id)) void delBlob(a.blobKey);
+          /* THE RECORD GOES FIRST (Sarel, 7 Dec 2026: "the delete photos doesn't
+             work"). Freeing the file used to run before the removal, and a
+             failure there (a device whose photo library was never initialised
+             threw on `.some`) stopped the click doing anything at all. The
+             clean-up is now after, and can never undo or block the removal. */
           get().updateFinding(id, {
             attachments: existing.filter((x) => x.id !== attachmentId),
           });
+          try {
+            /* A photograph that came from the photo library shares its file with
+               the library; never free a file another record still points at. */
+            if (a?.blobKey && !blobHeldElsewhere(a.blobKey, get().photoLibrary ?? [], get().findings, a.id)) void delBlob(a.blobKey).catch(() => undefined);
+          } catch {
+            /* the file stays on the device; the record is already gone */
+          }
         },
 
         /* Append, never overwrite — see ProgressNote. */

@@ -18,7 +18,7 @@ const page = fs.readFileSync(path.join(here, "..", "src", "app", "report", "page
 
 /* file name */
 const fn = M.controlledFilename({ airportShort: "OR Tambo", discipline: "Civil", status: "Interim", issueDate: "2026-12-05", revision: 1 });
-check("controlled filename follows the pattern", fn === "TPJV_OR-Tambo_Civil_Asset-Assurance_Interim_2026-12-05_R01.pdf");
+check("controlled filename follows the pattern", fn === "TPJV_OR-Tambo_Civil_Asset-Assurance_Review_2026-12-05_R01.pdf");
 check("unsafe characters are removed and the extension is not doubled", !/[\\/:*?"<>|\s]/.test(M.controlledFilename({ airportShort: "A/B:C", discipline: "Civil .pdf", status: "Interim", issueDate: "2026-12-05", revision: 2 })) && !/\.pdf\.pdf$/.test(M.controlledFilename({ airportShort: "A", discipline: "x.pdf", status: "Interim", issueDate: "2026-12-05", revision: 2 })));
 check("an unrecorded issue date is not replaced by today's", M.controlledFilename({ airportShort: "A", discipline: "B", status: "Interim", issueDate: "", revision: 1 }).includes("Undated"));
 
@@ -140,9 +140,9 @@ check("a note over the limit prints as whole sentences with an abridged marker; 
   return IC.abridgeNote(sent) === sent && body.length <= IC.ABRIDGE_MAX && body.endsWith(".") && a.endsWith(IC.ABRIDGED_MARK) && IC.abridgeNote(one).length < one.length && /abridgeNote\(d\.note\)/.test(report);
 })());
 
-check("the interim / copyright / limitations notice sits on page one, before the contents", (() => {
-  const i = report.indexOf("copyright and limitations"), j = report.indexOf('data-testid="report-contents"'), k = report.indexOf("Findings by timeline");
-  return i > 0 && j > 0 && i < j && (k < 0 || i < k);
+check("page one is the dashboard, the timeline / root-cause / impact summaries and the copyright notice; a forced page break follows it and the contents and all detail start on page two; the report is never called interim", (() => {
+  const i = report.indexOf("Copyright and limitations"), n = report.indexOf('className="rr-newpage"'), j = report.indexOf('data-testid="report-contents"'), t = report.indexOf("<TaggedList title=\"Immediate safety concerns\"");
+  return i > 0 && n > i && j > n && t > n && /\.rr-annexure, \.rr-newpage \{ break-before: page/.test(report) && /\.rr-annexure, \.rr-newpage/.test(fs.readFileSync(path.join(here, "..", "src", "lib", "reportPdf.ts"), "utf8")) && !/[Ii]nterim (report|status|, system)/.test(report) && !/by \{auditor/.test(report) && report.indexOf("Findings by timeline") < n && report.indexOf("By root cause") < n && report.indexOf("By impact area") < n && report.indexOf("Findings by timeline") < i;
 })());
 
 const F2 = (id, type, description) => ({ id, findingType: type, title: description.slice(0, 40), description, severity: null, likelihood: null });

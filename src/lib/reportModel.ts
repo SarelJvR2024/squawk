@@ -21,7 +21,7 @@ export function statusFor(approval: { approvedBy?: string | null; approvedAt?: s
 }
 
 export function statusLabel(status: ReportStatus): string {
-  return status === "Final" ? "Final" : "Interim — For Review";
+  return status === "Final" ? "Final" : "For review";
 }
 
 /** A file-name part: letters, digits and single hyphens only. */
@@ -49,7 +49,7 @@ export interface FilenameParts {
 export function controlledFilename(p: FilenameParts): string {
   const rev = String(Math.max(0, Math.floor(p.revision))).padStart(2, "0");
   const date = /^\d{4}-\d{2}-\d{2}$/.test(p.issueDate) ? p.issueDate : "Undated";
-  return `TPJV_${slug(p.airportShort)}_${slug(p.discipline)}_Asset-Assurance_${p.status}_${date}_R${rev}.pdf`;
+  return `TPJV_${slug(p.airportShort)}_${slug(p.discipline)}_Asset-Assurance_${p.status === "Final" ? "Final" : "Review"}_${date}_R${rev}.pdf`;
 }
 
 /* ---------------------------------------------------------------- revisions */

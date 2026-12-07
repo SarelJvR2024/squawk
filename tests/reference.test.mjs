@@ -83,9 +83,9 @@ check("Report: four KPI cards — total (NC/observation pills), immediate action
   assert.ok(r.includes('label: "Total findings"') && r.includes('label: "Immediate action required"') && r.includes('label: "Routine / before next audit"') && r.includes('label: "Evidence outstanding"'));
   assert.ok(!r.includes('label: "Action plans set"') && !r.includes('label: "Findings this visit"'));
 });
-check("Report: interim/copyright clause and previous open findings with status and comments", () => {
+check("Report: status/copyright clause and previous open findings with status and comments", () => {
   const r = src("../src/components/ReviewRiskReport.tsx");
-  assert.ok(r.includes("Interim report, copyright and limitations") && r.includes("All rights") && r.includes("new information becomes available"));
+  assert.ok(r.includes("Copyright and limitations") && !/[Ii]nterim (report|status)/.test(r) && r.includes("All rights") && r.includes("new information becomes available"));
   assert.ok(r.includes("Previous open findings") && r.includes("Status now") && r.includes("Comments"));
   assert.ok(src("../src/app/report/page.tsx").includes("useOutstanding"));
 });

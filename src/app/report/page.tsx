@@ -212,7 +212,7 @@ function ReportInner() {
           <div className="mb-2 flex flex-wrap items-center gap-3 text-[12px]" data-testid="doc-control">
             <label>Status{" "}
               <select value={mode} onChange={(e) => setMode(e.target.value as ReportStatus)} data-testid="doc-status" className="rounded border px-1 py-0.5">
-                <option>Interim</option>
+                <option value="Interim">For review</option>
                 <option>Final</option>
               </select>
             </label>
