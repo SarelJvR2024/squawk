@@ -438,5 +438,9 @@ check(
     return top > 0 && top < panel.indexOf('<div className="mb-2 font-display text-[11px] font-semibold">Type</div>') && /editAxis\("compliance"/.test(panel) && /editAxis\("inspection"/.test(panel) && /editAxis\("evidence"/.test(panel) && !/editAxis\("(field|site)"/.test(panel) && !/Inspection \(walk\)|Site inspection \(review\)/.test(panel) && /setCheckField\(finding\.checkId, v\);\s*patchResponse\(finding\.checkId, \{ siteInspection: v \}\)/.test(panel) && /function typeForOverall/.test(panel) && /label="Overall"/.test(panel) && /current === "observation"\) return null/.test(panel);
   })()
 );
+check(
+  "the large photo in the triage drawer carries its own labelled Delete photo button (two taps), not only the small X below it",
+  (() => { const c = src("components", "Capture.tsx"); return /data-testid="photo-delete"/.test(c) && /Tap again to delete/.test(c) && /onInspect=\{onInspect \?\? \(\(\) => setOpen\(true\)\)\} onRemove=\{onRemove\}/.test(c); })()
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
