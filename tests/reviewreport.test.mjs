@@ -430,5 +430,12 @@ check(
   "each annexure figure names its asset system, the finding that cites it (with a link to that row), the section it is in and the audit check",
   /data-testid="annexure-where"/.test(report) && /Asset system:<\/strong>/.test(report) && /Referenced in:<\/strong>/.test(report) && /where: \{ ref: findingRef\(f\), anchor: `f-\$\{f\.id\}`/.test(report) && /Audit check:<\/strong>/.test(report)
 );
+check(
+  "the triage panel lets the user override the audit-check, inspection, evidence and site-inspection verdicts, shows an overall, and the finding's type follows it",
+  (() => {
+    const panel = src("components", "ReviewRiskPanel.tsx");
+    return /data-testid="compliance-editor"/.test(panel) && /editAxis\("compliance"/.test(panel) && /editAxis\("field"/.test(panel) && /editAxis\("evidence"/.test(panel) && /editAxis\("site"/.test(panel) && /setCheckCompliance\(finding\.checkId, v\)/.test(panel) && /setCheckField\(finding\.checkId, v\)/.test(panel) && /function typeForOverall/.test(panel) && /label="Overall"/.test(panel) && /current === "observation"\) return null/.test(panel);
+  })()
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
