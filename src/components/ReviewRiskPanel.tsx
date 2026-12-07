@@ -287,8 +287,37 @@ export default function ReviewRiskPanel({
     return evidenceAxisFor(linkedResponse.evidenceVerdict, forThisCheck);
   }, [linkedResponse, evidenceItems, finding.checkId]);
   const linkedCombined = linkedResponse
-    ? reviewCombinedCompliance(linkedResponse.compliance, linkedEvidenceAxis, linkedResponse.siteInspection)
+    ? overallCompliance(linkedResponse.compliance, linkedResponse.fieldCompliance, linkedEvidenceAxis, linkedResponse.siteInspection)
     : null;
+  /* OVERRIDE THE COMPLIANCE HERE (Sarel, 7 Dec 2026: "i need to be able to
+     override the compliance in the triage page ... show the compliances for
+     audit check, inspections and evidence and allow the user to edit it so
+     that the overall compliance can update"). Each axis is written to the
+     linked audit check's own response (the same fields the Checks, Inspection
+     and Review screens write), and the finding's type then follows the new
+     overall: Non-compliant -> Non-compliance, Not verified -> Requires
+     evidence, Compliant / N/A -> Compliant. An Observation is the auditor's
+     own judgement and is left as it is. */
+  const setCheckCompliance = useStore((s) => s.setCompliance);
+  const setCheckField = useStore((s) => s.setFieldCompliance);
+  const patchResponse = useStore((s) => s.patch);
+  function editAxis(axis: ComplianceAxis, v: Compliance | null) {
+    if (!finding.checkId || !linkedResponse) return;
+    if (axis === "compliance") setCheckCompliance(finding.checkId, v);
+    else if (axis === "field") setCheckField(finding.checkId, v);
+    else if (axis === "evidence") patchResponse(finding.checkId, { evidenceVerdict: v });
+    else patchResponse(finding.checkId, { siteInspection: v });
+    const next = {
+      compliance: axis === "compliance" ? v : linkedResponse.compliance,
+      field: axis === "field" ? v : linkedResponse.fieldCompliance,
+      evidence: axis === "evidence" ? v : linkedResponse.evidenceVerdict,
+      site: axis === "site" ? v : linkedResponse.siteInspection,
+    };
+    const forCheck = evidenceItems.filter((e) => e.checkIds.includes(finding.checkId!));
+    const overall = overallCompliance(next.compliance, next.field, evidenceAxisFor(next.evidence, forCheck), next.site);
+    const type = typeForOverall(overall, finding.findingType);
+    if (type && type !== finding.findingType) onChange({ findingType: type });
+  }
 
   /* PRIORITY 7 (review redesign) — "Suggest wording" beside the
      description. Reuses the existing "polish" task/polishContext
@@ -990,11 +1019,22 @@ export default function ReviewRiskPanel({
               {linkedResponse.evidenceProves}
             </div>
           )}
-          <div className="flex flex-wrap gap-[6px]">
-            <ComplianceChip label="Audit check" value={linkedResponse.compliance} />
-            <ComplianceChip label="Evidence" value={linkedEvidenceAxis} />
-            <ComplianceChip label="Site inspection" value={linkedResponse.siteInspection} />
-            <ComplianceChip label="Combined" value={linkedCombined} />
+          <div data-testid="compliance-editor" className="flex flex-col gap-[6px]">
+            <ComplianceEditRow label="Audit check" value={linkedResponse.compliance} onPick={(v) => editAxis("compliance", v)} allowNA />
+            <ComplianceEditRow label="Inspection (walk)" value={linkedResponse.fieldCompliance} onPick={(v) => editAxis("field", v)} allowNA />
+            <ComplianceEditRow
+              label="Evidence"
+              value={linkedResponse.evidenceVerdict}
+              shown={linkedEvidenceAxis}
+              onPick={(v) => editAxis("evidence", v)}
+            />
+            <ComplianceEditRow label="Site inspection (review)" value={linkedResponse.siteInspection} onPick={(v) => editAxis("site", v)} />
+            <div className="flex items-center justify-between border-t pt-[6px]" style={{ borderColor: "var(--line-2)" }}>
+              <ComplianceChip label="Overall" value={linkedCombined} />
+              <span className="text-[10px]" style={{ color: "var(--ink-3)" }}>
+                Worst of the four. Change one and the finding&rsquo;s type follows.
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -1244,6 +1284,75 @@ function AiSuggestButton({
     >
       ✦ {busy ? "Thinking…" : "Suggest wording"}
     </button>
+  );
+}
+
+type ComplianceAxis = "compliance" | "field" | "evidence" | "site";
+
+/** Worst of the four verdicts on one audit check: the Checks screen's, the
+ *  Inspection walk's, the Evidence axis and the reviewer's site inspection. */
+function overallCompliance(
+  compliance: Compliance | null,
+  field: Compliance | null,
+  evidence: Compliance | null,
+  site: Compliance | null
+): Compliance | null {
+  return reviewCombinedCompliance(reviewCombinedCompliance(compliance, evidence, site), field, null);
+}
+
+/** What the finding's type becomes when the overall compliance changes.
+ *  Observations are left alone; nothing answered yet changes nothing. */
+function typeForOverall(overall: Compliance | null, current: Finding["findingType"]): Finding["findingType"] | null {
+  if (!overall || current === "observation") return null;
+  if (overall === "NC") return "non-compliance";
+  if (overall === "NV") return "needs-evidence";
+  return "compliant";
+}
+
+/** One editable verdict: tap a value to set it, tap it again to clear it. */
+function ComplianceEditRow({
+  label,
+  value,
+  shown,
+  onPick,
+  allowNA = false,
+}: {
+  label: string;
+  value: Compliance | null;
+  /** The effective value when it differs from what is stored (Evidence is the worst of the verdict and the rated evidence items). */
+  shown?: Compliance | null;
+  onPick: (v: Compliance | null) => void;
+  allowNA?: boolean;
+}) {
+  const opts: { key: Compliance; short: string }[] = [
+    { key: "C", short: "Compliant" },
+    { key: "NC", short: "Non-compliant" },
+    { key: "NV", short: "Not verified" },
+    ...(allowNA ? [{ key: "N/A" as Compliance, short: "N/A" }] : []),
+  ];
+  const tone: Record<Compliance, string> = { C: "#1F7A4D", NC: "#B3261E", NV: "#8A5A00", "N/A": "#5B5570" };
+  return (
+    <div className="flex flex-wrap items-center gap-[4px]" role="group" aria-label={label}>
+      <span className="w-[128px] shrink-0 text-[10.5px] font-semibold" style={{ color: "var(--ink-2)" }}>{label}</span>
+      {opts.map((o) => {
+        const on = value === o.key;
+        return (
+          <button
+            key={o.key}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onPick(on ? null : o.key)}
+            className="rounded-[7px] border px-[7px] py-[3px] text-[10.5px] font-semibold"
+            style={{ borderColor: on ? tone[o.key] : "var(--line-2)", background: on ? tone[o.key] : "var(--panel)", color: on ? "#fff" : "var(--ink-2)" }}
+          >
+            {o.short}
+          </button>
+        );
+      })}
+      {shown !== undefined && shown !== value && shown && (
+        <span className="text-[10px]" style={{ color: "var(--ink-3)" }}>counted as {COMPLIANCE_LABEL[shown]} (rated evidence)</span>
+      )}
+    </div>
   );
 }
 

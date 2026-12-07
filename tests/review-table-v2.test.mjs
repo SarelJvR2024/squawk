@@ -438,8 +438,8 @@ check(
   /router\.push\(`\/evidence\?open=/.test(panel)
 );
 check(
-  "the panel never writes to compliance/response/finding fields from the Evidence section either",
-  !/setResponse|patchResponse|setCompliance/.test(panel)
+  "the panel writes verdicts only through the explicit compliance editor (editAxis), never from the Evidence section, and never via setResponse",
+  !/setResponse/.test(panel) && (panel.match(/patchResponse\(/g) ?? []).length === 2 && (panel.match(/setCheckCompliance\(/g) ?? []).length === 1 && panel.indexOf("function editAxis") > 0 && panel.indexOf("patchResponse(finding.checkId") > panel.indexOf("function editAxis")
 );
 
 /* ---- 10 · capture surfaces still show none of the review-only fields --- */
