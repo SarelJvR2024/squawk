@@ -282,8 +282,8 @@ export function planPullIn(input: {
        the check, Triage merged it into the issue row, and the next pass made
        another: 2,483 merged-away copies and a 14 MB store on ORTIA by 3 Dec
        2026, which is what ran Chrome out of memory. */
-    const asNc = state === "nc" && !issueRow && (!keep || (keep.findingType === "compliant" && !keep.ncMigrated));
-    if (keep && notes.length === 0 && !asNc && (!input.checks || keep.checkState === state)) continue;
+    const asNc = state === "nc" && !issueRow && (!keep || (keep.findingType === "compliant" && !keep.ncMigrated && !keep.typeLocked));
+    if (keep && notes.length === 0 && !asNc && (!input.checks || keep.checkState === state || keep.typeLocked)) continue;
     const lines = notes.map((n) => `${n.label}: ${n.text}`);
     const description = [clean(keep?.description), ...lines].filter(Boolean).join("\n");
     plans.push({

@@ -1909,7 +1909,14 @@ export const useStore = create<State>()(
               /* Compliant is never an issue and never in a report: choosing it
                  makes the note internal; choosing anything else takes it out
                  of Compliant and puts it back in the reports. */
-              if (p.findingType === "compliant") next.internalOnly = true;
+              if (p.findingType === "compliant") {
+                next.internalOnly = true;
+                /* An explicit choice of Compliant also counts as compliant: the
+                   pill, the chips and the Compliance filter read `checkState`, which
+                   still said "nc" from the audit check and kept the row red. */
+                if (p.checkState === undefined) next.checkState = "discussed";
+                next.typeLocked = true;
+              }
               else if (p.findingType && f.findingType === "compliant" && p.internalOnly === undefined) next.internalOnly = false;
               return next;
             }),
@@ -2063,11 +2070,13 @@ export const useStore = create<State>()(
             if (!keepId && p.asNc && hasIssueRow.has(p.checkId)) continue;
             made++;
             if (keepId) {
+              const locked = st.findings.find((x) => x.id === keepId)?.typeLocked === true;
               patches.set(keepId, {
                 description: p.description,
                 combinedNoteKeys: p.keys,
-                checkState: p.state,
-                ...(p.asNc ? { findingType: "non-compliance" as const, internalOnly: false, ncMigrated: true } : {}),
+                /* A row the auditor set to Compliant keeps that choice. */
+                ...(locked ? {} : { checkState: p.state }),
+                ...(p.asNc && !locked ? { findingType: "non-compliance" as const, internalOnly: false, ncMigrated: true } : {}),
               });
             } else {
               created.push({

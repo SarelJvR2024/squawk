@@ -1256,6 +1256,11 @@ export interface Finding {
   /** Set once an internal "Compliant" row for a Non-compliance check was turned into a real
    *  non-compliance row (so it is not turned back if the auditor sets it to Compliant). */
   ncMigrated?: boolean;
+  /** The auditor CHOSE Compliant for this row (Sarel, 7 Dec 2026: "i also cant edit
+   *  the compliance anywhere to compliant"). Pulling in notes re-reads the audit
+   *  check's verdict into `checkState` on every pass, which turned the row back
+   *  into a red Non-compliant one; a locked row keeps the auditor's choice. */
+  typeLocked?: boolean;
   /** CITE A PROCEDURE — build prompt 9 (Library, 22 Nov 2026). Which ACSA
    *  document(s)/clause(s) this finding is actually about, set explicitly
    *  by whoever classifies it (ReviewRiskPanel's "Procedure" section) —
