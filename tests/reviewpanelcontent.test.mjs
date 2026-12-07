@@ -75,7 +75,7 @@ check(
 check(
   "the summary reuses reviewCombinedCompliance/evidenceAxisFor from review.ts, the same functions ReviewDetail.tsx's own strip uses",
   /import \{ evidenceAxisFor, reviewCombinedCompliance \} from "@\/lib\/review"/.test(panel) &&
-    /overallCompliance\(linkedResponse\.compliance, linkedResponse\.fieldCompliance, linkedEvidenceAxis, linkedResponse\.siteInspection\)/.test(
+    /overallCompliance\(linkedResponse\.compliance, linkedInspection, linkedEvidenceAxis, null\)/.test(
       panel
     ) && /reviewCombinedCompliance\(reviewCombinedCompliance\(compliance, evidence, site\), field, null\)/.test(panel)
 );
