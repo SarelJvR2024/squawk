@@ -242,7 +242,7 @@ function PhotoCell({
 
 /** One annexure figure: the full-size photograph (local blob, else record
  *  copy, else the best inline image) with "Figure N: Asset system - summary". */
-function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId }: { attachment: Attachment; n: number; system: string; brief: string; entityCode: string; visitId: string }) {
+function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId, where }: { attachment: Attachment; n: number; system: string; brief: string; entityCode: string; visitId: string; where: { ref: string; anchor: string; section: string; check: string } }) {
   const { url, thumbOnly } = useRecordImage(attachment, entityCode, visitId);
   const [px, setPx] = useState(0);
   if (!url) return null;
@@ -260,6 +260,18 @@ function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId }: {
       />
       <figcaption style={{ fontSize: 10, lineHeight: 1.35, color: INK_SOFT, marginTop: 5 }}>
         Figure {n}: {system || "General"} &mdash; {caption}
+        {/* BACKGROUND (Sarel, 7 Dec 2026: "the short note doesn't give a lot of
+            background. include the asset system and the reference to where it is
+            referenced in the report"): what the photograph is of and which finding
+            in this report cites it. */}
+        <span data-testid="annexure-where" style={{ display: "block", marginTop: 2, fontSize: 9, color: INK }}>
+          <strong>Asset system:</strong> {system || "General"}
+          {" \u00B7 "}
+          <strong>Referenced in:</strong>{" "}
+          {where.ref ? <a href={`#${where.anchor}`} style={{ color: PURPLE, textDecoration: "underline" }}>{where.ref}</a> : "\u2014"}
+          {` (${where.section})`}
+          {where.check && <>{" \u00B7 "}<strong>Audit check:</strong> {where.check}</>}
+        </span>
         {thumbOnly && <span style={{ color: "#8A5A00" }}> (preview only: the original is not available on this device)</span>}
         {quality === "low" && <span style={{ color: "#8A5A00" }}> (low-resolution original: {effectiveDpi(px, 85)} ppi at this size)</span>}
       </figcaption>
@@ -622,7 +634,7 @@ export default function ReviewRiskReport({
         const brief = sightingSentence(`${parts.lead} ${parts.note}`) ?? reportFindingText(f, requirementOf(f.checkId)).text;
         return f.attachments
           .filter((a) => a.kind === "photo" && (a.thumbDataUrl || a.dataUrl))
-          .map((a) => ({ a, f, brief }));
+          .map((a) => ({ a, f, brief, where: { ref: findingRef(f), anchor: `f-${f.id}`, section: f.findingType === "observation" ? "Observations" : "Non-compliances", check: checkRefOf(f.checkId) ?? "" } }));
       }),
     [ncList, obsList, requirementOf, responses]
   );
@@ -1252,7 +1264,7 @@ export default function ReviewRiskReport({
             <SectionHeading id="sec-annexure">Photographic annexure &middot; {annexureItems.length}</SectionHeading>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
               {annexureItems.map((x) => (
-                <AnnexureFigure key={x.a.id} attachment={x.a} n={figureNo.get(x.a.id) ?? 0} system={x.f.system} brief={x.brief} entityCode={entityCode} visitId={visitId} />
+                <AnnexureFigure key={x.a.id} attachment={x.a} n={figureNo.get(x.a.id) ?? 0} system={x.f.system} brief={x.brief} entityCode={entityCode} visitId={visitId} where={x.where} />
               ))}
             </div>
           </div>

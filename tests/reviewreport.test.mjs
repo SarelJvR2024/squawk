@@ -426,5 +426,9 @@ check(
     return i > 0 && fn.indexOf("get().updateFinding(id") > 0 && fn.indexOf("get().updateFinding(id") < fn.indexOf("blobHeldElsewhere") && /try \{/.test(fn) && /photoLibrary \?\? \[\]/.test(fn) && /\(library \?\? \[\]\)\.some/.test(src("lib", "photoLibrary.ts"));
   })()
 );
+check(
+  "each annexure figure names its asset system, the finding that cites it (with a link to that row), the section it is in and the audit check",
+  /data-testid="annexure-where"/.test(report) && /Asset system:<\/strong>/.test(report) && /Referenced in:<\/strong>/.test(report) && /where: \{ ref: findingRef\(f\), anchor: `f-\$\{f\.id\}`/.test(report) && /Audit check:<\/strong>/.test(report)
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
