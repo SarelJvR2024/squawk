@@ -140,9 +140,9 @@ check("a note over the limit prints as whole sentences with an abridged marker; 
   return IC.abridgeNote(sent) === sent && body.length <= IC.ABRIDGE_MAX && body.endsWith(".") && a.endsWith(IC.ABRIDGED_MARK) && IC.abridgeNote(one).length < one.length && /abridgeNote\(d\.note\)/.test(report);
 })());
 
-check("page one is the dashboard and the copyright notice; a forced page break follows it and the contents and all detail start on page two; the report is never called interim", (() => {
+check("page one is the dashboard, the timeline / root-cause / impact summaries and the copyright notice; a forced page break follows it and the contents and all detail start on page two; the report is never called interim", (() => {
   const i = report.indexOf("Copyright and limitations"), n = report.indexOf('className="rr-newpage"'), j = report.indexOf('data-testid="report-contents"'), t = report.indexOf("<TaggedList title=\"Immediate safety concerns\"");
-  return i > 0 && n > i && j > n && t > n && /\.rr-annexure, \.rr-newpage \{ break-before: page/.test(report) && /\.rr-annexure, \.rr-newpage/.test(fs.readFileSync(path.join(here, "..", "src", "lib", "reportPdf.ts"), "utf8")) && !/[Ii]nterim (report|status|, system)/.test(report) && !/by \{auditor/.test(report);
+  return i > 0 && n > i && j > n && t > n && /\.rr-annexure, \.rr-newpage \{ break-before: page/.test(report) && /\.rr-annexure, \.rr-newpage/.test(fs.readFileSync(path.join(here, "..", "src", "lib", "reportPdf.ts"), "utf8")) && !/[Ii]nterim (report|status|, system)/.test(report) && !/by \{auditor/.test(report) && report.indexOf("Findings by timeline") < n && report.indexOf("By root cause") < n && report.indexOf("By impact area") < n && report.indexOf("Findings by timeline") < i;
 })());
 
 const F2 = (id, type, description) => ({ id, findingType: type, title: description.slice(0, 40), description, severity: null, likelihood: null });

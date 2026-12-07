@@ -928,6 +928,99 @@ export default function ReviewRiskReport({
           <NoneChip label="Immediate safety concerns" count={safetyList.length} />
           <NoneChip label="Critical items" count={criticalList.length} />
         </div>
+        {/* PAGE ONE STATS (Sarel, 7 Dec 2026: "add the rest of the stats and
+            summaries to the first page"): timeline, root cause and impact side by
+            side, counted with the SAME countByMultiSelect every other roll-up uses
+            ("one finding with 2 categories counts once in each"). */}
+        <div style={{ display: "flex", gap: 20, padding: "20px 36px 0", alignItems: "flex-start" }}>
+        <div style={{ flex: 1 }}>
+          <SectionHeading>Findings by timeline</SectionHeading>
+          <table className="rr-table">
+            <thead>
+              <tr>
+                <th>Timeline</th>
+                <th style={{ textAlign: "right" }}>Findings</th>
+                <th style={{ textAlign: "right" }}>Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TIMELINES.map((t) => (
+                <tr key={t}>
+                  <td style={{ fontWeight: 600, color: TIMELINE_COLOR[t] }}>{t}</td>
+                  <td style={{ textAlign: "right" }}>{byTimeline.counts[t]}</td>
+                  <td style={{ textAlign: "right" }}>
+                    {findings.length ? Math.round((byTimeline.counts[t] / findings.length) * 100) : 0}%
+                  </td>
+                </tr>
+              ))}
+              <tr>
+                <td style={{ fontStyle: "italic", color: INK_SOFT }}>Not yet set</td>
+                <td style={{ textAlign: "right" }}>{byTimeline.notSet}</td>
+                <td style={{ textAlign: "right" }}>
+                  {findings.length ? Math.round((byTimeline.notSet / findings.length) * 100) : 0}%
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* ROOT CAUSE / IMPACT DISTRIBUTION — side by side, counted with the
+            SAME countByMultiSelect every other roll-up in this app uses
+            ("one finding with 2 categories counts once in each"). */}
+        {categorised === 0 ? (
+          <div style={{ flex: 2 }}>
+            <div
+              className="rr-card"
+              style={{ display: "inline-block", padding: "6px 14px", borderRadius: 999, background: PURPLE_SOFT, color: INK_SOFT, fontSize: 11 }}
+            >
+              <strong style={{ color: PURPLE }}>Root Cause &amp; Impact Analysis:</strong> Pending post-audit triage (0 of {findings.length} evaluated)
+            </div>
+          </div>
+        ) : (
+        <>
+          <div style={{ flex: 1 }}>
+            <SectionHeading>By root cause</SectionHeading>
+            <table className="rr-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th style={{ textAlign: "right" }}>Findings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...ROOT_CAUSES, ...LEGACY_ROOT_CAUSES.filter((c) => (rootCauseCounts[c] ?? 0) > 0)].map((c) => (
+                  <tr key={c}>
+                    <td>{c}</td>
+                    <td style={{ textAlign: "right" }}>{rootCauseCounts[c] ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ flex: 1 }}>
+            <SectionHeading>By impact area</SectionHeading>
+            <table className="rr-table">
+              <thead>
+                <tr>
+                  <th>Area</th>
+                  <th style={{ textAlign: "right" }}>Findings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {IMPACT_AREAS.map((a) => (
+                  <tr key={a}>
+                    <td>{a}</td>
+                    <td style={{ textAlign: "right" }}>{impactCounts[a] ?? 0}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+        )}
+
+        </div>
+
         {/* ON PAGE ONE (Sarel, 6 Dec 2026). STATUS NOTICE AND COPYRIGHT — Sarel, 26 Nov 2026: "add a
             detailed clause of copyright and that this is an interim system
             generated report... to cover us". Wording is drafted for him to
@@ -993,93 +1086,6 @@ export default function ReviewRiskReport({
               ))}
           </ol>
         </nav>
-
-        {/* FINDINGS BY TIMELINE */}
-        <div style={{ padding: "24px 36px 0" }}>
-          <SectionHeading>Findings by timeline</SectionHeading>
-          <table className="rr-table">
-            <thead>
-              <tr>
-                <th>Timeline</th>
-                <th style={{ textAlign: "right" }}>Findings</th>
-                <th style={{ textAlign: "right" }}>Share</th>
-              </tr>
-            </thead>
-            <tbody>
-              {TIMELINES.map((t) => (
-                <tr key={t}>
-                  <td style={{ fontWeight: 600, color: TIMELINE_COLOR[t] }}>{t}</td>
-                  <td style={{ textAlign: "right" }}>{byTimeline.counts[t]}</td>
-                  <td style={{ textAlign: "right" }}>
-                    {findings.length ? Math.round((byTimeline.counts[t] / findings.length) * 100) : 0}%
-                  </td>
-                </tr>
-              ))}
-              <tr>
-                <td style={{ fontStyle: "italic", color: INK_SOFT }}>Not yet set</td>
-                <td style={{ textAlign: "right" }}>{byTimeline.notSet}</td>
-                <td style={{ textAlign: "right" }}>
-                  {findings.length ? Math.round((byTimeline.notSet / findings.length) * 100) : 0}%
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* ROOT CAUSE / IMPACT DISTRIBUTION — side by side, counted with the
-            SAME countByMultiSelect every other roll-up in this app uses
-            ("one finding with 2 categories counts once in each"). */}
-        {categorised === 0 ? (
-          <div style={{ padding: "16px 36px 0" }}>
-            <div
-              className="rr-card"
-              style={{ display: "inline-block", padding: "6px 14px", borderRadius: 999, background: PURPLE_SOFT, color: INK_SOFT, fontSize: 11 }}
-            >
-              <strong style={{ color: PURPLE }}>Root Cause &amp; Impact Analysis:</strong> Pending post-audit triage (0 of {findings.length} evaluated)
-            </div>
-          </div>
-        ) : (
-        <div style={{ display: "flex", gap: 24, padding: "20px 36px 0" }}>
-          <div style={{ flex: 1 }}>
-            <SectionHeading>By root cause</SectionHeading>
-            <table className="rr-table">
-              <thead>
-                <tr>
-                  <th>Category</th>
-                  <th style={{ textAlign: "right" }}>Findings</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...ROOT_CAUSES, ...LEGACY_ROOT_CAUSES.filter((c) => (rootCauseCounts[c] ?? 0) > 0)].map((c) => (
-                  <tr key={c}>
-                    <td>{c}</td>
-                    <td style={{ textAlign: "right" }}>{rootCauseCounts[c] ?? 0}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ flex: 1 }}>
-            <SectionHeading>By impact area</SectionHeading>
-            <table className="rr-table">
-              <thead>
-                <tr>
-                  <th>Area</th>
-                  <th style={{ textAlign: "right" }}>Findings</th>
-                </tr>
-              </thead>
-              <tbody>
-                {IMPACT_AREAS.map((a) => (
-                  <tr key={a}>
-                    <td>{a}</td>
-                    <td style={{ textAlign: "right" }}>{impactCounts[a] ?? 0}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        )}
 
         {/* EVIDENCE REQUESTED — Sarel: "have a section that lists the
             evidence that's requested." Status reads TRACKING_LABEL off the
