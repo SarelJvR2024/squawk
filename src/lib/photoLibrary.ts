@@ -67,6 +67,6 @@ export function blobHeldElsewhere(
   exceptAttachmentId?: string
 ): boolean {
   if (!blobKey) return false;
-  if (library.some((p) => p.attachment.blobKey === blobKey)) return true;
-  return findings.some((f) => (f.attachments ?? []).some((a) => a.blobKey === blobKey && a.id !== exceptAttachmentId));
+  if ((library ?? []).some((p) => p.attachment.blobKey === blobKey)) return true;
+  return (findings ?? []).some((f) => (f.attachments ?? []).some((a) => a.blobKey === blobKey && a.id !== exceptAttachmentId));
 }

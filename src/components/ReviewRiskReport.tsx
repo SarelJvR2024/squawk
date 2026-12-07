@@ -246,7 +246,7 @@ function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId }: {
   const { url, thumbOnly } = useRecordImage(attachment, entityCode, visitId);
   const [px, setPx] = useState(0);
   if (!url) return null;
-  const caption = attachment.caption?.trim() ? briefOf(attachment.caption.trim(), 70) : brief;
+  const caption = attachment.caption?.trim() || brief; // the full note, never cut (Sarel, 7 Dec 2026)
   /* Printed about 85 mm wide (two to a page width). Disclosed, never "fixed" by upscaling. */
   const quality = px && !thumbOnly ? photoQuality(effectiveDpi(px, 85)) : null;
   return (
@@ -365,9 +365,9 @@ function Pill2({ children, bg, fg }: { children: React.ReactNode; bg: string; fg
 }
 
 /** A category with nothing in it is one quiet line, not an empty table. */
-function NoneChip({ label, count, incomplete = false }: { label: string; count: number; incomplete?: boolean }) {
-  /* While timeframes or risk ratings are missing, "none" cannot be claimed. */
-  const zero = count === 0 && !incomplete;
+function NoneChip({ label, count }: { label: string; count: number }) {
+  /* Nothing carries this tag: says so plainly, never "not assessed" (Sarel, 7 Dec 2026). */
+  const zero = count === 0;
   return (
     <span
       style={{
@@ -381,7 +381,7 @@ function NoneChip({ label, count, incomplete = false }: { label: string; count: 
         border: `1px solid ${zero ? LINE : "#F0B9AC"}`,
       }}
     >
-      {label}: {zero ? "None recorded" : count === 0 ? "Not assessed" : count}
+      {label}: {count === 0 ? "None classified" : count}
     </span>
   );
 }
@@ -478,7 +478,6 @@ export default function ReviewRiskReport({
   responses,
   evidenceItems,
   visitLabel,
-  auditor,
   previous = [],
   photoAnnexure = false,
   approval = null,
@@ -620,7 +619,7 @@ export default function ReviewRiskReport({
       [...ncList, ...obsList].flatMap((f) => {
         /* A figure shows the asset: caption it with what was SEEN when the finding records a sighting. */
         const parts = findingParts(f, responses, requirementOf);
-        const brief = briefOf(sightingSentence(`${parts.lead} ${parts.note}`) ?? reportFindingText(f, requirementOf(f.checkId)).text, 110);
+        const brief = sightingSentence(`${parts.lead} ${parts.note}`) ?? reportFindingText(f, requirementOf(f.checkId)).text;
         return f.attachments
           .filter((a) => a.kind === "photo" && (a.thumbDataUrl || a.dataUrl))
           .map((a) => ({ a, f, brief }));
@@ -790,7 +789,7 @@ export default function ReviewRiskReport({
           size: A4 portrait;
           margin: 15mm 12mm 15mm 12mm;
           @top-left { content: "${runningHead}"; font-family: Arial, Helvetica, sans-serif; font-size: 8px; color: ${INK_SOFT}; }
-          @bottom-left { content: "Generated ${stamp} \\00B7 ${statusFor(approval) === "Final" ? "Final report" : "Interim, system-generated report: subject to update"}"; font-family: Arial, Helvetica, sans-serif; font-size: 7.5px; color: ${INK_SOFT}; }
+          @bottom-left { content: "Generated ${stamp} \\00B7 ${statusFor(approval) === "Final" ? "Final report" : "Audit report, updated as the audit progresses"}"; font-family: Arial, Helvetica, sans-serif; font-size: 7.5px; color: ${INK_SOFT}; }
           @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Arial, Helvetica, sans-serif; font-size: 8px; color: ${INK_SOFT}; }
         }
         @page :first { @top-left { content: none; } }
@@ -806,7 +805,7 @@ export default function ReviewRiskReport({
           h2 { break-after: avoid; page-break-after: avoid; }
           .rr-table tbody tr:first-child { break-after: avoid; }
           .rr-table tbody tr:last-child { break-before: avoid; }
-          .rr-annexure { break-before: page; page-break-before: always; }
+          .rr-annexure, .rr-newpage { break-before: page; page-break-before: always; }
         }
         .rr-tagblock { margin-bottom: 6px; }
         .rr-taglabel { font-size: 8px; font-weight: 700; letter-spacing: .03em; overflow-wrap: normal; word-break: normal; text-transform: uppercase; color: #6B6880; margin-bottom: 3px; }
@@ -857,7 +856,7 @@ export default function ReviewRiskReport({
           </div>
           {statusFor(approval) === "Final" && approval && <div data-testid="report-approval" style={{ fontSize: 11, opacity: 0.9, marginTop: 6 }}>Approved by {approval.approvedBy} on {approval.approvedAt}</div>}
           <div style={{ fontSize: 12, opacity: 0.85, marginTop: 8 }}>
-            Audit period: {auditPeriodOf(airport) || visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} by {auditor || "—"}
+            Audit period: {auditPeriodOf(airport) || visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}
           </div>
         </div>
 
@@ -926,17 +925,10 @@ export default function ReviewRiskReport({
         {/* A category with nothing in it is a quiet chip; a category with items
             gets its table. */}
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "16px 36px 0" }}>
-          <NoneChip label="Immediate safety concerns" count={safetyList.length} incomplete={assessment(findings).timeframeNotSet > 0} />
-          <NoneChip label="Critical items" count={criticalList.length} incomplete={assessment(findings).riskNotRated > 0} />
+          <NoneChip label="Immediate safety concerns" count={safetyList.length} />
+          <NoneChip label="Critical items" count={criticalList.length} />
         </div>
-        {safetyList.length > 0 && (
-          <TaggedList title="Immediate safety concerns" list={safetyList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
-        )}
-        {criticalList.length > 0 && (
-          <TaggedList title="Critical items to attend to" list={criticalList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
-        )}
-
-        {/* ON PAGE ONE (Sarel, 6 Dec 2026). INTERIM-REPORT NOTICE AND COPYRIGHT — Sarel, 26 Nov 2026: "add a
+        {/* ON PAGE ONE (Sarel, 6 Dec 2026). STATUS NOTICE AND COPYRIGHT — Sarel, 26 Nov 2026: "add a
             detailed clause of copyright and that this is an interim system
             generated report... to cover us". Wording is drafted for him to
             have his legal advisers confirm. */}
@@ -944,13 +936,12 @@ export default function ReviewRiskReport({
           className="rr-card"
           style={{ margin: "16px 36px 0", padding: "12px 14px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 9.5, lineHeight: 1.5, color: INK }}
         >
-          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>{statusFor(approval) === "Final" ? "Copyright and limitations" : "Interim report, copyright and limitations"}</div>
+          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>Copyright and limitations</div>
           {statusFor(approval) !== "Final" && (
           <p style={{ margin: "0 0 4px" }}>
-            <strong>Interim status.</strong> This is an interim, system-generated report. It is based only on the
+            <strong>Status of this report.</strong> This audit report is system-generated and is updated as the audit progresses. It is based only on the
             information, records, evidence and observations available to the audit team at the time of generation
-            ({localDate(Date.now())}), and is shared to show project progress. It is not a final audit
-            report. Findings, ratings, root causes, impacts, timelines, action plans and statuses may be incomplete and
+            ({localDate(Date.now())}). Each issue supersedes the one before it. Findings, ratings, root causes, impacts, timelines, action plans and statuses may be incomplete and
             may be updated, corrected or withdrawn as new information becomes available. A blank field means not yet
             captured, not a decision.
           </p>
@@ -960,8 +951,8 @@ export default function ReviewRiskReport({
             representation or warranty, express or implied, is given as to its completeness or accuracy, and it must not
             be treated as a certificate of compliance, a safety clearance or professional advice. To the fullest extent
             permitted by law, the authors and their employers accept no liability for loss or damage arising from
-            reliance on this interim report. Decisions affecting safety or operations should be confirmed against the
-            current records and the final report. Nothing here amends the contract or any contractual notice, rating or
+            reliance on this report. Decisions affecting safety or operations should be confirmed against the
+            current records and the latest issued revision. Nothing here amends the contract or any contractual notice, rating or
             instruction.
           </p>
           <p style={{ margin: 0 }}>
@@ -972,6 +963,16 @@ export default function ReviewRiskReport({
             the property of its owners.
           </p>
         </div>
+
+        {/* PAGE ONE is the dashboard and the copyright notice; the detail starts on
+            page two (Sarel, 7 Dec 2026). */}
+        <div className="rr-newpage" aria-hidden="true" style={{ height: 0 }} />
+        {safetyList.length > 0 && (
+          <TaggedList title="Immediate safety concerns" list={safetyList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
+        )}
+        {criticalList.length > 0 && (
+          <TaggedList title="Critical items to attend to" list={criticalList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
+        )}
 
         {/* CONTENTS: what the report holds and where, with live counts. */}
         <nav data-testid="report-contents" style={{ padding: "24px 36px 0", fontSize: 11 }}>

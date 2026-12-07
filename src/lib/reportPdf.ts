@@ -15,7 +15,7 @@
  *      row (header + one row at the foot of a page) or directly before its last
  *      row (one row alone at the top of the next);
  *    - a running header (pages 2 onward) and a footer on every page with the
- *      generation time, the interim-report disclaimer and "Page X of Y".
+ *      generation time, the audit-report note and "Page X of Y".
  *
  *  The text in the PDF is an image, not selectable; Print -> Save as PDF keeps
  *  selectable text and uses the report's @page rules instead. */
@@ -86,7 +86,7 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
   });
   cands.sort((a, b) => a.y - b.y);
   /* Sections that must open a fresh page (the photographic annexure). */
-  const forced = Array.from(root.querySelectorAll<HTMLElement>(".rr-annexure"))
+  const forced = Array.from(root.querySelectorAll<HTMLElement>(".rr-annexure, .rr-newpage"))
     .map((el) => rel(el, "top"))
     .filter((y) => y > 0)
     .sort((a, b) => a - b);
@@ -98,26 +98,32 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
      STRIP css px (24,000 px at scale 2), one at a time, and each page is cut
      from whichever strip(s) it falls in. */
   const STRIP = 12000;
-  const rootRect = root.getBoundingClientRect();
-  const docTop = rootRect.top + window.scrollY;
-  const docLeft = rootRect.left + window.scrollX;
+  /* html2canvas's x and y are offsets FROM THE TOP-LEFT OF THE ELEMENT, not
+     page coordinates. #384 passed the element's page position as well, so in the
+     app (sidebar to the left, toolbar above) every strip was cut that far to the
+     right and down: the Electrical PDF came out as the right-hand edge of the
+     table, starting mid-report (7 Dec 2026). A bare test page with the report at
+     0,0 could not show it. */
+  const common = {
+    scale: SCALE,
+    backgroundColor: "#FFFFFF",
+    useCORS: true,
+    logging: false,
+    windowWidth: widthPx,
+    windowHeight: Math.min(heightPx, STRIP),
+    ignoreElements: (el: Element) => el.hasAttribute("data-html2canvas-ignore"),
+  };
   let cached: { k: number; canvas: HTMLCanvasElement } | null = null;
   const strip = async (k: number): Promise<HTMLCanvasElement> => {
     if (cached && cached.k === k) return cached.canvas;
     const y0 = k * STRIP;
     const h = Math.min(STRIP, heightPx - y0);
     const c = await html2canvas(root, {
-      scale: SCALE,
-      backgroundColor: "#FFFFFF",
-      useCORS: true,
-      logging: false,
-      x: docLeft,
-      y: docTop + y0,
+      ...common,
+      x: 0,
+      y: y0,
       width: widthPx,
       height: h,
-      windowWidth: widthPx,
-      windowHeight: h,
-      ignoreElements: (el) => el.hasAttribute("data-html2canvas-ignore"),
     });
     cached = { k, canvas: c };
     return c;
@@ -196,7 +202,7 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
     pdf.setFontSize(7.5);
     pdf.setTextColor(110);
     if (i > 0 && meta.header) pdf.text(meta.header, MX, 9);
-    pdf.text(`Generated ${stamp} · Interim, system-generated report: subject to update`, MX, pageH - 7);
+    pdf.text(`Generated ${stamp} · Audit report, updated as the audit progresses`, MX, pageH - 7);
     pdf.text(`Page ${i + 1} of ${slices.length}`, pageW - MX, pageH - 7, { align: "right" });
   }
   pdf.save(filename);
