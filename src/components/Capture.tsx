@@ -1089,7 +1089,7 @@ export function LocationOptions({ values }: { values: string[] }) {
 }
 
 /** The drawer's photograph: full row width, full-size source, inspect button. */
-function LargePhoto({ a, alt, entityCode, visitId, onInspect }: { a: Attachment; alt: string; entityCode: string; visitId: string; onInspect: () => void }) {
+function LargePhoto({ a, alt, entityCode, visitId, onInspect, onRemove }: { a: Attachment; alt: string; entityCode: string; visitId: string; onInspect: () => void; onRemove?: () => void }) {
   /* ONLY THE PHOTOS ON SCREEN LOAD FULL-SIZE. A finding can carry 20+ photos
      and every one is mounted in the drawer; decoding them all at ~8 MB each
      crashed the tab (Chrome "Aw, Snap! Error code: 5", Sarel 2 Dec 2026).
@@ -1104,6 +1104,16 @@ function LargePhoto({ a, alt, entityCode, visitId, onInspect }: { a: Attachment;
     return () => io.disconnect();
   }, []);
   const img = useRecordImage(a, entityCode, visitId, near);
+  /* DELETE ON THE PHOTO ITSELF (Sarel, 7 Dec 2026: "i need to be able to
+     delete photos but cant"). The only remove control was a 28px unlabelled
+     X in the toolbar BELOW this 440px-tall photo, off screen in the drawer.
+     A labelled button on the photo, two taps so a stray touch cannot delete. */
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    if (!sure) return;
+    const t = setTimeout(() => setSure(false), 4000);
+    return () => clearTimeout(t);
+  }, [sure]);
   return (
     <div ref={holder} className="relative w-full" style={{ minWidth: 340 }}>
       {img.url ? (
@@ -1120,6 +1130,18 @@ function LargePhoto({ a, alt, entityCode, visitId, onInspect }: { a: Attachment;
       >
         Inspect full-size
       </button>
+      {onRemove && (
+        <button
+          type="button"
+          data-testid="photo-delete"
+          onClick={() => (sure ? onRemove() : setSure(true))}
+          aria-label={sure ? `Confirm delete ${a.name}` : `Delete photo ${a.name}`}
+          className="absolute left-2 top-2 rounded-[7px] border px-[9px] py-[5px] text-[11px] font-semibold"
+          style={{ background: sure ? "#B3261E" : "rgba(16,10,32,.78)", borderColor: "rgba(255,255,255,.3)", color: "#fff" }}
+        >
+          {sure ? "Tap again to delete" : "Delete photo"}
+        </button>
+      )}
       {img.thumbOnly && (
         <span className="mt-1 block text-[10.5px]" style={{ color: "var(--warn)" }}>
           Small preview only: the full-size image is not on this device or in the record yet.
@@ -1310,7 +1332,7 @@ function PhotoRow({
             none
           </span>
         ) : large ? (
-          <LargePhoto a={a} alt={caption || a.name} entityCode={entityCode} visitId={visitId} onInspect={onInspect ?? (() => setOpen(true))} />
+          <LargePhoto a={a} alt={caption || a.name} entityCode={entityCode} visitId={visitId} onInspect={onInspect ?? (() => setOpen(true))} onRemove={onRemove} />
         ) : (
           <button
             type="button"
