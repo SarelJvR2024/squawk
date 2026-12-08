@@ -272,7 +272,6 @@ function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId, whe
           {` (${where.section})`}
           {where.check && <>{" \u00B7 "}<strong>Audit check:</strong> {where.check}</>}
         </span>
-        {thumbOnly && <span style={{ color: "#8A5A00" }}> (preview only: the original is not available on this device)</span>}
         {quality === "low" && <span style={{ color: "#8A5A00" }}> (low-resolution original: {effectiveDpi(px, 85)} ppi at this size)</span>}
       </figcaption>
     </figure>
