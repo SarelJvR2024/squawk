@@ -98,7 +98,7 @@ check("document control: the page records issued revisions, gates Final on the a
 
 check("the report has a contents list whose links all land on a section, and register refs link to the finding's detail row", (() => {
   const ids = [...report.matchAll(/\["(sec-[a-z]+)",/g)].map((m) => m[1]);
-  return /data-testid="report-contents"/.test(report) && ids.length >= 6 && ids.every((i) => report.includes(`id="${i}"`)) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && (report.match(/anchor=\{`f-\$\{f\.id\}`\}/g) ?? []).length === 2;
+  return /data-testid="report-contents"/.test(report) && ids.length >= 6 && ids.every((i) => report.includes(`id="${i}"`)) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && (report.match(/anchor=\{`f-\$\{f\.id\}`\}/g) ?? []).length === 3; /* findings, awaiting-evidence and compliant-notes tables */
 })());
 
 check("a finding never prints its note twice, and a note over the limit is flagged to shorten", (() => {

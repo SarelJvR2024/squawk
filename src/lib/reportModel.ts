@@ -43,13 +43,15 @@ export interface FilenameParts {
   issueDate: string;
   /** From document control. */
   revision: number;
+  /** The full version, with the compliant notes included. */
+  withCompliant?: boolean;
 }
 
 /** TPJV_[Airport]_[Discipline]_Asset-Assurance_[Status]_[IssueDate]_R[Revision].pdf */
 export function controlledFilename(p: FilenameParts): string {
   const rev = String(Math.max(0, Math.floor(p.revision))).padStart(2, "0");
   const date = /^\d{4}-\d{2}-\d{2}$/.test(p.issueDate) ? p.issueDate : "Undated";
-  return `TPJV_${slug(p.airportShort)}_${slug(p.discipline)}_Asset-Assurance_${p.status === "Final" ? "Final" : "Review"}_${date}_R${rev}.pdf`;
+  return `TPJV_${slug(p.airportShort)}_${slug(p.discipline)}_Asset-Assurance_${p.status === "Final" ? "Final" : "Review"}${p.withCompliant ? "_Full" : ""}_${date}_R${rev}.pdf`;
 }
 
 /* ---------------------------------------------------------------- revisions */
@@ -74,7 +76,7 @@ export function approverIsIndependent(approver: string | null | undefined, prepa
  *  returns the revision already on record, filename and content unchanged. */
 export function issueRevision(
   register: readonly IssuedRevision[],
-  next: { status: ReportStatus; issueDate: string; snapshot: string; airportShort: string; discipline: string }
+  next: { status: ReportStatus; issueDate: string; snapshot: string; airportShort: string; discipline: string; withCompliant?: boolean }
 ): { register: IssuedRevision[]; issued: IssuedRevision; reused: boolean } {
   const same = register.find((r) => r.status === next.status && r.snapshot === next.snapshot);
   if (same) return { register: [...register], issued: same, reused: true };
@@ -84,7 +86,7 @@ export function issueRevision(
     status: next.status,
     issueDate: next.issueDate,
     snapshot: next.snapshot,
-    filename: controlledFilename({ airportShort: next.airportShort, discipline: next.discipline, status: next.status, issueDate: next.issueDate, revision }),
+    filename: controlledFilename({ airportShort: next.airportShort, discipline: next.discipline, status: next.status, issueDate: next.issueDate, revision, withCompliant: next.withCompliant }),
   };
   return { register: [...register.map((r) => ({ ...r })), issued], issued, reused: false };
 }

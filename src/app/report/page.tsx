@@ -14,7 +14,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useAdhoc, useVerifications, useEntityCode, useEvidenceItems, useResponses, useStore, useVisitFindings, useVisits } from "@/lib/store";
+import { useAdhoc, useVerifications, useEntityCode, useEvidenceItems, useResponses, useStore, useCompliantFindings, useVisitFindings, useVisits } from "@/lib/store";
 import { withLinkedPhotos } from "@/lib/walkPhotos";
 import { useOutstanding } from "@/lib/carryforward";
 import ReviewRiskReport, { ALL_DISCIPLINES_LABEL, type PreviousFindingRow } from "@/components/ReviewRiskReport";
@@ -34,6 +34,8 @@ function ReportInner() {
   const discipline = wholeAirport ? ALL_DISCIPLINES_LABEL : raw;
   const [busy, setBusy] = useState(false);
   const [annexure, setAnnexure] = useState(true);
+  /* The full version: the same report with every compliant note added. */
+  const [withCompliant, setWithCompliant] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   /* Same hydration gate AppShell gives every other screen — see that
@@ -51,6 +53,8 @@ function ReportInner() {
   const adhocItems = useAdhoc();
   /* A finding's walk-item and check photographs belong in the report (3 Dec 2026). */
   const findings = useMemo(() => withLinkedPhotos(ownFindings, adhocItems, responses, visitId), [ownFindings, adhocItems, responses, visitId]);
+  const compliantRaw = useCompliantFindings();
+  const compliantAll = useMemo(() => withLinkedPhotos(compliantRaw, adhocItems, responses, visitId), [compliantRaw, adhocItems, responses, visitId]);
   const evidenceItems = useEvidenceItems();
   const visits = useVisits(entityCode);
   const visitLabel = visits.find((v) => v.id === visitId)?.label ?? visitId;
@@ -58,6 +62,11 @@ function ReportInner() {
   const scoped = useMemo(
     () => (wholeAirport ? findings : findings.filter((f) => f.discipline === discipline)),
     [findings, discipline, wholeAirport]
+  );
+
+  const compliantScoped = useMemo(
+    () => (wholeAirport ? compliantAll : compliantAll.filter((f) => f.discipline === discipline)),
+    [compliantAll, discipline, wholeAirport]
   );
 
   const outstanding = useOutstanding();
@@ -112,7 +121,13 @@ function ReportInner() {
     [entityCode, discipline, visitLabel, auditor, scoped, previous, mode, issueDay]
   );
   const gate = canExport(issuesFor, mode, { approved, warningsAcknowledged: ack });
-  const snapshot = useMemo(() => JSON.stringify(scoped.filter((f) => !f.internalOnly).map((f) => [f.id, f.title, f.description, f.findingType, f.severity, f.likelihood, f.timeline, f.actionPlan])), [scoped]);
+  const snapshot = useMemo(
+    () => JSON.stringify([
+      ...scoped.filter((f) => !f.internalOnly).map((f) => [f.id, f.title, f.description, f.findingType, f.severity, f.likelihood, f.timeline, f.actionPlan]),
+      ...(withCompliant ? compliantScoped.map((f) => ["compliant", f.id, f.title, f.description]) : []),
+    ]),
+    [scoped, withCompliant, compliantScoped]
+  );
   const airportShort = entityOf(entityCode).name.replace(/ International Airport$| Airport$/i, "");
 
   if (!hydrated) {
@@ -156,6 +171,10 @@ function ReportInner() {
             <input type="checkbox" checked={annexure} onChange={(e) => setAnnexure(e.target.checked)} />
             Include Photographic evidence section
           </label>
+          <label className="flex items-center gap-2 text-[12px]" style={{ color: "#2D1956" }}>
+            <input type="checkbox" checked={withCompliant} onChange={(e) => setWithCompliant(e.target.checked)} data-testid="include-compliant" />
+            Full version: include compliant notes ({compliantScoped.length})
+          </label>
           <button
             type="button"
             onClick={() => setShowPrep((v) => !v)}
@@ -183,7 +202,7 @@ function ReportInner() {
               try {
                 const root = document.querySelector<HTMLElement>(".rr-report-page");
                 if (!root) throw new Error("Report not on screen yet");
-                const res = issueRevision(register, { status: mode, issueDate: issueDay, snapshot, airportShort, discipline });
+                const res = issueRevision(register, { status: mode, issueDate: issueDay, snapshot, airportShort, discipline, withCompliant });
                 setRegister(res.register);
                 saveCtl(res.register, approver);
                 await downloadReportPdf(
@@ -261,6 +280,7 @@ function ReportInner() {
         auditor={auditor}
         previous={previous}
         photoAnnexure={annexure}
+        compliantFindings={withCompliant ? compliantScoped : undefined}
         approval={mode === "Final" && approved ? { approvedBy: approver.trim(), approvedAt: issueDay } : null}
         revisionLabel={`Draft for R${String((latest?.revision ?? 0) + 1).padStart(2, "0")}`}
       />
