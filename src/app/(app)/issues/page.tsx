@@ -390,17 +390,31 @@ function IssuesRiskView({
   entityCode,
   filter,
   onUpdateFinding,
+  onOpenRow,
+  onPanelClosed,
 }: {
   findings: Finding[];
   entityCode: string;
   filter: IssuesFilter;
   onUpdateFinding: (id: string, patch: Partial<Finding>) => void;
+  /** Called when a row is opened, so the list keeps it in place while it is edited. */
+  onOpenRow: (id: string) => void;
+  /** Called when the panel is closed, so the list can settle back to the filters. */
+  onPanelClosed: () => void;
 }) {
   const router = useRouter();
   const responses = useResponses();
   const removeFinding = useStore((s) => s.removeFinding);
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = findings.find((f) => f.id === activeId) ?? null;
+  const closePanel = () => {
+    setActiveId(null);
+    onPanelClosed();
+  };
+  const openRow = (id: string | null) => {
+    if (id) onOpenRow(id);
+    setActiveId(id);
+  };
   const isWide = useIsWide();
 
   const EMPTY_MESSAGE: Record<Exclude<IssuesFilter, "carried">, string> = {
@@ -418,7 +432,7 @@ function IssuesRiskView({
         finding: active,
         entityCode,
         onChange: (patch: Partial<Finding>) => onUpdateFinding(active.id, patch),
-        onClose: () => setActiveId(null),
+        onClose: closePanel,
         onOpenCheck: (checkId: string) => router.push(`/capture?check=${checkId}`),
         onDelete: () => {
           removeFinding(active.id);
@@ -445,7 +459,7 @@ function IssuesRiskView({
         entityCode={entityCode}
         responses={responses}
         activeId={active?.id ?? null}
-        onActivate={setActiveId}
+        onActivate={openRow}
         onChange={onUpdateFinding}
         onDeleteMany={(ids) => {
           for (const id of ids) removeFinding(id);
@@ -466,7 +480,7 @@ function IssuesRiskView({
       {/* PHONE — the same panel, in a Sheet instead of a fixed column, so
           editing a finding is reachable at all below `md`. */}
       {!isWide && (
-        <Sheet open={!!active} onClose={() => setActiveId(null)} title={active?.title || "Issue"} wide>
+        <Sheet open={!!active} onClose={closePanel} title={active?.title || "Issue"} wide>
           {panelProps && <ReviewRiskPanel key={active!.id} {...panelProps} />}
         </Sheet>
       )}
@@ -652,12 +666,44 @@ function IssuesPageInner() {
      (C, NC, N/A, NV), matched on the check the row is linked to. Several can
      be on at once; a row with no check behind it has no compliance, so it
      drops out while any option is on. */
-  const riskViewFindings: Finding[] =
+  const tb = useToolbarFilters();
+  const filteredFindings: Finding[] =
     complianceFilters.length === 0
       ? unionFindings
       : unionFindings.filter((f) => {
           return complianceFilters.includes(rowCompliance(f));
         });
+  /* A ROW YOU ARE EDITING STAYS WHERE IT IS (Sarel, 8 Dec 2026: "dont close the
+     right hand panel or rows directly when updating compliance buttons, it is
+     confusing"). Changing a compliance moves the finding out of the list the
+     filters were showing (To review has no Compliant rows; a compliance chip
+     shows only its own), so the row vanished and the panel closed under the
+     cursor. Rows the reviewer has opened or edited are pinned in their place
+     until the filters change or the panel is closed; then the list is honest
+     again. */
+  const [pins, setPins] = useState<Record<string, number>>({});
+  const allStoreFindings = useStore((s) => s.findings);
+  const filterKey = `${issuesFilters.join(",")}|${complianceFilters.join(",")}|${JSON.stringify(tb)}`;
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current === filterKey) return;
+    lastFilterKey.current = filterKey;
+    setPins({});
+  }, [filterKey]);
+  const pinRow = (id: string) =>
+    setPins((p) => (id in p ? p : { ...p, [id]: Math.max(0, filteredFindings.findIndex((f) => f.id === id)) }));
+  const riskViewFindings: Finding[] = (() => {
+    const ids = Object.keys(pins);
+    if (ids.length === 0) return filteredFindings;
+    const present = new Set(filteredFindings.map((f) => f.id));
+    const out = [...filteredFindings];
+    for (const id of ids.sort((a, b) => pins[a] - pins[b])) {
+      if (present.has(id)) continue;
+      const f = allStoreFindings.find((x) => x.id === id);
+      if (f && !f.deletedAt) out.splice(Math.min(pins[id], out.length), 0, f);
+    }
+    return out;
+  })();
   /* CODE REVIEW ON THIS BRANCH — every other chip's count is exactly what
      tapping it shows by default; "Carried" used to read `outstanding.length`
      (every carried-forward item, including ones rated Acceptable — "context
@@ -678,7 +724,6 @@ function IssuesPageInner() {
        - a compliance chip counts under the status chips on, so with no
          compliance chip on they ADD UP to the "N findings" under the filters.
      "Carried" and "Deleted" are their own lists and stay as they were. */
-  const tb = useToolbarFilters();
   const passesCompliance = (f: Finding) => complianceFilters.length === 0 || complianceFilters.includes(rowCompliance(f));
   const complianceCounts: Record<RowCompliance, number> = { compliant: 0, "non-compliant": 0, observation: 0, evidence: 0, na: 0, notset: 0 };
   let complianceTotal = 0;
@@ -1103,7 +1148,12 @@ function IssuesPageInner() {
           findings={riskViewFindings}
           entityCode={entityCode}
           filter={issuesFilter}
-          onUpdateFinding={(id, patch) => updateFinding(id, patch)}
+          onUpdateFinding={(id, patch) => {
+            pinRow(id);
+            updateFinding(id, patch);
+          }}
+          onOpenRow={pinRow}
+          onPanelClosed={() => setPins({})}
         />
       ) : (
       <div className="app-scroll min-h-0 flex-1 overflow-y-auto">

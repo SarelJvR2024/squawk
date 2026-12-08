@@ -463,5 +463,14 @@ check(
     return i > 0 && /f\.checkId \? portalIdFor\(entityCode, f\.checkId\) : ""/.test(fn) && !/\n    f\.checkId \?\? "",/.test(fn) && /localiseRefsFor\(t \?\? "", entityCode\)/.test(fn) && /local\(f\.title\)/.test(fn) && /header: "Check requirement"/.test(fn) && /header: "Audit question"/.test(fn) && /header: "Evidence expected"/.test(fn) && /header: "ACSA reference"/.test(fn) && /ISSUES_FILTER_LABEL\[issuesFilter\], entityCode\)/.test(pg);
   })()
 );
+check(
+  "triage: the compliance editor works on every audit-check row (also unanswered), edited rows stay in place with the panel open until it is closed or the filters change, and the table keeps a fixed order",
+  (() => {
+    const pg = src("app", "(app)", "issues", "page.tsx"); const pn = src("components", "ReviewRiskPanel.tsx"); const tb = src("components", "ReviewRiskTable.tsx");
+    return /const editResponse =/.test(pn) && /\?\? getResponse\(finding\.checkId\)/.test(pn) && /\{finding\.checkId && editResponse && \(\s*<div data-testid="compliance-editor"/.test(pn) && /: "Not set"\}/.test(pn) &&
+      /const \[pins, setPins\] = useState<Record<string, number>>/.test(pg) && /onOpenRow=\{pinRow\}/.test(pg) && /onPanelClosed=\{\(\) => setPins\(\{\}\)\}/.test(pg) && /setPins\(\{\}\);\s*\}, \[filterKey\]\)/.test(pg) &&
+      /a\.checkId \?\? "~"\)\.localeCompare\(b\.checkId \?\? "~", undefined, \{ numeric: true \}\) \|\| a\.id\.localeCompare\(b\.id\)/.test(tb);
+  })()
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
