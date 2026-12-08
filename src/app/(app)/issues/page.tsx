@@ -32,7 +32,7 @@ import ItemStream from "@/components/ItemStream";
 import PossibleEvents from "@/components/PossibleEvents";
 import GroupRow from "@/components/ui/GroupRow";
 import { PROGRAMME_VISITS } from "@/lib/programme";
-import { portalIdFor } from "@/lib/sites";
+import { localiseRefsFor, portalIdFor } from "@/lib/sites";
 import { movement } from "@/lib/risk";
 import { worstRating } from "@/lib/crosswalk";
 import { Btn, Dot, Empty, Panel, Pill } from "@/components/ui/primitives";
@@ -48,7 +48,7 @@ import {
   IconX,
 } from "@/components/ui/icons";
 import { AttachmentStrip, FileButton, PhotoButton, VoiceNoteButton } from "@/components/Capture";
-import type { Finding, VerificationOutcome } from "@/lib/types";
+import type { Check, Finding, VerificationOutcome } from "@/lib/types";
 import { planCombine, planPullIn, rowCompliance, ROW_COMPLIANCE_LABEL, type RowCompliance } from "@/lib/triageCombine";
 import type { CombineUndo } from "@/lib/store";
 import { TranscribeAllVoiceNotes } from "@/components/CheckVoiceNotes";
@@ -328,7 +328,18 @@ function DeletedList({ findings }: { findings: Finding[] }) {
  *  chosen status pill, one row each, with the finding heading and its detailed
  *  note in separate wrapped columns. Cells are written as text or numbers by the
  *  workbook writer, never as formulas, so nothing a note says can run. */
-function exportFindingsXlsx(list: Finding[], airport: string, label: string) {
+function exportFindingsXlsx(list: Finding[], airport: string, label: string, entityCode: string) {
+  /* THIS AIRPORT'S OWN CHECK NUMBERS, AND THE CHECK ITSELF (Sarel, 8 Dec 2026:
+     "references to KSIA checks for CDSIA, this should never happen ... add the
+     audit check details, not just the reference"). The register is numbered
+     KSIA- internally, so the raw id must never be printed: portalIdFor gives the
+     airport's own number, and localiseRefsFor does the same for any id typed into
+     a title or note. The check's requirement, question, evidence and ACSA
+     reference go beside the number. */
+  const checkById = new Map(checksOf(entityCode).map((c) => [c.id, c]));
+  const local = (t: string | null | undefined) => localiseRefsFor(t ?? "", entityCode);
+  const acsaOf = (c: Check | undefined) =>
+    (c?.acsaDocs ?? []).filter((d) => d.doc).map((d) => [d.doc, d.clause].filter(Boolean).join(" ")).join("; ");
   const columns = [
     { header: "Ref", width: 12 },
     { header: "Discipline", width: 22 },
@@ -337,6 +348,10 @@ function exportFindingsXlsx(list: Finding[], airport: string, label: string) {
     { header: "Finding", width: 44, wrap: true },
     { header: "Detailed note", width: 60, wrap: true },
     { header: "Audit check", width: 14 },
+    { header: "Check requirement", width: 50, wrap: true },
+    { header: "Audit question", width: 40, wrap: true },
+    { header: "Evidence expected", width: 36, wrap: true },
+    { header: "ACSA reference", width: 24, wrap: true },
     { header: "Severity", width: 10 },
     { header: "Likelihood", width: 11 },
     { header: "Priority", width: 14 },
@@ -351,9 +366,13 @@ function exportFindingsXlsx(list: Finding[], airport: string, label: string) {
     f.discipline,
     f.system || "General",
     FINDING_TYPE_LABEL[findingTypeFor(f)],
-    f.title,
-    f.description && f.description.trim() !== (f.title ?? "").trim() ? f.description : "",
-    f.checkId ?? "",
+    local(f.title),
+    f.description && f.description.trim() !== (f.title ?? "").trim() ? local(f.description) : "",
+    f.checkId ? portalIdFor(entityCode, f.checkId) : "",
+    local(checkById.get(f.checkId ?? "")?.requirement),
+    local(checkById.get(f.checkId ?? "")?.question),
+    local(checkById.get(f.checkId ?? "")?.evidenceExpected),
+    acsaOf(checkById.get(f.checkId ?? "")),
     f.severity ?? "",
     f.likelihood ?? "",
     priorityFor(f)?.label ?? "Not rated",
@@ -361,7 +380,7 @@ function exportFindingsXlsx(list: Finding[], airport: string, label: string) {
     [f.timeline === "Immediate" ? "Immediate" : "", f.safetyTag ? "Immediate safety concern" : "", f.critical ? "Immediate critical item" : "", f.internalOnly ? "Internal" : ""].filter(Boolean).join("; "),
     (f.rootCauseCategories ?? []).join("; "),
     (f.impactAreas ?? []).join("; "),
-    f.actionPlan ?? "",
+    local(f.actionPlan),
   ]);
   downloadWorkbook([{ name: "Issues", columns, rows }], `${airport}-issues-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.xlsx`);
 }
@@ -1048,7 +1067,7 @@ function IssuesPageInner() {
             </Btn>
             <Btn
               className="min-h-[32px] whitespace-nowrap px-3 py-1 text-[11.5px]"
-              onClick={() => exportFindingsXlsx(riskViewFindings.filter((f) => f.findingType !== "compliant"), entity.short, ISSUES_FILTER_LABEL[issuesFilter])}
+              onClick={() => exportFindingsXlsx(riskViewFindings.filter((f) => f.findingType !== "compliant"), entity.short, ISSUES_FILTER_LABEL[issuesFilter], entityCode)}
               disabled={riskViewFindings.length === 0 || issuesFilter === "carried" || issuesFilter === "deleted" || issuesFilters.includes("compliant")}
               title="Download the findings under the selected status as an Excel workbook (.xlsx)"
             >
