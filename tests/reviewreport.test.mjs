@@ -446,5 +446,14 @@ check(
   "the report never prints the '(preview only: the original is not available on this device)' note under a photograph",
   !/preview only: the original is not available/.test(report)
 );
+check(
+  "the full version: a page toggle passes the compliant notes in, the report lists them in their own section (never counted as findings, photos in the annexure), and the filename says Full",
+  (() => {
+    const pg = src("app", "report", "page.tsx"); const model = src("lib", "reportModel.ts");
+    return /useCompliantFindings\(\)/.test(pg) && /data-testid="include-compliant"/.test(pg) && /compliantFindings=\{withCompliant \? compliantScoped : undefined\}/.test(pg) && /withCompliant \}\)/.test(pg) &&
+      /compliantFindings\?: Finding\[\]/.test(report) && /id="sec-compliant"/.test(report) && /data-testid="report-compliant-notes"/.test(report) && /\[\.\.\.ncList, \.\.\.obsList, \.\.\.compliantList\]/.test(report) && /findingTypeFor\(f\) !== "compliant"\);/.test(report) &&
+      /const findings = useMemo\(\(\) => allFindings\.filter\(\(f\) => !f\.internalOnly\)/.test(report) && /\$\{p\.withCompliant \? "_Full" : ""\}/.test(model);
+  })()
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);

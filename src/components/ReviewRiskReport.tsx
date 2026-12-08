@@ -493,6 +493,7 @@ export default function ReviewRiskReport({
   photoAnnexure = false,
   approval = null,
   revisionLabel,
+  compliantFindings,
 }: {
   findings: Finding[];
   discipline: string;
@@ -514,6 +515,12 @@ export default function ReviewRiskReport({
   /** Set only when a named, independent approver has approved a Final issue. */
   approval?: { approvedBy: string; approvedAt: string } | null;
   revisionLabel?: string;
+  /** THE FULL VERSION (Sarel, 8 Dec 2026: "another version of the report which
+   *  includes all compliant notes as well"). When given, the compliant notes are
+   *  listed in their own section after the observations, with their photographs.
+   *  They are never counted among the findings, so every headline number stays
+   *  the same in both versions. Omitted = the normal report. */
+  compliantFindings?: Finding[];
 }) {
   const airport = entityOf(entityCode);
   const visitId = useStore((st) => st.visit);
@@ -598,7 +605,12 @@ export default function ReviewRiskReport({
   /* Something still waiting for evidence is reported as that, never as a
      non-compliance (Sarel, 5 Dec 2026): its own section, after the real ones. */
   const evList = sorted.filter((f) => findingTypeFor(f) === "needs-evidence");
-  const obsList = sorted.filter((f) => findingTypeFor(f) !== "non-compliance" && findingTypeFor(f) !== "needs-evidence");
+  const obsList = sorted.filter((f) => findingTypeFor(f) !== "non-compliance" && findingTypeFor(f) !== "needs-evidence" && findingTypeFor(f) !== "compliant");
+  const compliantList = useMemo(
+    () => [...(compliantFindings ?? [])].sort((a, b) => (a.system || "").localeCompare(b.system || "") || a.id.localeCompare(b.id)),
+    [compliantFindings]
+  );
+  const withCompliant = compliantFindings !== undefined;
 
   /* The linked audit check's own wording, so a finding whose text is only that
      question can be caught (see reportText.ts). */
@@ -618,24 +630,24 @@ export default function ReviewRiskReport({
   const figureNo = useMemo(() => {
     const m = new Map<string, number>();
     let n = 0;
-    for (const f of [...ncList, ...obsList])
+    for (const f of [...ncList, ...obsList, ...compliantList])
       for (const a of f.attachments) if (a.kind === "photo" && (a.thumbDataUrl || a.dataUrl)) m.set(a.id, ++n);
     return m;
-  }, [ncList, obsList]);
+  }, [ncList, obsList, compliantList]);
 
   /* The annexure: every photograph, in figure order, with the one-line summary
      of the finding it belongs to. */
   const annexureItems = useMemo(
     () =>
-      [...ncList, ...obsList].flatMap((f) => {
+      [...ncList, ...obsList, ...compliantList].flatMap((f) => {
         /* A figure shows the asset: caption it with what was SEEN when the finding records a sighting. */
         const parts = findingParts(f, responses, requirementOf);
         const brief = sightingSentence(`${parts.lead} ${parts.note}`) ?? reportFindingText(f, requirementOf(f.checkId)).text;
         return f.attachments
           .filter((a) => a.kind === "photo" && (a.thumbDataUrl || a.dataUrl))
-          .map((a) => ({ a, f, brief, where: { ref: findingRef(f), anchor: `f-${f.id}`, section: f.findingType === "observation" ? "Observations" : "Non-compliances", check: checkRefOf(f.checkId) ?? "" } }));
+          .map((a) => ({ a, f, brief, where: { ref: findingRef(f), anchor: `f-${f.id}`, section: f.findingType === "compliant" ? "Compliant notes" : f.findingType === "observation" ? "Observations" : "Non-compliances", check: checkRefOf(f.checkId) ?? "" } }));
       }),
-    [ncList, obsList, requirementOf, responses]
+    [ncList, obsList, compliantList, requirementOf, responses]
   );
 
   /* BEFORE YOU PUBLISH — findings whose wording needs the auditor: too short to
@@ -728,6 +740,47 @@ export default function ReviewRiskReport({
       </table>
     );
   };
+
+  /* Compliant notes: the check, what was seen or recorded, and the photographs.
+     No root cause, urgency or action plan: nothing is wrong. */
+  const compliantTable = (list: Finding[]) => (
+    <table className="rr-table" data-testid="report-compliant-notes">
+      <thead>
+        <tr>
+          <th style={{ width: "11%" }}>Ref</th>
+          <th style={{ width: "14%" }}>Asset system</th>
+          <th style={{ width: "57%" }}>Audit check and note</th>
+          <th style={{ width: 130 }}>Photo</th>
+        </tr>
+      </thead>
+      {list.map((f) => {
+        const { lead, note } = findingParts(f, responses, requirementOf);
+        const req = f.checkId ? requirementOf(f.checkId)?.trim() : undefined;
+        const ref = checkRefOf(f.checkId);
+        const photos = f.attachments.filter((a) => a.kind === "photo" && (a.thumbDataUrl || a.dataUrl));
+        return (
+          <tbody key={f.id} className="rr-unit">
+            <tr>
+              <RefCell value={findingRef(f)} anchor={`f-${f.id}`} />
+              <td style={{ fontWeight: 700 }}>{f.system || "General"}</td>
+              <td>
+                {req && (
+                  <div style={{ fontSize: 9, lineHeight: 1.35, color: INK_SOFT, marginBottom: 4 }}>
+                    <span style={{ fontWeight: 700, letterSpacing: "0.04em" }}>AUDIT CHECK{ref ? ` ${ref}` : ""} &mdash; REQUIREMENT:</span> {req}
+                  </div>
+                )}
+                {lead}
+                {note && <div style={{ marginTop: 4, color: INK_SOFT }}>{note}</div>}
+              </td>
+              <td>
+                <PhotoCell photos={photos} figureNo={figureNo} entityCode={entityCode} visitId={visitId} annexure={photoAnnexure} />
+              </td>
+            </tr>
+          </tbody>
+        );
+      })}
+    </table>
+  );
 
   /* Rows that still need evidence: what was reported, and what would verify it.
      No root cause, urgency or "defect" wording: nothing has been found wrong. */
@@ -938,6 +991,11 @@ export default function ReviewRiskReport({
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "16px 36px 0" }}>
           <NoneChip label="Immediate safety concerns" count={safetyList.length} />
           <NoneChip label="Critical items" count={criticalList.length} />
+          {withCompliant && (
+            <span style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: "#E3F3EA", color: "#1B7F4B", border: "1px solid #B9DEC7" }}>
+              Full version: {compliantList.length} compliant note{compliantList.length === 1 ? "" : "s"} included
+            </span>
+          )}
         </div>
         {/* PAGE ONE STATS (Sarel, 7 Dec 2026: "add the rest of the stats and
             summaries to the first page"): timeline, root cause and impact side by
@@ -1088,6 +1146,7 @@ export default function ReviewRiskReport({
               ["sec-nc", `Non-compliances (${ncList.length})`],
               evList.length > 0 ? ["sec-ev", `Requires evidence to verify (${evList.length})`] : null,
               ["sec-obs", `Observations (${obsList.length})`],
+              withCompliant ? ["sec-compliant", `Compliant notes (${compliantList.length})`] : null,
               previous.length > 0 ? ["sec-prev", `Previous open findings (${previous.length})`] : null,
               photoAnnexure && annexureItems.length > 0 ? ["sec-annexure", `Photographic annexure (${annexureItems.length})`] : null,
             ]
@@ -1200,6 +1259,20 @@ export default function ReviewRiskReport({
             findingsTable(obsList)
           )}
         </div>
+
+        {withCompliant && (
+          <div style={{ padding: "24px 36px 0" }}>
+            <SectionHeading id="sec-compliant">Compliant notes &middot; {compliantList.length} in {discipline}</SectionHeading>
+            <p style={{ fontSize: 10.5, color: INK_SOFT, margin: "0 0 8px" }}>
+              Audit checks recorded as compliant or discussed with nothing wrong. They are not findings and are not counted in the figures on page one.
+            </p>
+            {compliantList.length === 0 ? (
+              <p style={{ fontSize: 12, color: INK_SOFT }}>No compliant notes were recorded against this discipline this visit.</p>
+            ) : (
+              compliantTable(compliantList)
+            )}
+          </div>
+        )}
 
         {/* The separate "Action & improvement plan" section was removed from the report
             (Sarel, 1 Dec 2026). The plan is still captured per finding and is still
