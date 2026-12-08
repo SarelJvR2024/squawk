@@ -455,5 +455,13 @@ check(
       /const findings = useMemo\(\(\) => allFindings\.filter\(\(f\) => !f\.internalOnly\)/.test(report) && /\$\{p\.withCompliant \? "_Full" : ""\}/.test(model);
   })()
 );
+check(
+  "Export list prints this airport's own check number (never the KSIA- register id), localises ids in notes, and carries the check's requirement, question, evidence and ACSA reference",
+  (() => {
+    const pg = src("app", "(app)", "issues", "page.tsx");
+    const i = pg.indexOf("function exportFindingsXlsx"); const fn = pg.slice(i, pg.indexOf("function IssuesRiskView", i));
+    return i > 0 && /f\.checkId \? portalIdFor\(entityCode, f\.checkId\) : ""/.test(fn) && !/\n    f\.checkId \?\? "",/.test(fn) && /localiseRefsFor\(t \?\? "", entityCode\)/.test(fn) && /local\(f\.title\)/.test(fn) && /header: "Check requirement"/.test(fn) && /header: "Audit question"/.test(fn) && /header: "Evidence expected"/.test(fn) && /header: "ACSA reference"/.test(fn) && /ISSUES_FILTER_LABEL\[issuesFilter\], entityCode\)/.test(pg);
+  })()
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
