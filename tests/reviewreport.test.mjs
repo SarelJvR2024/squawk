@@ -442,5 +442,9 @@ check(
   "the large photo in the triage drawer carries its own labelled Delete photo button (two taps), not only the small X below it",
   (() => { const c = src("components", "Capture.tsx"); return /data-testid="photo-delete"/.test(c) && /Tap again to delete/.test(c) && /onInspect=\{onInspect \?\? \(\(\) => setOpen\(true\)\)\} onRemove=\{onRemove\}/.test(c); })()
 );
+check(
+  "the report never prints the '(preview only: the original is not available on this device)' note under a photograph",
+  !/preview only: the original is not available/.test(report)
+);
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
 process.exit(failures === 0 ? 0 : 1);
