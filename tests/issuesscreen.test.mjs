@@ -112,7 +112,7 @@ check(
 );
 check("the phone branch is a Sheet wrapping the SAME ReviewRiskPanel, not a second editor — this is the one thing /review never had (its own column was hidden md:flex)", () => {
   const body = issues.slice(issues.indexOf("function IssuesRiskView"), issues.indexOf("export default function IssuesPage"));
-  if (!/<Sheet open=\{!!active\} onClose=\{\(\) => setActiveId\(null\)\} title=\{active\?\.title \|\| "Issue"\} wide>/.test(body))
+  if (!/<Sheet open=\{!!active\} onClose=\{closePanel\} title=\{active\?\.title \|\| "Issue"\} wide>/.test(body))
     throw new Error("Sheet not wired to the same active finding");
 });
 check("both shells pass the SAME panelProps object — one onChange/onClose/onOpenCheck/onDelete division of labour, not two", () => {

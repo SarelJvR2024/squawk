@@ -72,7 +72,7 @@ check(
 );
 check(
   "the page wires that close handler to clear activeId, not some other state",
-  /onClose: \(\) => setActiveId\(null\),/.test(reviewPage)
+  /onClose: closePanel,/.test(reviewPage) && /const closePanel = \(\) => \{\s*setActiveId\(null\);/.test(reviewPage)
 );
 
 /* ---- 4 · independent scroll, sticky header, no clipping ---------------- */

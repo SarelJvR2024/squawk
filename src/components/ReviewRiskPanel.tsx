@@ -281,19 +281,25 @@ export default function ReviewRiskPanel({
      before. */
   const linkedResponse =
     finding.checkId && finding.originVisit === visitId ? responses[finding.checkId] : undefined;
+  /* The compliance editor works for EVERY audit-check row of this visit, also
+     one nobody has answered yet (a "Pull in notes" row has no response record
+     until the first tap), so it reads the response or an empty one. */
+  const getResponse = useStore((s) => s.response);
+  const editResponse =
+    finding.checkId && finding.originVisit === visitId ? (responses[finding.checkId] ?? getResponse(finding.checkId)) : undefined;
   const linkedEvidenceAxis = useMemo(() => {
-    if (!linkedResponse || !finding.checkId) return null;
+    if (!editResponse || !finding.checkId) return null;
     const forThisCheck = evidenceItems.filter((e) => e.checkIds.includes(finding.checkId!));
-    return evidenceAxisFor(linkedResponse.evidenceVerdict, forThisCheck);
-  }, [linkedResponse, evidenceItems, finding.checkId]);
+    return evidenceAxisFor(editResponse.evidenceVerdict, forThisCheck);
+  }, [editResponse, evidenceItems, finding.checkId]);
   /* ONE INSPECTION RATING. The walkabout (fieldCompliance) and the reviewer's
      site inspection (siteInspection) are the same judgement recorded on two
      screens, so the panel shows one row (Sarel, 7 Dec 2026: "they both refer
      to the same compliance rating"). The reviewer's value wins when both are
      set; editing writes both so the two screens never disagree. */
-  const linkedInspection = linkedResponse ? (linkedResponse.siteInspection ?? linkedResponse.fieldCompliance ?? null) : null;
-  const linkedCombined = linkedResponse
-    ? overallCompliance(linkedResponse.compliance, linkedInspection, linkedEvidenceAxis, null)
+  const linkedInspection = editResponse ? (editResponse.siteInspection ?? editResponse.fieldCompliance ?? null) : null;
+  const linkedCombined = editResponse
+    ? overallCompliance(editResponse.compliance, linkedInspection, linkedEvidenceAxis, null)
     : null;
   /* OVERRIDE THE COMPLIANCE HERE (Sarel, 7 Dec 2026: "i need to be able to
      override the compliance in the triage page ... show the compliances for
@@ -308,16 +314,16 @@ export default function ReviewRiskPanel({
   const setCheckField = useStore((s) => s.setFieldCompliance);
   const patchResponse = useStore((s) => s.patch);
   function editAxis(axis: ComplianceAxis, v: Compliance | null) {
-    if (!finding.checkId || !linkedResponse) return;
+    if (!finding.checkId || !editResponse) return;
     if (axis === "compliance") setCheckCompliance(finding.checkId, v);
     else if (axis === "inspection") {
       setCheckField(finding.checkId, v);
       patchResponse(finding.checkId, { siteInspection: v });
     } else patchResponse(finding.checkId, { evidenceVerdict: v });
     const next = {
-      compliance: axis === "compliance" ? v : linkedResponse.compliance,
+      compliance: axis === "compliance" ? v : editResponse.compliance,
       inspection: axis === "inspection" ? v : linkedInspection,
-      evidence: axis === "evidence" ? v : linkedResponse.evidenceVerdict,
+      evidence: axis === "evidence" ? v : editResponse.evidenceVerdict,
     };
     const forCheck = evidenceItems.filter((e) => e.checkIds.includes(finding.checkId!));
     const overall = overallCompliance(next.compliance, next.inspection, evidenceAxisFor(next.evidence, forCheck), null);
@@ -493,19 +499,19 @@ export default function ReviewRiskPanel({
       {/* COMPLIANCE, AT THE TOP (Sarel, 7 Dec 2026: "move these to the top of the
           right hand panel and make more user friendly"). Three ratings, one tap
           each, and the overall they add up to. */}
-      {finding.checkId && linkedResponse && (
+      {finding.checkId && editResponse && (
         <div data-testid="compliance-editor" className="mb-3.5 rounded-[11px] border p-2.5" style={{ borderColor: "var(--line-2)", background: "var(--panel)" }}>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-[6px]">
             <span className="font-display text-[12px] font-semibold">Compliance</span>
             <ComplianceChip label="Overall" value={linkedCombined} />
           </div>
           <div className="flex flex-col gap-[8px]">
-            <ComplianceEditRow label="Audit check" hint="Desk assessment" value={linkedResponse.compliance} onPick={(v) => editAxis("compliance", v)} allowNA />
+            <ComplianceEditRow label="Audit check" hint="Desk assessment" value={editResponse.compliance} onPick={(v) => editAxis("compliance", v)} allowNA />
             <ComplianceEditRow label="Inspection" hint="Site walk and review" value={linkedInspection} onPick={(v) => editAxis("inspection", v)} allowNA />
             <ComplianceEditRow
               label="Evidence"
               hint="Records supplied"
-              value={linkedResponse.evidenceVerdict}
+              value={editResponse.evidenceVerdict}
               shown={linkedEvidenceAxis}
               onPick={(v) => editAxis("evidence", v)}
             />
@@ -1381,7 +1387,7 @@ function ComplianceEditRow({
 function ComplianceChip({ label, value }: { label: string; value: Compliance | null }) {
   return (
     <Pill tone={value ? COMPLIANCE_TONE[value] : "neutral"}>
-      {label}: {value ? COMPLIANCE_LABEL[value] : "Not verified"}
+      {label}: {value ? COMPLIANCE_LABEL[value] : "Not set"}
     </Pill>
   );
 }

@@ -221,7 +221,13 @@ export default function ReviewRiskTable({
     return [...filtered].sort((a, b) => {
       const byDiscipline = (a.discipline || "").localeCompare(b.discipline || "");
       if (byDiscipline !== 0) return byDiscipline;
-      return (a.system || GENERAL_SYSTEM_SORT_KEY).localeCompare(b.system || GENERAL_SYSTEM_SORT_KEY);
+      const bySystem = (a.system || GENERAL_SYSTEM_SORT_KEY).localeCompare(b.system || GENERAL_SYSTEM_SORT_KEY);
+      if (bySystem !== 0) return bySystem;
+      /* A FIXED ORDER WITHIN A SYSTEM (Sarel, 8 Dec 2026: rows jumping while he
+         set compliance). Ties used to keep the order the store held them in, and
+         changing a verdict raises or re-types a finding, which moved the row. Audit
+         check number, then id, never changes when a row is edited. */
+      return (a.checkId ?? "~").localeCompare(b.checkId ?? "~", undefined, { numeric: true }) || a.id.localeCompare(b.id);
     });
   }, [findings, fx]);
 
