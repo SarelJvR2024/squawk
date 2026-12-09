@@ -923,6 +923,9 @@ export default function ReviewRiskReport({
         .rr-table tbody:nth-of-type(even) td, .rr-table tbody tr:nth-child(even) td { background: #FAF9FC; }
         /* Action plan: captured in a large box, printed small so the plan does not dominate the row. */
         .rr-table td.rr-plan { font-size: 9px; line-height: 1.3; }
+        .rr-table.rr-compact { font-size: 9.5px; }
+        .rr-table.rr-compact th { padding: 3px 6px; font-size: 9px; line-height: 1.2; }
+        .rr-table.rr-compact td { padding: 1px 6px; line-height: 1.2; vertical-align: middle; }
         .rr-table.rr-amber th { background: ${TIMELINE_COLOR.Immediate}; }
         .rr-table.rr-amber tr:nth-child(even) td { background: ${AMBER_SOFT}; }
       `}</style>
@@ -951,7 +954,7 @@ export default function ReviewRiskReport({
       <div className="rr-report-page" style={{ padding: "0 0 24px" }}>
         {/* HEADER BAND — same shape as ACSA's own report cover: eyebrow,
             discipline + airport, then the audit-identity line. */}
-        <div style={{ background: PURPLE, color: "#FFFFFF", padding: "28px 36px" }}>
+        <div style={{ background: PURPLE, color: "#FFFFFF", padding: "20px 36px" }}>
           <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", opacity: 0.85 }}>
             Asset Assurance Audit Report
           </div>
@@ -972,7 +975,7 @@ export default function ReviewRiskReport({
             the "how to read the counts" explainer are gone; each card says what
             it counts. A finding counts once in "Immediate action required"
             however many of its tags apply. */}
-        <div style={{ display: "flex", gap: 12, padding: "20px 36px 0" }}>
+        <div style={{ display: "flex", gap: 12, padding: "14px 36px 0" }}>
           {(
             [
               {
@@ -1032,7 +1035,7 @@ export default function ReviewRiskReport({
 
         {/* A category with nothing in it is a quiet chip; a category with items
             gets its table. */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "16px 36px 0" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "10px 36px 0" }}>
           <NoneChip label="Immediate safety concerns" count={safetyList.length} />
           <NoneChip label="Critical items" count={criticalList.length} />
           {withCompliant && (
@@ -1045,10 +1048,49 @@ export default function ReviewRiskReport({
             summaries to the first page"): timeline, root cause and impact side by
             side, counted with the SAME countByMultiSelect every other roll-up uses
             ("one finding with 2 categories counts once in each"). */}
-        <div style={{ display: "flex", gap: 20, padding: "20px 36px 0", alignItems: "flex-start" }}>
-        <div style={{ flex: 1 }}>
+        <div style={{ display: "flex", gap: 20, padding: "12px 36px 0", alignItems: "flex-start" }}>
+        {/* BREAKDOWN PER ASSET SYSTEM (Sarel, 9 Dec 2026): left; timeline, root cause and impact stacked on the right so page one still holds the copyright notice. */}
+        <div data-testid="report-system-breakdown" style={{ flex: 4, minWidth: 0 }}>
+          <SectionHeading>Breakdown by asset system &middot; {discipline}</SectionHeading>
+          <table className="rr-table rr-compact">
+            <colgroup><col style={{ width: "40%" }} />{[0, 1, 2, 3, 4].map((i) => <col key={i} style={{ width: "12%" }} />)}</colgroup>
+            <thead>
+              <tr>
+                <th>Asset system</th>
+                <th style={{ textAlign: "right" }}>Compliant</th>
+                <th style={{ textAlign: "right" }}>Non-compl.</th>
+                <th style={{ textAlign: "right" }}>Obs.</th>
+                <th style={{ textAlign: "right" }}>Awaiting</th>
+                <th style={{ textAlign: "right" }}>Findings</th>
+              </tr>
+            </thead>
+            <tbody>
+              {systemRows.map((r) => (
+                <tr key={r.system}>
+                  <td style={{ fontWeight: 600 }}>{r.system}</td>
+                  <td style={{ textAlign: "right" }}>{r.compliant}</td>
+                  <td style={{ textAlign: "right" }}>{r.nc}</td>
+                  <td style={{ textAlign: "right" }}>{r.obs}</td>
+                  <td style={{ textAlign: "right" }}>{r.ev}</td>
+                  <td style={{ textAlign: "right", fontWeight: 700 }}>{r.nc + r.obs + r.ev}</td>
+                </tr>
+              ))}
+              <tr style={{ fontWeight: 700 }}>
+                <td>Total</td>
+                <td style={{ textAlign: "right" }}>{systemRows.reduce((n, r) => n + r.compliant, 0)}</td>
+                <td style={{ textAlign: "right" }}>{nonCompliances}</td>
+                <td style={{ textAlign: "right" }}>{observations}</td>
+                <td style={{ textAlign: "right" }}>{awaitingEvidence}</td>
+                <td style={{ textAlign: "right" }}>{findings.length}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ flex: 2, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div>
           <SectionHeading>Findings by timeline</SectionHeading>
-          <table className="rr-table">
+          <table className="rr-table rr-compact">
             <thead>
               <tr>
                 <th>Timeline</th>
@@ -1081,7 +1123,7 @@ export default function ReviewRiskReport({
             SAME countByMultiSelect every other roll-up in this app uses
             ("one finding with 2 categories counts once in each"). */}
         {categorised === 0 ? (
-          <div style={{ flex: 2 }}>
+          <div>
             <div
               className="rr-card"
               style={{ display: "inline-block", padding: "6px 14px", borderRadius: 999, background: PURPLE_SOFT, color: INK_SOFT, fontSize: 11 }}
@@ -1091,9 +1133,9 @@ export default function ReviewRiskReport({
           </div>
         ) : (
         <>
-          <div style={{ flex: 1 }}>
+          <div>
             <SectionHeading>By root cause</SectionHeading>
-            <table className="rr-table">
+            <table className="rr-table rr-compact">
               <thead>
                 <tr>
                   <th>Category</th>
@@ -1110,9 +1152,9 @@ export default function ReviewRiskReport({
               </tbody>
             </table>
           </div>
-          <div style={{ flex: 1 }}>
+          <div>
             <SectionHeading>By impact area</SectionHeading>
-            <table className="rr-table">
+            <table className="rr-table rr-compact">
               <thead>
                 <tr>
                   <th>Area</th>
@@ -1131,47 +1173,11 @@ export default function ReviewRiskReport({
           </div>
         </>
         )}
-
+        <p style={{ fontSize: 9, color: INK_SOFT, margin: "0", lineHeight: 1.5 }}>
+          Compliant: audit checks answered compliant (not findings, so not in the Findings column). Non-compliances: requirements not met. Observations: matters noted that are not a breach. Awaiting evidence: reported as in place, nothing sighted yet. Findings: non-compliances + observations + awaiting evidence.
+        </p>
         </div>
 
-        {/* BREAKDOWN PER ASSET SYSTEM (Sarel, 9 Dec 2026). */}
-        <div data-testid="report-system-breakdown" style={{ padding: "20px 36px 0" }}>
-          <SectionHeading>Breakdown by asset system &middot; {discipline}</SectionHeading>
-          <table className="rr-table">
-            <thead>
-              <tr>
-                <th>Asset system</th>
-                <th style={{ textAlign: "right" }}>Compliant</th>
-                <th style={{ textAlign: "right" }}>Non-compliances</th>
-                <th style={{ textAlign: "right" }}>Observations</th>
-                <th style={{ textAlign: "right" }}>Awaiting evidence</th>
-                <th style={{ textAlign: "right" }}>Findings</th>
-              </tr>
-            </thead>
-            <tbody>
-              {systemRows.map((r) => (
-                <tr key={r.system}>
-                  <td style={{ fontWeight: 600 }}>{r.system}</td>
-                  <td style={{ textAlign: "right" }}>{r.compliant}</td>
-                  <td style={{ textAlign: "right" }}>{r.nc}</td>
-                  <td style={{ textAlign: "right" }}>{r.obs}</td>
-                  <td style={{ textAlign: "right" }}>{r.ev}</td>
-                  <td style={{ textAlign: "right", fontWeight: 700 }}>{r.nc + r.obs + r.ev}</td>
-                </tr>
-              ))}
-              <tr style={{ fontWeight: 700 }}>
-                <td>Total</td>
-                <td style={{ textAlign: "right" }}>{systemRows.reduce((n, r) => n + r.compliant, 0)}</td>
-                <td style={{ textAlign: "right" }}>{nonCompliances}</td>
-                <td style={{ textAlign: "right" }}>{observations}</td>
-                <td style={{ textAlign: "right" }}>{awaitingEvidence}</td>
-                <td style={{ textAlign: "right" }}>{findings.length}</td>
-              </tr>
-            </tbody>
-          </table>
-          <p style={{ fontSize: 9, color: INK_SOFT, margin: "4px 0 0", lineHeight: 1.5 }}>
-            Compliant: audit checks answered compliant (not findings, so not in the Findings column). Non-compliances: requirements not met. Observations: matters noted that are not a breach. Awaiting evidence: reported as in place, nothing sighted yet. Findings: non-compliances + observations + awaiting evidence.
-          </p>
         </div>
 
         {/* ON PAGE ONE (Sarel, 6 Dec 2026). STATUS NOTICE AND COPYRIGHT — Sarel, 26 Nov 2026: "add a
@@ -1180,9 +1186,9 @@ export default function ReviewRiskReport({
             have his legal advisers confirm. */}
         <div
           className="rr-card"
-          style={{ margin: "16px 36px 0", padding: "12px 14px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 9.5, lineHeight: 1.5, color: INK }}
+          style={{ margin: "8px 36px 0", padding: "8px 12px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 8, lineHeight: 1.3, color: INK, columnCount: 2, columnGap: 16 }}
         >
-          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>Copyright and limitations</div>
+          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4, columnSpan: "all" }}>Copyright and limitations</div>
           {statusFor(approval) !== "Final" && (
           <p style={{ margin: "0 0 4px" }}>
             <strong>Status of this report.</strong> This audit report is system-generated and is updated as the audit progresses. It is based only on the
