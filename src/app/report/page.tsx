@@ -124,7 +124,7 @@ function ReportInner() {
   const snapshot = useMemo(
     () => JSON.stringify([
       ...scoped.filter((f) => !f.internalOnly).map((f) => [f.id, f.title, f.description, f.findingType, f.severity, f.likelihood, f.timeline, f.actionPlan]),
-      ...(withCompliant ? compliantScoped.map((f) => ["compliant", f.id, f.title, f.description]) : []),
+      ...compliantScoped.map((f) => ["compliant", f.id, f.title, f.description]),
     ]),
     [scoped, withCompliant, compliantScoped]
   );
@@ -281,6 +281,7 @@ function ReportInner() {
         previous={previous}
         photoAnnexure={annexure}
         compliantFindings={withCompliant ? compliantScoped : undefined}
+        compliantCounted={compliantScoped}
         approval={mode === "Final" && approved ? { approvedBy: approver.trim(), approvedAt: issueDay } : null}
         revisionLabel={`Draft for R${String((latest?.revision ?? 0) + 1).padStart(2, "0")}`}
       />

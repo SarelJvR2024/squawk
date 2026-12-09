@@ -451,7 +451,7 @@ check(
   (() => {
     const pg = src("app", "report", "page.tsx"); const model = src("lib", "reportModel.ts");
     return /useCompliantFindings\(\)/.test(pg) && /data-testid="include-compliant"/.test(pg) && /compliantFindings=\{withCompliant \? compliantScoped : undefined\}/.test(pg) && /withCompliant \}\)/.test(pg) &&
-      /compliantFindings\?: Finding\[\]/.test(report) && /id="sec-compliant"/.test(report) && /data-testid="report-compliant-notes"/.test(report) && /\[\.\.\.ncList, \.\.\.obsList, \.\.\.compliantList\]/.test(report) && /findingTypeFor\(f\) !== "compliant"\);/.test(report) &&
+      /compliantFindings\?: Finding\[\]/.test(report) && /id="sec-compliant"/.test(report) && /data-testid="report-compliant-notes"/.test(report) && /\[\.\.\.generalList, \.\.\.ncList, \.\.\.obsList, \.\.\.compliantList\]/.test(report) && /findingTypeFor\(f\) !== "compliant"\);/.test(report) &&
       /const findings = useMemo\(\(\) => allFindings\.filter\(\(f\) => !f\.internalOnly\)/.test(report) && /\$\{p\.withCompliant \? "_Full" : ""\}/.test(model);
   })()
 );
@@ -461,6 +461,16 @@ check(
     const pg = src("app", "(app)", "issues", "page.tsx");
     const i = pg.indexOf("function exportFindingsXlsx"); const fn = pg.slice(i, pg.indexOf("function IssuesRiskView", i));
     return i > 0 && /f\.checkId \? portalIdFor\(entityCode, f\.checkId\) : ""/.test(fn) && !/\n    f\.checkId \?\? "",/.test(fn) && /localiseRefsFor\(t \?\? "", entityCode\)/.test(fn) && /local\(f\.title\)/.test(fn) && /header: "Check requirement"/.test(fn) && /header: "Audit question"/.test(fn) && /header: "Evidence expected"/.test(fn) && /header: "ACSA reference"/.test(fn) && /ISSUES_FILTER_LABEL\[issuesFilter\], entityCode\)/.test(pg);
+  })()
+);
+check(
+  "report: page one has a per-asset-system breakdown (compliant, non-compliances, observations, awaiting evidence, findings) and page two opens with General comments, kept out of the detailed tables",
+  (() => {
+    const rp = src("components", "ReviewRiskReport.tsx"); const pg = src("app", "report", "page.tsx");
+    return /data-testid="report-system-breakdown"/.test(rp) && /<th style=\{\{ textAlign: "right" \}\}>Compliant<\/th>/.test(rp) && /const systemRows = useMemo/.test(rp) &&
+      /const isGeneral = \(f: Finding\) => !f\.checkId;/.test(rp) && /const ncList = detailed\.filter/.test(rp) && /const obsList = detailed\.filter/.test(rp) &&
+      /data-testid="report-general-comments"/.test(rp) && rp.indexOf('data-testid="report-general-comments"') < rp.indexOf('id="sec-evreq"') && rp.indexOf('class' + 'Name="rr-newpage"') < rp.indexOf('data-testid="report-general-comments"') &&
+      /compliantCounted=\{compliantScoped\}/.test(pg);
   })()
 );
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
