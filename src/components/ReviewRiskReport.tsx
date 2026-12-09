@@ -410,11 +410,11 @@ function PriorSummary({ previous }: { previous: PreviousFindingRow[] }) {
   ];
   const pct = (n: number) => Math.round((n / b.total) * 100);
   return (
-    <div style={{ padding: "16px 36px 0" }}>
+    <div style={{ padding: "14px 36px 0" }}>
       <div
         data-testid="report-prior-breakdown"
         className="report-card rr-card"
-        style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: "12px 16px", background: "#fff" }}
+        style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: "9px 14px", background: "#fff" }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
           <div style={{ fontSize: 9.5, color: INK_SOFT, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 600 }}>
@@ -422,7 +422,7 @@ function PriorSummary({ previous }: { previous: PreviousFindingRow[] }) {
           </div>
           <div style={{ fontSize: 9.5, color: INK_SOFT }}>{b.total} carried in from earlier audits</div>
         </div>
-        <div style={{ display: "flex", height: 6, borderRadius: 3, overflow: "hidden", background: "#ECEAF3", marginBottom: 12 }} aria-hidden="true">
+        <div style={{ display: "flex", height: 6, borderRadius: 3, overflow: "hidden", background: "#ECEAF3", marginBottom: 8 }} aria-hidden="true">
           {parts.filter((x) => x.n > 0).map((x) => (
             <div key={x.label} style={{ width: `${(x.n / b.total) * 100}%`, background: x.color }} />
           ))}
@@ -431,7 +431,7 @@ function PriorSummary({ previous }: { previous: PreviousFindingRow[] }) {
           {parts.map((x, i) => (
             <div key={x.label} style={{ flex: 1, paddingLeft: i === 0 ? 0 : 14, marginLeft: i === 0 ? 0 : 14, borderLeft: i === 0 ? "none" : `1px solid ${LINE}` }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
-                <span style={{ fontSize: 24, fontWeight: 700, color: x.n === 0 ? INK_SOFT : INK, lineHeight: 1 }}>{x.n}</span>
+                <span style={{ fontSize: 18, fontWeight: 700, color: x.n === 0 ? INK_SOFT : INK, lineHeight: 1 }}>{x.n}</span>
                 <span style={{ fontSize: 10, color: INK_SOFT }}>{pct(x.n)}%</span>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 5, fontSize: 10, color: INK }}>
@@ -715,7 +715,7 @@ export default function ReviewRiskReport({
   );
   /* Same row layout for both lists — Sarel, 26 Nov 2026: observations get
      their own section instead of sharing one table with non-compliances. */
-  const findingsTable = (list: Finding[]) => {
+  const findingsTable = (list: Finding[], groups?: { label: string; list: Finding[] }[]) => {
     /* The Action plan column is only there when at least one row has a plan;
        otherwise its width goes to Finding and Root cause. */
     const hasPlan = list.some((f) => f.actionPlan?.trim());
@@ -728,7 +728,7 @@ export default function ReviewRiskReport({
         <thead>
           <tr>
             <th style={{ width: w.ref }}>Ref</th>
-            <th style={{ width: w.asset }}>Asset system</th>
+            {!groups && <th style={{ width: w.asset }}>Asset system</th>}
             <th style={{ width: w.finding }}>Finding &amp; technical observation</th>
             <th style={{ width: w.cause }}>Root cause &amp; impact</th>
             <th style={{ width: w.time }}>Urgency</th>
@@ -736,15 +736,25 @@ export default function ReviewRiskReport({
             <th style={{ width: w.photo }}>Photo</th>
           </tr>
         </thead>
-        {list.map((f) => {
+        {(groups ?? [{ label: "", list }]).flatMap((g) => [
+          groups ? (
+            <tbody key={`g-${g.label}`} className="rr-unit">
+              <tr>
+                <td colSpan={5 + (hasPlan ? 1 : 0)} className="rr-group">{g.label} &middot; {g.list.length}</td>
+              </tr>
+            </tbody>
+          ) : null,
+          ...g.list.map((f) => {
           const photos = f.attachments.filter((a) => a.kind === "photo" && (a.thumbDataUrl || a.dataUrl));
           return (
             <tbody key={f.id} className="rr-unit">
               <tr>
                 <RefCell value={findingRef(f)} anchor={`f-${f.id}`} />
+                {!groups && (
                 <td>
                   <div style={{ fontWeight: 700 }}>{f.system || "General"}</div>
                 </td>
+                )}
                 <td>
                   <FindingCell f={f} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
                 </td>
@@ -780,7 +790,8 @@ export default function ReviewRiskReport({
               </tr>
             </tbody>
           );
-        })}
+          }),
+        ])}
       </table>
     );
   };
@@ -923,6 +934,7 @@ export default function ReviewRiskReport({
         .rr-table tbody:nth-of-type(even) td, .rr-table tbody tr:nth-child(even) td { background: #FAF9FC; }
         /* Action plan: captured in a large box, printed small so the plan does not dominate the row. */
         .rr-table td.rr-plan { font-size: 9px; line-height: 1.3; }
+        .rr-table td.rr-group { background: #EFEBF8 !important; color: #3B2A73; font-weight: 700; font-size: 10.5px; padding: 5px 8px; }
         .rr-table.rr-compact { font-size: 9.5px; }
         .rr-table.rr-compact th { padding: 3px 6px; font-size: 9px; line-height: 1.2; }
         .rr-table.rr-compact td { padding: 1px 6px; line-height: 1.2; vertical-align: middle; }
@@ -954,7 +966,7 @@ export default function ReviewRiskReport({
       <div className="rr-report-page" style={{ padding: "0 0 24px" }}>
         {/* HEADER BAND — same shape as ACSA's own report cover: eyebrow,
             discipline + airport, then the audit-identity line. */}
-        <div style={{ background: PURPLE, color: "#FFFFFF", padding: "20px 36px" }}>
+        <div style={{ background: PURPLE, color: "#FFFFFF", padding: "16px 36px" }}>
           <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", opacity: 0.85 }}>
             Asset Assurance Audit Report
           </div>
@@ -1022,36 +1034,37 @@ export default function ReviewRiskReport({
             <div
               key={label}
               className="report-card metric-box rr-card"
-              style={{ flex: 1, background: PURPLE_SOFT, border: `1px solid ${LINE}`, borderRadius: 10, padding: "12px 14px" }}
+              style={{ flex: 1, background: PURPLE_SOFT, border: `1px solid ${LINE}`, borderRadius: 10, padding: "9px 12px" }}
             >
               <div style={{ fontSize: 9.5, color: INK_SOFT, textTransform: "uppercase", letterSpacing: 0.5 }}>{label}</div>
-              <div style={{ fontSize: 26, fontWeight: 700, color: tone === "imm" ? TIMELINE_COLOR.Immediate : INK, marginTop: 2 }}>{n}</div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: tone === "imm" ? TIMELINE_COLOR.Immediate : INK, marginTop: 1, lineHeight: 1.1 }}>{n}</div>
               <div style={{ fontSize: 9.5, color: INK_SOFT, marginTop: 4, lineHeight: 1.5 }}>{sub}</div>
             </div>
           ))}
         </div>
 
-        <PriorSummary previous={previous} />
-
-        {/* A category with nothing in it is a quiet chip; a category with items
-            gets its table. */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "10px 36px 0" }}>
-          <NoneChip label="Immediate safety concerns" count={safetyList.length} />
-          <NoneChip label="Critical items" count={criticalList.length} />
-          {withCompliant && (
-            <span style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: "#E3F3EA", color: "#1B7F4B", border: "1px solid #B9DEC7" }}>
-              Full version: {compliantList.length} compliant note{compliantList.length === 1 ? "" : "s"} included
-            </span>
-          )}
-        </div>
         {/* PAGE ONE STATS (Sarel, 7 Dec 2026: "add the rest of the stats and
             summaries to the first page"): timeline, root cause and impact side by
             side, counted with the SAME countByMultiSelect every other roll-up uses
             ("one finding with 2 categories counts once in each"). */}
-        <div style={{ display: "flex", gap: 20, padding: "12px 36px 0", alignItems: "flex-start" }}>
-        {/* BREAKDOWN PER ASSET SYSTEM (Sarel, 9 Dec 2026): left; timeline, root cause and impact stacked on the right so page one still holds the copyright notice. */}
-        <div data-testid="report-system-breakdown" style={{ flex: 4, minWidth: 0 }}>
-          <SectionHeading>Breakdown by asset system &middot; {discipline}</SectionHeading>
+        {/* PAGE ONE READS TOP TO BOTTOM (Sarel, 9 Dec 2026: "too busy and scattered"):
+            1 header, 2 the four headline numbers, 3 the per-asset-system breakdown,
+            4 timeline | root cause | impact in one band, 5 previous findings and
+            tags, 6 the notice. */}
+        <div data-testid="report-system-breakdown" style={{ padding: "14px 36px 0" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+            <div style={{ whiteSpace: "nowrap", flexShrink: 0 }}><SectionHeading>Breakdown by asset system &middot; {discipline}</SectionHeading></div>
+            {/* A tag with nothing against it is a quiet chip. */}
+            <div style={{ display: "flex", flexWrap: "nowrap", gap: 6, justifyContent: "flex-end", whiteSpace: "nowrap", transform: "scale(0.9)", transformOrigin: "right top" }}>
+              <NoneChip label="Immediate safety concerns" count={safetyList.length} />
+              <NoneChip label="Critical items" count={criticalList.length} />
+              {withCompliant && (
+                <span style={{ display: "inline-block", padding: "3px 10px", borderRadius: 999, fontSize: 10.5, fontWeight: 600, background: "#E3F3EA", color: "#1B7F4B", border: "1px solid #B9DEC7" }}>
+                  Full version: {compliantList.length} compliant note{compliantList.length === 1 ? "" : "s"} included
+                </span>
+              )}
+            </div>
+          </div>
           <table className="rr-table rr-compact">
             <colgroup><col style={{ width: "40%" }} />{[0, 1, 2, 3, 4].map((i) => <col key={i} style={{ width: "12%" }} />)}</colgroup>
             <thead>
@@ -1085,9 +1098,33 @@ export default function ReviewRiskReport({
               </tr>
             </tbody>
           </table>
+          <p style={{ fontSize: 9, color: INK_SOFT, margin: "4px 0 0", lineHeight: 1.5 }}>
+          Compliant: audit checks answered compliant (not findings, so not in the Findings column). Non-compliances: requirements not met. Observations: matters noted that are not a breach. Awaiting evidence: reported as in place, nothing sighted yet. Findings: non-compliances + observations + awaiting evidence.
+        </p>
         </div>
 
-        <div style={{ flex: 2, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        {categorised === 0 ? (
+          /* Nothing categorised yet: the timeline is one horizontal strip, with the root cause / impact note beside it. */
+          <div style={{ display: "flex", gap: 12, padding: "14px 36px 0", alignItems: "stretch" }}>
+            <div style={{ flex: 3, minWidth: 0 }}>
+              <SectionHeading>Findings by timeline</SectionHeading>
+              <div style={{ display: "flex", gap: 8 }}>
+                {[...TIMELINES.map((t) => ({ label: (t === "Before next audit" ? "Next audit" : t) as string, n: byTimeline.counts[t], color: TIMELINE_COLOR[t] as string })), { label: "Not set", n: byTimeline.notSet, color: INK_SOFT as string }].map((x) => (
+                  <div key={x.label} className="rr-card" style={{ flex: 1, border: `1px solid ${LINE}`, borderRadius: 8, padding: "4px 8px", background: "#fff", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
+                    <span style={{ fontSize: 9, fontWeight: 700, color: x.color, whiteSpace: "nowrap" }}>{x.label}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{x.n} <span style={{ fontSize: 8.5, fontWeight: 400, color: INK_SOFT }}>{findings.length ? Math.round((x.n / findings.length) * 100) : 0}%</span></span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div style={{ flex: 2, minWidth: 0, alignSelf: "flex-end" }}>
+              <div className="rr-card" style={{ padding: "6px 12px", borderRadius: 8, background: PURPLE_SOFT, color: INK_SOFT, fontSize: 10 }}>
+                <strong style={{ color: PURPLE }}>Root Cause &amp; Impact Analysis:</strong> Pending post-audit triage (0 of {findings.length} evaluated)
+              </div>
+            </div>
+          </div>
+        ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 20, padding: "14px 36px 0", alignItems: "start" }}>
         <div>
           <SectionHeading>Findings by timeline</SectionHeading>
           <table className="rr-table rr-compact">
@@ -1123,7 +1160,7 @@ export default function ReviewRiskReport({
             SAME countByMultiSelect every other roll-up in this app uses
             ("one finding with 2 categories counts once in each"). */}
         {categorised === 0 ? (
-          <div>
+          <div style={{ gridColumn: "span 2" }}>
             <div
               className="rr-card"
               style={{ display: "inline-block", padding: "6px 14px", borderRadius: 999, background: PURPLE_SOFT, color: INK_SOFT, fontSize: 11 }}
@@ -1173,12 +1210,10 @@ export default function ReviewRiskReport({
           </div>
         </>
         )}
-        <p style={{ fontSize: 9, color: INK_SOFT, margin: "0", lineHeight: 1.5 }}>
-          Compliant: audit checks answered compliant (not findings, so not in the Findings column). Non-compliances: requirements not met. Observations: matters noted that are not a breach. Awaiting evidence: reported as in place, nothing sighted yet. Findings: non-compliances + observations + awaiting evidence.
-        </p>
         </div>
+        )}
 
-        </div>
+        <PriorSummary previous={previous} />
 
         {/* ON PAGE ONE (Sarel, 6 Dec 2026). STATUS NOTICE AND COPYRIGHT — Sarel, 26 Nov 2026: "add a
             detailed clause of copyright and that this is an interim system
@@ -1230,18 +1265,10 @@ export default function ReviewRiskReport({
             <p style={{ fontSize: 12, color: INK_SOFT }}>No general comments were raised on this discipline or its asset systems this visit.</p>
           ) : (
             <>
-              <h3 style={{ fontSize: 11.5, fontWeight: 700, margin: "6px 0 6px" }}>On the discipline &middot; {generalByDiscipline.length}</h3>
-              {generalByDiscipline.length === 0 ? (
-                <p style={{ fontSize: 11, color: INK_SOFT, margin: "0 0 8px" }}>None.</p>
-              ) : (
-                findingsTable(generalByDiscipline)
-              )}
-              {generalSystems.map(([system, list]) => (
-                <div key={system} data-testid="report-general-system">
-                  <h3 style={{ fontSize: 11.5, fontWeight: 700, margin: "12px 0 6px" }}>{system} &middot; {list.length}</h3>
-                  {findingsTable(list)}
-                </div>
-              ))}
+              {findingsTable(generalList, [
+                ...(generalByDiscipline.length > 0 ? [{ label: `On the discipline (${discipline})`, list: generalByDiscipline }] : []),
+                ...generalSystems.map(([system, list]) => ({ label: system, list })),
+              ])}
             </>
           )}
         </div>
@@ -1253,9 +1280,9 @@ export default function ReviewRiskReport({
         )}
 
         {/* CONTENTS: what the report holds and where, with live counts. */}
-        <nav data-testid="report-contents" style={{ padding: "24px 36px 0", fontSize: 11 }}>
+        <nav data-testid="report-contents" style={{ padding: "18px 36px 0", fontSize: 10.5 }}>
           <SectionHeading>Contents</SectionHeading>
-          <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
+          <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexWrap: "wrap", gap: "2px 18px", lineHeight: 1.6 }}>
             {[
               ["sec-general", `General comments (${generalList.length})`],
               ["sec-evreq", `Evidence requested (${evidenceForDiscipline.length})`],

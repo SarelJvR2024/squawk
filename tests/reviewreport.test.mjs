@@ -411,8 +411,8 @@ check(
   /isWalkHeading\(f\.title\) && !!f\.description\?\.trim\(\)/.test(report) && /!walkLabelled && f\.description/.test(report)
 );
 check(
-  "the report counts its previous open findings as closed, partially closed, open (repeat) and not verified, at the top of the report, with the table kept below",
-  /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /label: "Not verified", n: b\.notVerified/.test(report) && /<PriorSummary previous=\{previous\} \/>/.test(report) && report.indexOf("<PriorSummary previous") < report.indexOf("Findings by timeline</SectionHeading>")
+  "the report counts its previous open findings as closed, partially closed, open (repeat) and not verified, on page one, below the timeline and above the notice, with the table kept below",
+  /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /label: "Not verified", n: b\.notVerified/.test(report) && /<PriorSummary previous=\{previous\} \/>/.test(report) && report.indexOf("<PriorSummary previous") > report.indexOf("Findings by timeline</SectionHeading>") && report.indexOf("<PriorSummary previous") < report.indexOf("Copyright and limitations")
 );
 check(
   "each finding is written out once: no separate register repeats the tables, Quick wins is a short linked list, 'Not assessed' shows where nothing is recorded, and a photograph is never cropped",
@@ -480,6 +480,15 @@ check(
     return /const editResponse =/.test(pn) && /\?\? getResponse\(finding\.checkId\)/.test(pn) && /\{finding\.checkId && editResponse && \(\s*<div data-testid="compliance-editor"/.test(pn) && /: "Not set"\}/.test(pn) &&
       /const \[pins, setPins\] = useState<Record<string, number>>/.test(pg) && /onOpenRow=\{pinRow\}/.test(pg) && /onPanelClosed=\{\(\) => setPins\(\{\}\)\}/.test(pg) && /setPins\(\{\}\);\s*\}, \[filterKey\]\)/.test(pg) &&
       /a\.checkId \?\? "~"\)\.localeCompare\(b\.checkId \?\? "~", undefined, \{ numeric: true \}\) \|\| a\.id\.localeCompare\(b\.id\)/.test(tb);
+  })()
+);
+check(
+  "report layout: page one runs header, headline numbers, per-system breakdown, timeline strip, previous findings, notice; page two lists general comments in ONE grouped table",
+  (() => {
+    const rp = src("components", "ReviewRiskReport.tsx"); const at = (k) => rp.indexOf(k);
+    return at('data-testid="report-system-breakdown"') > at('className="report-card metric-box rr-card"') && at("<PriorSummary previous={previous} />") > at('data-testid="report-system-breakdown"') &&
+      at("Copyright and limitations") > at("<PriorSummary previous={previous} />") && /categorised === 0 \? \(/.test(rp) && /className="rr-group"/.test(rp) &&
+      /findingsTable\(generalList, \[/.test(rp) && !/report-general-system/.test(rp);
   })()
 );
 console.log(failures === 0 ? "\nREVIEW REPORT OK" : `\n${failures} FAILURES`);
