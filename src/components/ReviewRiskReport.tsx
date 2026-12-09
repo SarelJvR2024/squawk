@@ -494,6 +494,7 @@ export default function ReviewRiskReport({
   approval = null,
   revisionLabel,
   compliantFindings,
+  compliantCounted,
 }: {
   findings: Finding[];
   discipline: string;
@@ -521,6 +522,10 @@ export default function ReviewRiskReport({
    *  They are never counted among the findings, so every headline number stays
    *  the same in both versions. Omitted = the normal report. */
   compliantFindings?: Finding[];
+  /** The compliant audit checks in scope, used ONLY to count them per asset system
+   *  in the page-one breakdown (they are not findings and are never listed unless
+   *  `compliantFindings` is also given). */
+  compliantCounted?: Finding[];
 }) {
   const airport = entityOf(entityCode);
   const visitId = useStore((st) => st.visit);
@@ -601,16 +606,55 @@ export default function ReviewRiskReport({
      empty report here is itself information (nothing has been planned
      yet), not an error, so it is shown as a sentence, not an empty table. */
 
-  const ncList = sorted.filter((f) => findingTypeFor(f) === "non-compliance");
+  /* GENERAL COMMENTS (Sarel, 9 Dec 2026): findings tied to the discipline or an asset
+     system but NOT to a particular audit check are addressed separately, so they
+     are kept out of the detailed tables below and shown first on page two. They
+     are still findings and are counted in every figure on page one. */
+  const isGeneral = (f: Finding) => !f.checkId;
+  const generalList = sorted.filter(isGeneral);
+  const generalByDiscipline = generalList.filter((f) => !f.system?.trim());
+  const generalSystems = useMemo(() => {
+    const m = new Map<string, Finding[]>();
+    for (const f of generalList) {
+      const k = f.system?.trim();
+      if (!k) continue;
+      m.set(k, [...(m.get(k) ?? []), f]);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [generalList]);
+  const detailed = sorted.filter((f) => !isGeneral(f));
+  const ncList = detailed.filter((f) => findingTypeFor(f) === "non-compliance");
   /* Something still waiting for evidence is reported as that, never as a
      non-compliance (Sarel, 5 Dec 2026): its own section, after the real ones. */
-  const evList = sorted.filter((f) => findingTypeFor(f) === "needs-evidence");
-  const obsList = sorted.filter((f) => findingTypeFor(f) !== "non-compliance" && findingTypeFor(f) !== "needs-evidence" && findingTypeFor(f) !== "compliant");
+  const evList = detailed.filter((f) => findingTypeFor(f) === "needs-evidence");
+  const obsList = detailed.filter((f) => findingTypeFor(f) !== "non-compliance" && findingTypeFor(f) !== "needs-evidence" && findingTypeFor(f) !== "compliant");
   const compliantList = useMemo(
     () => [...(compliantFindings ?? [])].sort((a, b) => (a.system || "").localeCompare(b.system || "") || a.id.localeCompare(b.id)),
     [compliantFindings]
   );
   const withCompliant = compliantFindings !== undefined;
+
+  /* PAGE ONE: ONE ROW PER ASSET SYSTEM (Sarel, 9 Dec 2026). Same four categories as
+     the cards above: a finding is a non-compliance, an observation or awaiting
+     evidence, and Findings is their sum. Compliant is the audit checks answered
+     compliant: not findings, so never part of that sum. */
+  const systemRows = useMemo(() => {
+    const rows = new Map<string, { system: string; compliant: number; nc: number; obs: number; ev: number }>();
+    const row = (name: string) => {
+      const k = name.trim() || "General (no asset system)";
+      if (!rows.has(k)) rows.set(k, { system: k, compliant: 0, nc: 0, obs: 0, ev: 0 });
+      return rows.get(k)!;
+    };
+    for (const f of findings) {
+      const t = findingTypeFor(f);
+      const r = row(f.system || "");
+      if (t === "non-compliance") r.nc++;
+      else if (t === "needs-evidence") r.ev++;
+      else if (t !== "compliant") r.obs++;
+    }
+    for (const f of compliantCounted ?? compliantFindings ?? []) row(f.system || "").compliant++;
+    return [...rows.values()].sort((a, b) => a.system.localeCompare(b.system));
+  }, [findings, compliantCounted, compliantFindings]);
 
   /* The linked audit check's own wording, so a finding whose text is only that
      question can be caught (see reportText.ts). */
@@ -630,24 +674,24 @@ export default function ReviewRiskReport({
   const figureNo = useMemo(() => {
     const m = new Map<string, number>();
     let n = 0;
-    for (const f of [...ncList, ...obsList, ...compliantList])
+    for (const f of [...generalList, ...ncList, ...obsList, ...compliantList])
       for (const a of f.attachments) if (a.kind === "photo" && (a.thumbDataUrl || a.dataUrl)) m.set(a.id, ++n);
     return m;
-  }, [ncList, obsList, compliantList]);
+  }, [generalList, ncList, obsList, compliantList]);
 
   /* The annexure: every photograph, in figure order, with the one-line summary
      of the finding it belongs to. */
   const annexureItems = useMemo(
     () =>
-      [...ncList, ...obsList, ...compliantList].flatMap((f) => {
+      [...generalList, ...ncList, ...obsList, ...compliantList].flatMap((f) => {
         /* A figure shows the asset: caption it with what was SEEN when the finding records a sighting. */
         const parts = findingParts(f, responses, requirementOf);
         const brief = sightingSentence(`${parts.lead} ${parts.note}`) ?? reportFindingText(f, requirementOf(f.checkId)).text;
         return f.attachments
           .filter((a) => a.kind === "photo" && (a.thumbDataUrl || a.dataUrl))
-          .map((a) => ({ a, f, brief, where: { ref: findingRef(f), anchor: `f-${f.id}`, section: f.findingType === "compliant" ? "Compliant notes" : f.findingType === "observation" ? "Observations" : "Non-compliances", check: checkRefOf(f.checkId) ?? "" } }));
+          .map((a) => ({ a, f, brief, where: { ref: findingRef(f), anchor: `f-${f.id}`, section: isGeneral(f) ? "General comments" : f.findingType === "compliant" ? "Compliant notes" : f.findingType === "observation" ? "Observations" : "Non-compliances", check: checkRefOf(f.checkId) ?? "" } }));
       }),
-    [ncList, obsList, compliantList, requirementOf, responses]
+    [generalList, ncList, obsList, compliantList, requirementOf, responses]
   );
 
   /* BEFORE YOU PUBLISH — findings whose wording needs the auditor: too short to
@@ -655,10 +699,10 @@ export default function ReviewRiskReport({
      fillers is cleaned automatically and is not listed. */
   const wordingWarnings = useMemo(
     () =>
-      [...ncList, ...obsList]
+      [...generalList, ...ncList, ...obsList]
         .map((f) => ({ f, t: reportFindingText(f, requirementOf(f.checkId)) }))
         .filter((x) => x.t.flags.length > 0),
-    [ncList, obsList, requirementOf]
+    [generalList, ncList, obsList, requirementOf]
   );
 
   /* HEADLINE NUMBERS. "Immediate action required" is ONE figure: a finding
@@ -879,6 +923,9 @@ export default function ReviewRiskReport({
         .rr-table tbody:nth-of-type(even) td, .rr-table tbody tr:nth-child(even) td { background: #FAF9FC; }
         /* Action plan: captured in a large box, printed small so the plan does not dominate the row. */
         .rr-table td.rr-plan { font-size: 9px; line-height: 1.3; }
+        .rr-table.rr-compact { font-size: 9.5px; }
+        .rr-table.rr-compact th { padding: 3px 6px; font-size: 9px; line-height: 1.2; }
+        .rr-table.rr-compact td { padding: 1px 6px; line-height: 1.2; vertical-align: middle; }
         .rr-table.rr-amber th { background: ${TIMELINE_COLOR.Immediate}; }
         .rr-table.rr-amber tr:nth-child(even) td { background: ${AMBER_SOFT}; }
       `}</style>
@@ -907,7 +954,7 @@ export default function ReviewRiskReport({
       <div className="rr-report-page" style={{ padding: "0 0 24px" }}>
         {/* HEADER BAND — same shape as ACSA's own report cover: eyebrow,
             discipline + airport, then the audit-identity line. */}
-        <div style={{ background: PURPLE, color: "#FFFFFF", padding: "28px 36px" }}>
+        <div style={{ background: PURPLE, color: "#FFFFFF", padding: "20px 36px" }}>
           <div style={{ fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase", opacity: 0.85 }}>
             Asset Assurance Audit Report
           </div>
@@ -928,7 +975,7 @@ export default function ReviewRiskReport({
             the "how to read the counts" explainer are gone; each card says what
             it counts. A finding counts once in "Immediate action required"
             however many of its tags apply. */}
-        <div style={{ display: "flex", gap: 12, padding: "20px 36px 0" }}>
+        <div style={{ display: "flex", gap: 12, padding: "14px 36px 0" }}>
           {(
             [
               {
@@ -988,7 +1035,7 @@ export default function ReviewRiskReport({
 
         {/* A category with nothing in it is a quiet chip; a category with items
             gets its table. */}
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "16px 36px 0" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "10px 36px 0" }}>
           <NoneChip label="Immediate safety concerns" count={safetyList.length} />
           <NoneChip label="Critical items" count={criticalList.length} />
           {withCompliant && (
@@ -1001,10 +1048,49 @@ export default function ReviewRiskReport({
             summaries to the first page"): timeline, root cause and impact side by
             side, counted with the SAME countByMultiSelect every other roll-up uses
             ("one finding with 2 categories counts once in each"). */}
-        <div style={{ display: "flex", gap: 20, padding: "20px 36px 0", alignItems: "flex-start" }}>
-        <div style={{ flex: 1 }}>
+        <div style={{ display: "flex", gap: 20, padding: "12px 36px 0", alignItems: "flex-start" }}>
+        {/* BREAKDOWN PER ASSET SYSTEM (Sarel, 9 Dec 2026): left; timeline, root cause and impact stacked on the right so page one still holds the copyright notice. */}
+        <div data-testid="report-system-breakdown" style={{ flex: 4, minWidth: 0 }}>
+          <SectionHeading>Breakdown by asset system &middot; {discipline}</SectionHeading>
+          <table className="rr-table rr-compact">
+            <colgroup><col style={{ width: "40%" }} />{[0, 1, 2, 3, 4].map((i) => <col key={i} style={{ width: "12%" }} />)}</colgroup>
+            <thead>
+              <tr>
+                <th>Asset system</th>
+                <th style={{ textAlign: "right" }}>Compliant</th>
+                <th style={{ textAlign: "right" }}>Non-compl.</th>
+                <th style={{ textAlign: "right" }}>Obs.</th>
+                <th style={{ textAlign: "right" }}>Awaiting</th>
+                <th style={{ textAlign: "right" }}>Findings</th>
+              </tr>
+            </thead>
+            <tbody>
+              {systemRows.map((r) => (
+                <tr key={r.system}>
+                  <td style={{ fontWeight: 600 }}>{r.system}</td>
+                  <td style={{ textAlign: "right" }}>{r.compliant}</td>
+                  <td style={{ textAlign: "right" }}>{r.nc}</td>
+                  <td style={{ textAlign: "right" }}>{r.obs}</td>
+                  <td style={{ textAlign: "right" }}>{r.ev}</td>
+                  <td style={{ textAlign: "right", fontWeight: 700 }}>{r.nc + r.obs + r.ev}</td>
+                </tr>
+              ))}
+              <tr style={{ fontWeight: 700 }}>
+                <td>Total</td>
+                <td style={{ textAlign: "right" }}>{systemRows.reduce((n, r) => n + r.compliant, 0)}</td>
+                <td style={{ textAlign: "right" }}>{nonCompliances}</td>
+                <td style={{ textAlign: "right" }}>{observations}</td>
+                <td style={{ textAlign: "right" }}>{awaitingEvidence}</td>
+                <td style={{ textAlign: "right" }}>{findings.length}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div style={{ flex: 2, minWidth: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div>
           <SectionHeading>Findings by timeline</SectionHeading>
-          <table className="rr-table">
+          <table className="rr-table rr-compact">
             <thead>
               <tr>
                 <th>Timeline</th>
@@ -1037,7 +1123,7 @@ export default function ReviewRiskReport({
             SAME countByMultiSelect every other roll-up in this app uses
             ("one finding with 2 categories counts once in each"). */}
         {categorised === 0 ? (
-          <div style={{ flex: 2 }}>
+          <div>
             <div
               className="rr-card"
               style={{ display: "inline-block", padding: "6px 14px", borderRadius: 999, background: PURPLE_SOFT, color: INK_SOFT, fontSize: 11 }}
@@ -1047,9 +1133,9 @@ export default function ReviewRiskReport({
           </div>
         ) : (
         <>
-          <div style={{ flex: 1 }}>
+          <div>
             <SectionHeading>By root cause</SectionHeading>
-            <table className="rr-table">
+            <table className="rr-table rr-compact">
               <thead>
                 <tr>
                   <th>Category</th>
@@ -1066,9 +1152,9 @@ export default function ReviewRiskReport({
               </tbody>
             </table>
           </div>
-          <div style={{ flex: 1 }}>
+          <div>
             <SectionHeading>By impact area</SectionHeading>
-            <table className="rr-table">
+            <table className="rr-table rr-compact">
               <thead>
                 <tr>
                   <th>Area</th>
@@ -1087,6 +1173,10 @@ export default function ReviewRiskReport({
           </div>
         </>
         )}
+        <p style={{ fontSize: 9, color: INK_SOFT, margin: "0", lineHeight: 1.5 }}>
+          Compliant: audit checks answered compliant (not findings, so not in the Findings column). Non-compliances: requirements not met. Observations: matters noted that are not a breach. Awaiting evidence: reported as in place, nothing sighted yet. Findings: non-compliances + observations + awaiting evidence.
+        </p>
+        </div>
 
         </div>
 
@@ -1096,9 +1186,9 @@ export default function ReviewRiskReport({
             have his legal advisers confirm. */}
         <div
           className="rr-card"
-          style={{ margin: "16px 36px 0", padding: "12px 14px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 9.5, lineHeight: 1.5, color: INK }}
+          style={{ margin: "8px 36px 0", padding: "8px 12px", border: `1px solid ${LINE}`, borderRadius: 8, background: PURPLE_SOFT, fontSize: 8, lineHeight: 1.3, color: INK, columnCount: 2, columnGap: 16 }}
         >
-          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4 }}>Copyright and limitations</div>
+          <div style={{ fontWeight: 700, color: PURPLE, marginBottom: 4, columnSpan: "all" }}>Copyright and limitations</div>
           {statusFor(approval) !== "Final" && (
           <p style={{ margin: "0 0 4px" }}>
             <strong>Status of this report.</strong> This audit report is system-generated and is updated as the audit progresses. It is based only on the
@@ -1129,6 +1219,32 @@ export default function ReviewRiskReport({
         {/* PAGE ONE is the dashboard and the copyright notice; the detail starts on
             page two (Sarel, 7 Dec 2026). */}
         <div className="rr-newpage" aria-hidden="true" style={{ height: 0 }} />
+        {/* GENERAL COMMENTS (Sarel, 9 Dec 2026): first on page two, apart from the
+            detailed tables, because they are addressed separately. */}
+        <div data-testid="report-general-comments" style={{ padding: "24px 36px 0" }}>
+          <SectionHeading id="sec-general">General comments &middot; {generalList.length} in {discipline}</SectionHeading>
+          <p style={{ fontSize: 10.5, color: INK_SOFT, margin: "0 0 8px" }}>
+            Comments and findings on the discipline or on an asset system as a whole, not tied to one audit check. They are counted in the figures on page one and are not repeated in the tables that follow.
+          </p>
+          {generalList.length === 0 ? (
+            <p style={{ fontSize: 12, color: INK_SOFT }}>No general comments were raised on this discipline or its asset systems this visit.</p>
+          ) : (
+            <>
+              <h3 style={{ fontSize: 11.5, fontWeight: 700, margin: "6px 0 6px" }}>On the discipline &middot; {generalByDiscipline.length}</h3>
+              {generalByDiscipline.length === 0 ? (
+                <p style={{ fontSize: 11, color: INK_SOFT, margin: "0 0 8px" }}>None.</p>
+              ) : (
+                findingsTable(generalByDiscipline)
+              )}
+              {generalSystems.map(([system, list]) => (
+                <div key={system} data-testid="report-general-system">
+                  <h3 style={{ fontSize: 11.5, fontWeight: 700, margin: "12px 0 6px" }}>{system} &middot; {list.length}</h3>
+                  {findingsTable(list)}
+                </div>
+              ))}
+            </>
+          )}
+        </div>
         {safetyList.length > 0 && (
           <TaggedList title="Immediate safety concerns" list={safetyList} responses={responses} requirementOf={requirementOf} checkOf={checkOf} />
         )}
@@ -1141,6 +1257,7 @@ export default function ReviewRiskReport({
           <SectionHeading>Contents</SectionHeading>
           <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
             {[
+              ["sec-general", `General comments (${generalList.length})`],
               ["sec-evreq", `Evidence requested (${evidenceForDiscipline.length})`],
               ["sec-quick", `Quick wins (${quickWins.length})`],
               ["sec-nc", `Non-compliances (${ncList.length})`],
