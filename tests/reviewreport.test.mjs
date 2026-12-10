@@ -324,7 +324,7 @@ check(
   (() => {
     const start = report.indexOf("function AnnexureFigure");
     const fn = start === -1 ? "" : report.slice(start, report.indexOf("\n}\n", start) + 2);
-    return fn.length > 0 && /useRecordImage\(attachment, entityCode, visitId\)/.test(fn) && /Figure \{n\}: \{system \|\| "General"\} &mdash; \{caption\}/.test(fn) &&
+    return fn.length > 0 && /useRecordImage\(attachment, entityCode, visitId\)/.test(fn) && /Figure \{n\}: \{system \|\| "General"\} &mdash; \{sameAs \? `same finding as Figure \$\{sameAs\}; see the note there\.` : caption\}/.test(fn) &&
       /gridTemplateColumns: "1fr 1fr"/.test(report) && /photoAnnexure && annexureItems\.length > 0/.test(report) && /\.rr-annexure, \.rr-newpage \{ break-before: page/.test(report) && !/briefOf\(attachment\.caption/.test(fn);
   })()
 );
@@ -356,7 +356,7 @@ check(
 check(
   "running header on pages 2+ and Page X of Y + timestamp + disclaimer footer in the @page margin boxes; margins 15mm 12mm",
   /size: A4 portrait;\s*margin: 15mm 12mm 15mm 12mm/.test(report) && /@page :first \{ @top-left \{ content: none; \} \}/.test(report) && /@top-left \{ content: "\$\{runningHead\}"/.test(report) &&
-    /Audit report, updated as the audit progresses/.test(report) && /Squawk Assurance/.test(report)
+    /Audit report, updated as the audit progresses/.test(report) && /reportRunningHead\(\{ airportName: airport\.name/.test(report) && /TPJV/.test(src("lib", "reportIdentity.ts")) && !/Squawk Assurance/.test(report)
 );
 check(
   "the PDF is drawn in strips under the browser's canvas limit, never as one canvas of the whole report (a 46-page report came out as black pages)",
@@ -415,8 +415,8 @@ check(
   /data-testid="report-prior-breakdown"/.test(report) && /priorBreakdown\(previous\.map/.test(report) && /label: "Not verified", n: b\.notVerified/.test(report) && /<PriorSummary previous=\{previous\} \/>/.test(report) && report.indexOf("<PriorSummary previous") > report.indexOf("Findings by timeline</SectionHeading>") && report.indexOf("<PriorSummary previous") < report.indexOf("Copyright and limitations")
 );
 check(
-  "each finding is written out once: no separate register repeats the tables, Quick wins is a short linked list, 'Not assessed' shows where nothing is recorded, and a photograph is never cropped",
-  !/data-testid="report-register"/.test(report) && !/sec-register/.test(report) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && /\(detail below\)/.test(report) && /Not assessed/.test(report) && !/aspectRatio: "3 \/ 2", objectFit: "cover"/.test(report) && /effectiveDpi\(px, 85\)/.test(report)
+  "each finding is written out once: no separate register repeats the tables, Quick wins is a short linked list, one note says where nothing is assessed yet, and a photograph is never cropped",
+  !/data-testid="report-register"/.test(report) && !/sec-register/.test(report) && /link=\{`f-\$\{f\.id\}`\}/.test(report) && /\(detail below\)/.test(report) && /have not yet been assessed/.test(report) && !/aspectRatio: "3 \/ 2", objectFit: "cover"/.test(report) && /effectiveDpi\(px, 85\)/.test(report)
 );
 check(
   "removing a photograph from a finding removes the record first, and freeing the file can neither block nor undo it (the Delete button did nothing)",

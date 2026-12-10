@@ -12,6 +12,7 @@
  *  IndexedDB. No entity/visit param to keep in sync, no risk of it reading a
  *  stale query string: see ReviewRiskReport.tsx for the report itself. */
 
+import { FOOTER_BUILD, reportRunningHead, revisionFor, revisionText } from "@/lib/reportIdentity";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAdhoc, useVerifications, useEntityCode, useEvidenceItems, useResponses, useStore, useCompliantFindings, useVisitFindings, useVisits } from "@/lib/store";
@@ -208,7 +209,7 @@ function ReportInner() {
                 await downloadReportPdf(
                   root,
                   res.issued.filename,
-                  { header: `Squawk Assurance \u00b7 ${discipline} \u00b7 ${entityCode} \u00b7 ${visitLabel}` }
+                  { header: reportRunningHead({ airportName: entityOf(entityCode).name, discipline, revision: revisionText(res.issued.revision) }), footerSuffix: FOOTER_BUILD }
                 );
               } catch (e) {
                 setErr(`Could not create the PDF (${e instanceof Error ? e.message : "unknown error"}). Use Print and choose Save as PDF.`);
@@ -283,7 +284,7 @@ function ReportInner() {
         compliantFindings={withCompliant ? compliantScoped : undefined}
         compliantCounted={compliantScoped}
         approval={mode === "Final" && approved ? { approvedBy: approver.trim(), approvedAt: issueDay } : null}
-        revisionLabel={`Draft for R${String((latest?.revision ?? 0) + 1).padStart(2, "0")}`}
+        revisionLabel={revisionText(revisionFor(register, mode, snapshot))}
       />
     </>
   );

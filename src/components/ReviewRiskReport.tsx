@@ -69,6 +69,7 @@ import { priorityFor } from "@/lib/reviewRisk";
 import { ROOT_CAUSES, LEGACY_ROOT_CAUSES, IMPACT_AREAS, TIMELINES } from "@/lib/riskVocab";
 import { EVIDENCE_COMPLIANCE_LABEL, TRACKING_LABEL, disciplineFor, trackingStage } from "@/lib/evidence";
 import { evidenceRef, findingRef } from "@/lib/refNumbers";
+import { FOOTER_BUILD, reportRunningHead } from "@/lib/reportIdentity";
 import { evidenceDisciplineOf } from "@/lib/useRefNumbers";
 import { PENDING_PLACEHOLDER, briefOf, checkRefOf, cleanSpeech, reportFindingText, scrubCodes, stripPlaceholders } from "@/lib/reportText";
 import type { Attachment, EvidenceItem, Finding, Response } from "@/lib/types";
@@ -242,7 +243,7 @@ function PhotoCell({
 
 /** One annexure figure: the full-size photograph (local blob, else record
  *  copy, else the best inline image) with "Figure N: Asset system - summary". */
-function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId, where }: { attachment: Attachment; n: number; system: string; brief: string; entityCode: string; visitId: string; where: { ref: string; anchor: string; section: string; check: string } }) {
+function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId, where, sameAs }: { sameAs?: number; attachment: Attachment; n: number; system: string; brief: string; entityCode: string; visitId: string; where: { ref: string; anchor: string; section: string; check: string } }) {
   const { url, thumbOnly } = useRecordImage(attachment, entityCode, visitId);
   const [px, setPx] = useState(0);
   if (!url) return null;
@@ -259,7 +260,7 @@ function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId, whe
         style={{ display: "block", width: "100%", height: "auto", maxHeight: 330, objectFit: "contain", background: "#F3F1F8", borderRadius: 6, border: `1px solid ${LINE}` }}
       />
       <figcaption style={{ fontSize: 10, lineHeight: 1.35, color: INK_SOFT, marginTop: 5 }}>
-        Figure {n}: {system || "General"} &mdash; {caption}
+        Figure {n}: {system || "General"} &mdash; {sameAs ? `same finding as Figure ${sameAs}; see the note there.` : caption}
         {/* BACKGROUND (Sarel, 7 Dec 2026: "the short note doesn't give a lot of
             background. include the asset system and the reference to where it is
             referenced in the report"): what the photograph is of and which finding
@@ -302,7 +303,7 @@ function Tag({ children, kind }: { children: React.ReactNode; kind: "cause" | "i
 /** Red for Immediate, amber for Before next audit, green for Long term. */
 function TimelineBadge({ timeline }: { timeline?: string }) {
   const bg: Record<string, string> = { Immediate: "#FBE4DE", "Before next audit": "#FDF0D5", "Long term": "#E1F1E8" };
-  if (!timeline) return <span style={{ fontSize: 10, color: INK_SOFT }}>Not assessed</span>;
+  if (!timeline) return <span style={{ fontSize: 10, color: INK_SOFT }}>{"\u2014"}</span>;
   return (
     <span
       style={{
@@ -376,6 +377,20 @@ function Pill2({ children, bg, fg }: { children: React.ReactNode; bg: string; fg
 }
 
 /** A category with nothing in it is one quiet line, not an empty table. */
+/** Text that was typed as a dash list ("- one - two - three") prints as a list. */
+function ListText({ text }: { text: string }) {
+  const t = text.trim();
+  const dashed = /^-\s/.test(t) || (t.match(/\s-\s+[A-Z]/g) ?? []).length >= 2;
+  if (!dashed) return <>{t}</>;
+  const items = t.split(/(?:^|\s)-\s+/).map((x) => x.trim()).filter(Boolean);
+  if (items.length < 2) return <>{t}</>;
+  return (
+    <ul style={{ margin: 0, paddingLeft: 13 }}>
+      {items.map((x, i) => <li key={i}>{x}</li>)}
+    </ul>
+  );
+}
+
 function NoneChip({ label, count }: { label: string; count: number }) {
   /* Nothing carries this tag: says so plainly, never "not assessed" (Sarel, 7 Dec 2026). */
   const zero = count === 0;
@@ -541,7 +556,7 @@ export default function ReviewRiskReport({
   const sorted = useMemo(
     () =>
       [...findings].sort((a, b) =>
-        (a.system || "").localeCompare(b.system || "") || a.id.localeCompare(b.id)
+        (a.system || "").localeCompare(b.system || "") || (a.refNo ?? Infinity) - (b.refNo ?? Infinity) || a.id.localeCompare(b.id)
       ),
     [findings]
   );
@@ -588,9 +603,11 @@ export default function ReviewRiskReport({
   }, [entityCode]);
   const evidenceForDiscipline = useMemo(
     () =>
-      discipline === ALL_DISCIPLINES_LABEL
+      [...(discipline === ALL_DISCIPLINES_LABEL
         ? dedupeEvidence(evidenceItems)
-        : dedupeEvidence(evidenceItems.filter((e) => disciplineFor(e, checkDisciplineOf) === discipline)),
+        : dedupeEvidence(evidenceItems.filter((e) => disciplineFor(e, checkDisciplineOf) === discipline)))].sort(
+        (a, b) => (a.refNo ?? Infinity) - (b.refNo ?? Infinity)
+      ),
     [evidenceItems, checkDisciplineOf, discipline]
   );
 
@@ -723,7 +740,12 @@ export default function ReviewRiskReport({
     const w = hasPlan
       ? { ref: "11%", asset: "12%", finding: "23%", cause: "17%", time: "13%", plan: "12%", photo: 130 }
       : { ref: "11%", asset: "13%", finding: "28%", cause: "18%", time: "14%", plan: "0", photo: 130 };
+    const unassessed = list.every((f) => !f.timeline && (f.rootCauseCategories ?? []).length === 0 && (f.impactAreas ?? []).length === 0);
     return (
+      <>
+      {unassessed && list.length > 0 && (
+        <p data-testid="report-unassessed-note" style={{ fontSize: 10, color: INK_SOFT, margin: "0 0 6px" }}>Root cause, impact and urgency have not yet been assessed for these findings (post-audit triage). A dash means not yet assessed.</p>
+      )}
       <table className="rr-table rr-findings">
         <thead>
           <tr>
@@ -760,7 +782,7 @@ export default function ReviewRiskReport({
                 </td>
                 <td>
                   {(f.rootCauseCategories ?? []).length === 0 && (f.impactAreas ?? []).length === 0 ? (
-                    <span style={{ color: INK_SOFT }}>Not yet assessed</span>
+                    <span style={{ color: INK_SOFT }}>{"\u2014"}</span>
                   ) : (
                     <>
                       {(f.rootCauseCategories ?? []).length > 0 && (
@@ -781,7 +803,7 @@ export default function ReviewRiskReport({
                 </td>
                 <td>
                   <TimelineBadge timeline={f.timeline} />
-                  <div style={{ fontSize: 9, color: INK_SOFT, marginTop: 4 }}>{priorityFor(f) ? `Priority ${priorityFor(f)!.priority}` : "Risk not assessed"}</div>
+                  {(priorityFor(f) || f.timeline) && <div style={{ fontSize: 9, color: INK_SOFT, marginTop: 4 }}>{priorityFor(f) ? `Priority ${priorityFor(f)!.priority}` : "Risk not assessed"}</div>}
                 </td>
                 {hasPlan && <td className="rr-plan" style={{ color: f.actionPlan ? undefined : INK_SOFT }}>{f.actionPlan || "\u2014"}</td>}
                 <td>
@@ -793,6 +815,7 @@ export default function ReviewRiskReport({
           }),
         ])}
       </table>
+      </>
     );
   };
 
@@ -866,7 +889,7 @@ export default function ReviewRiskReport({
                 )}
                 {lead}
               </td>
-              <td>{note || "\u2014"}</td>
+              <td>{note ? <ListText text={note} /> : <span style={{ color: INK_SOFT }}>Not yet specified</span>}</td>
             </tr>
           </tbody>
         );
@@ -878,7 +901,7 @@ export default function ReviewRiskReport({
   /* Strings that go into CSS `content:`; quotes and backslashes removed so a name
      can never break out of the declaration. */
   const cssSafe = (t: string) => t.replace(/["\\\n]/g, " ");
-  const runningHead = cssSafe(`Squawk Assurance \u00b7 ${discipline} \u00b7 ${entityCode} \u00b7 ${visitLabel}`);
+  const runningHead = cssSafe(reportRunningHead({ airportName: airport.name, discipline, revision: revisionLabel }));
   const stamp = cssSafe(
     `${generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })} ${generated.toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}`
   );
@@ -908,7 +931,7 @@ export default function ReviewRiskReport({
           size: A4 portrait;
           margin: 15mm 12mm 15mm 12mm;
           @top-left { content: "${runningHead}"; font-family: Arial, Helvetica, sans-serif; font-size: 8px; color: ${INK_SOFT}; }
-          @bottom-left { content: "Generated ${stamp} \\00B7 ${statusFor(approval) === "Final" ? "Final report" : "Audit report, updated as the audit progresses"}"; font-family: Arial, Helvetica, sans-serif; font-size: 7.5px; color: ${INK_SOFT}; }
+          @bottom-left { content: "Generated ${stamp} \\00B7 ${statusFor(approval) === "Final" ? "Final report" : "Audit report, updated as the audit progresses"}${FOOTER_BUILD}"; font-family: Arial, Helvetica, sans-serif; font-size: 7.5px; color: ${INK_SOFT}; }
           @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Arial, Helvetica, sans-serif; font-size: 8px; color: ${INK_SOFT}; }
         }
         @page :first { @top-left { content: none; } }
@@ -974,9 +997,12 @@ export default function ReviewRiskReport({
             {airport.name}
           </h1>
           <div style={{ fontSize: 16, fontWeight: 600, marginTop: 4 }}>{discipline}</div>
-          <div data-testid="report-status" style={{ display: "inline-block", marginTop: 10, padding: "3px 10px", border: "1px solid rgba(255,255,255,0.6)", borderRadius: 4, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
+          <div data-testid="report-status" style={{ display: "inline-block", marginTop: 10, marginRight: 0, padding: "3px 10px", border: "1px solid rgba(255,255,255,0.6)", borderRadius: 4, fontSize: 10.5, letterSpacing: 0.8, textTransform: "uppercase" }}>
             {statusLabel(statusFor(approval))}{revisionLabel ? ` \u00b7 ${revisionLabel}` : ""}
           </div>
+          <span data-testid="report-doc-control" style={{ marginLeft: 10, fontSize: 10.5, opacity: 0.8 }}>
+            Prepared by the TPJV audit team &middot; {approval ? `Approved by ${approval.approvedBy}` : "Not yet approved"} &middot; Issued to ACSA Asset Assurance only
+          </span>
           {statusFor(approval) === "Final" && approval && <div data-testid="report-approval" style={{ fontSize: 11, opacity: 0.9, marginTop: 6 }}>Approved by {approval.approvedBy} on {approval.approvedAt}</div>}
           <div style={{ fontSize: 12, opacity: 0.85, marginTop: 8 }}>
             Audit period: {auditPeriodOf(airport) || visitLabel} &middot; Generated {generated.toLocaleDateString("en-ZA", { day: "numeric", month: "short", year: "numeric" })}
@@ -1047,6 +1073,17 @@ export default function ReviewRiskReport({
             summaries to the first page"): timeline, root cause and impact side by
             side, counted with the SAME countByMultiSelect every other roll-up uses
             ("one finding with 2 categories counts once in each"). */}
+        {/* THE SUMMARY IN WORDS (Sarel, 10 Dec 2026): the message before the tables.
+            Built only from the counts on this page, so it can never disagree with them. */}
+        <p data-testid="report-summary" style={{ margin: 0, padding: "10px 36px 0", fontSize: 10.5, lineHeight: 1.45, color: INK }}>
+          <strong>Summary.</strong>{" "}
+          {systemRows.reduce((n, r) => n + r.compliant, 0)} audit check{systemRows.reduce((n, r) => n + r.compliant, 0) === 1 ? " was" : "s were"} answered compliant.{" "}
+          {nonCompliances} non-compliance{nonCompliances === 1 ? " and " : "s and "}{observations} observation{observations === 1 ? " were" : "s were"} raised
+          {awaitingEvidence > 0 ? `, and ${awaitingEvidence} item${awaitingEvidence === 1 ? " is" : "s are"} awaiting evidence from the airport` : ""}.
+          {evidenceForDiscipline.length > 0 ? ` ${evidenceOutstanding.length} of ${evidenceForDiscipline.length} evidence requests are still outstanding.` : ""}
+          {previous.length > 0 ? ` Of ${previous.length} findings carried in from earlier audits, ${previous.filter((r) => r.status === "Closed").length} ${previous.filter((r) => r.status === "Closed").length === 1 ? "is" : "are"} closed, ${previous.filter((r) => r.status === "Open - repeat" || r.status === "Partially closed").length} remain open and ${previous.filter((r) => r.status !== "Closed" && r.status !== "Open - repeat" && r.status !== "Partially closed").length} are not yet verified.` : ""}
+        </p>
+
         {/* PAGE ONE READS TOP TO BOTTOM (Sarel, 9 Dec 2026: "too busy and scattered"):
             1 header, 2 the four headline numbers, 3 the per-asset-system breakdown,
             4 timeline | root cause | impact in one band, 5 previous findings and
@@ -1066,15 +1103,15 @@ export default function ReviewRiskReport({
             </div>
           </div>
           <table className="rr-table rr-compact">
-            <colgroup><col style={{ width: "40%" }} />{[0, 1, 2, 3, 4].map((i) => <col key={i} style={{ width: "12%" }} />)}</colgroup>
+            <colgroup><col style={{ width: "32%" }} />{[0, 1, 2, 3, 4].map((i) => <col key={i} style={{ width: "13.6%" }} />)}</colgroup>
             <thead>
               <tr>
                 <th>Asset system</th>
                 <th style={{ textAlign: "right" }}>Compliant</th>
-                <th style={{ textAlign: "right" }}>Non-compl.</th>
-                <th style={{ textAlign: "right" }}>Obs.</th>
-                <th style={{ textAlign: "right" }}>Awaiting</th>
-                <th style={{ textAlign: "right" }}>Findings</th>
+                <th style={{ textAlign: "right" }}>Non-compliant</th>
+                <th style={{ textAlign: "right" }}>Observations</th>
+                <th style={{ textAlign: "right" }}>Awaiting evidence</th>
+                <th style={{ textAlign: "right" }}>Total findings</th>
               </tr>
             </thead>
             <tbody>
@@ -1099,7 +1136,7 @@ export default function ReviewRiskReport({
             </tbody>
           </table>
           <p style={{ fontSize: 9, color: INK_SOFT, margin: "4px 0 0", lineHeight: 1.5 }}>
-          Compliant: audit checks answered compliant (not findings, so not in the Findings column). Non-compliances: requirements not met. Observations: matters noted that are not a breach. Awaiting evidence: reported as in place, nothing sighted yet. Findings: non-compliances + observations + awaiting evidence.
+          Compliant checks are not findings. Total findings = non-compliant + observations + awaiting evidence (reported as in place, nothing sighted yet).
         </p>
         </div>
 
@@ -1324,7 +1361,7 @@ export default function ReviewRiskReport({
                 {evidenceForDiscipline.map((e) => (
                   <tr key={e.id}>
                     <RefCell value={evidenceRef(e, evidenceDisciplineOf(e))} />
-                    <td>{scrubCodes(e.title || "") || "Evidence item"}</td>
+                    <td><ListText text={scrubCodes(e.title || "") || "Evidence item"} /></td>
                     <td>{e.system || "General"}</td>
                     <td style={{ fontWeight: 600 }}>{TRACKING_LABEL[trackingStage(e)]}</td>
                     <td>{evidenceFeedback(e)}</td>
@@ -1479,9 +1516,18 @@ export default function ReviewRiskReport({
           <div className="rr-annexure" style={{ padding: "24px 36px 24px" }}>
             <SectionHeading id="sec-annexure">Photographic annexure &middot; {annexureItems.length}</SectionHeading>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-              {annexureItems.map((x) => (
-                <AnnexureFigure key={x.a.id} attachment={x.a} n={figureNo.get(x.a.id) ?? 0} system={x.f.system} brief={x.brief} entityCode={entityCode} visitId={visitId} where={x.where} />
-              ))}
+              {(() => {
+                /* The same note under several photographs of one finding is written out once;
+                   the later photographs say which figure carries it. */
+                const seen = new Map<string, number>();
+                return annexureItems.map((x) => {
+                  const n = figureNo.get(x.a.id) ?? 0;
+                  const key = `${x.f.id}|${(x.a.caption?.trim() || x.brief).trim()}`;
+                  const first = seen.get(key);
+                  if (first === undefined) seen.set(key, n);
+                  return <AnnexureFigure key={x.a.id} attachment={x.a} n={n} system={x.f.system} brief={x.brief} entityCode={entityCode} visitId={visitId} where={x.where} sameAs={first} />;
+                });
+              })()}
             </div>
           </div>
         )}

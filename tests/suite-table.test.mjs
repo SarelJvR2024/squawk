@@ -44,6 +44,7 @@ const check = (name, cond, detail = "") => {
 const NEEDS_ALIAS = new Set([
   "reporttext.test.mjs",
   "checkresults.test.mjs",
+  "reportpolish.test.mjs",
   "reportmodel.test.mjs",
   "triage.test.mjs",
   "dedupe.test.mjs",
@@ -232,6 +233,7 @@ const WORDS = {
   "hundred-and-thirty-eight": 138,
   "hundred-and-thirty-nine": 139,
   "hundred-and-forty": 140,
+  "hundred-and-forty-one": 141,
   "hundred-and-ten": 110,
   "thirty-seven": 37,
   "twenty-four": 24, "twenty-five": 25, "twenty-six": 26,
