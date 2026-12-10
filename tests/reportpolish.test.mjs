@@ -1,0 +1,35 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+/* REPORT POLISH, 10 Dec 2026: the identity a client sees, the revision on the cover
+   matching the file, tables in reference order, no stray placeholders. */
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = (...p) => fs.readFileSync(path.join(here, "..", "src", ...p), "utf8");
+let failures = 0;
+const check = (name, ok) => { console.log(`${ok ? "PASS" : "FAIL"}  ${name}`); if (!ok) failures++; };
+
+const { reportRunningHead, revisionFor, revisionText, REPORT_PROGRAMME, FOOTER_BUILD } = await import("../src/lib/reportIdentity.ts");
+const { scrubCodes } = await import("../src/lib/reportText.ts");
+const report = src("components", "ReviewRiskReport.tsx");
+const page = src("app", "report", "page.tsx");
+
+check("the running header names the programme, airport, discipline and revision, never the tool", reportRunningHead({ airportName: "O.R. Tambo International Airport", discipline: "Civil", revision: "R03" }) === `${REPORT_PROGRAMME} · O.R. Tambo International Airport · Civil · R03` && !/Squawk/.test(REPORT_PROGRAMME));
+check("a missing revision leaves no dangling separator", !/· $/.test(reportRunningHead({ airportName: "A", discipline: "B" })));
+const reg = [{ revision: 1, status: "Interim", snapshot: "a" }, { revision: 3, status: "Interim", snapshot: "c" }];
+check("the cover shows the revision already issued for identical content (the file and the cover agree)", revisionFor(reg, "Interim", "c") === 3);
+check("new content is the next revision after the highest", revisionFor(reg, "Interim", "z") === 4 && revisionFor([], "Interim", "z") === 1);
+check("revision text is R + two digits", revisionText(3) === "R03" && revisionText(12) === "R12");
+check("the footer carries the build that drew the page", /Build /.test(FOOTER_BUILD) && /FOOTER_BUILD/.test(report) && /footerSuffix: FOOTER_BUILD/.test(page) && /NEXT_PUBLIC_BUILD_ID/.test(fs.readFileSync(path.join(here, "..", "next.config.ts"), "utf8")));
+check("the PDF header and the cover use the same helper", /reportRunningHead\(/.test(page) && /reportRunningHead\(/.test(report) && !/Squawk Assurance/.test(page + report));
+check("a stripped check code leaves no '(see )' behind", !/\(see\s*\)/.test(scrubCodes("Note: depends on the project (see F-0TBDV).")) && scrubCodes("Rest (see KSIA-CIV-014).") === "Rest.");
+check("findings and evidence are listed in reference-number order", /\(a\.refNo \?\? Infinity\) - \(b\.refNo \?\? Infinity\)/.test(report) && (report.match(/refNo \?\? Infinity/g) ?? []).length >= 4);
+check("a dash-typed list prints as a list", /function ListText/.test(report) && /<ListText text=/.test(report));
+check("an empty 'evidence needed' says so instead of a bare dash", /Not yet specified/.test(report));
+check("unassessed rows say so once above the table, not on every row", /data-testid="report-unassessed-note"/.test(report) && !/>Not yet assessed</.test(report));
+check("page one carries a document-control line and a summary in words", /data-testid="report-doc-control"/.test(report) && /data-testid="report-summary"/.test(report) && !/Prepared by \{auditor/.test(report));
+check("the breakdown headers are spelled out", /Non-compliant<\/th>/.test(report) && /Awaiting evidence<\/th>/.test(report) && /Total findings<\/th>/.test(report) && !/Non-compl\.</.test(report));
+check("the same note under several photographs of one finding is written once", /sameAs/.test(report) && /same finding as Figure/.test(report));
+
+console.log(`\n${failures === 0 ? "REPORT POLISH OK" : `${failures} FAILURES`}`);
+process.exit(failures ? 1 : 0);

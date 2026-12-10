@@ -78,7 +78,7 @@ function repairGlitches(text: string): string {
 }
 
 /** What a finding prints when the auditor has not yet written what was found. */
-export const PENDING_PLACEHOLDER = "[Defect assessment pending]";
+export const PENDING_PLACEHOLDER = "Description to follow.";
 
 /** Internal database ids ("F-0TBDV") and audit check reference codes
  *  ("KSIA-CIV-055") never belong in a report: they mean nothing to the reader
@@ -90,6 +90,8 @@ const CODE_RES: RegExp[] = [
 export function scrubCodes(text: string): string {
   let t = text;
   for (const re of CODE_RES) t = t.replace(re, "");
+  /* "(see CIV-014)" loses its code and must not leave "(see )" behind. */
+  t = t.replace(/\(\s*(?:see|refer to|ref\.?|cf\.?)\s*\)/gi, "").replace(/\s+see\s*(?=[.,;])/gi, "");
   return t.replace(/\(\s*\)/g, "").replace(/\s{2,}/g, " ").replace(/\s+([.,;:])/g, "$1").trim();
 }
 

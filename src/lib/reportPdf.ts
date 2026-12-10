@@ -21,8 +21,10 @@
  *  selectable text and uses the report's @page rules instead. */
 
 export interface ReportPdfMeta {
-  /** Running header, pages 2 onward, e.g. "Squawk Assurance · Civil · FAPE · Nov 2026". */
+  /** Running header, pages 2 onward, e.g. "TPJV · ACSA Asset Assurance Audit · O.R. Tambo International Airport · Civil · R03". */
   header?: string;
+  /** Added to the footer after the status line, e.g. " · Build 2c903dd". */
+  footerSuffix?: string;
 }
 
 /** A place a page may end, and what a following page needs repeated above it. */
@@ -202,7 +204,7 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
     pdf.setFontSize(7.5);
     pdf.setTextColor(110);
     if (i > 0 && meta.header) pdf.text(meta.header, MX, 9);
-    pdf.text(`Generated ${stamp} · Audit report, updated as the audit progresses`, MX, pageH - 7);
+    pdf.text(`Generated ${stamp} · Audit report, updated as the audit progresses${meta.footerSuffix ?? ""}`, MX, pageH - 7);
     pdf.text(`Page ${i + 1} of ${slices.length}`, pageW - MX, pageH - 7, { align: "right" });
   }
   pdf.save(filename);

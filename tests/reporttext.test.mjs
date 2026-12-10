@@ -37,7 +37,7 @@ check("a long finding is neither flagged nor altered beyond tidy", (() => {
 check("briefOf cuts at a word boundary and ends with an ellipsis", (() => { const b = briefOf("The runway edge light is cracked and the cover is missing near the holding point", 40); return b.length <= 42 && b.endsWith("…") && !/\s…$/.test(b); })());
 
 /* ---- 28 Nov 2026 FAPE Civil review ---- */
-check("the placeholder is '[Defect assessment pending]'", PENDING_PLACEHOLDER === "[Defect assessment pending]" && QUESTION_ONLY_PLACEHOLDER === PENDING_PLACEHOLDER);
+check("the placeholder is 'Description to follow.' (10 Dec 2026: no square-bracket stand-in in a client report)", PENDING_PLACEHOLDER === "Description to follow." && QUESTION_ONLY_PLACEHOLDER === PENDING_PLACEHOLDER);
 check("'— Defect detail to be confirmed by the auditor.' is stripped from the end of a finding", stripPlaceholders("Pothole at the gate \u2014 Defect detail to be confirmed by the auditor.") === "Pothole at the gate");
 check("'N voice note(s) on file' and '[N] voice notes on file' are stripped", !/voice note/i.test(stripPlaceholders("Cracked kerb. 1 voice note on file")) && !/voice note/i.test(stripPlaceholders("Cracked kerb [N] voice notes on file")));
 check("a finding with nothing but the placeholder prints '[Defect assessment pending]'", reportFindingText({ title: "Defect detail to be confirmed by the auditor.", description: "", id: "F-0TBDV" }).text === PENDING_PLACEHOLDER);

@@ -5,7 +5,7 @@ device, a real network, a real Supabase project, and a person who can tell
 whether a photograph shows the right panel. That file is the dry run's
 checklist; this one is what runs without anybody watching.
 
-Hundred-and-forty suites, no framework. Thirteen need a running server; hundred-and-twenty-seven do not.
+Hundred-and-forty-one suites, no framework. Thirteen need a running server; hundred-and-twenty-eight do not.
 **Check each suite's exit status, not its output**: a `for` loop over
 them reports the status of the loop.
 
@@ -71,6 +71,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `reference.test.mjs` | no | 25 |
 | `checkresult.test.mjs` | no | 24 |
 | `checkresults.test.mjs` | no | 26 |
+| `reportpolish.test.mjs` | no | 15 |
 | `channel-counts.test.mjs` | no | 11 |
 | `refresh.test.mjs` | no | 10 |
 | `portals.test.mjs` | no | 33 |
@@ -191,7 +192,7 @@ node --experimental-transform-types --import ./tests/alias.mjs tests/graph.test.
 | `shared.js` | starts its own | 64 |
 | `a11y.js` | yes | 156 |
 
-**5,165 assertions in total**, every count above verified by running the suite,
+**5,180 assertions in total**, every count above verified by running the suite,
 not by remembering what it used to be. Two in this table were wrong the first
 time that was done; **eight more had gone stale by 2026-09-10, one suite was
 missing from the table entirely, and the total was understated by 223** —
