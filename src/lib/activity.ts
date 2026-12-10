@@ -87,6 +87,7 @@ const COMPLIANCE_LABEL: Record<string, string> = {
   NC: "Non-compliant",
   "N/A": "Not applicable",
   NV: "Not available",
+  OBS: "Observation",
 };
 
 const complianceLabel = (c: string | null) =>

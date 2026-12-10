@@ -92,7 +92,8 @@ const NO_SYSTEM = "No asset system recorded";
 const EVIDENCE_VERDICT_LABEL: Record<string, string> = {
   C: "Compliant",
   NC: "Non-compliant",
-  NV: "Not Verified",
+  NV: "Needs evidence",
+  OBS: "Observation",
 };
 const evidenceVerdictTone = (v: string): Tone =>
   v === "C" ? "good" : v === "NC" ? "bad" : "warn";

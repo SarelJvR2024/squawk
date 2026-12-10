@@ -88,8 +88,8 @@ check(
 );
 check(
   "the Evidence row opens evidenceStatus, the Walk row opens walkabout — not swapped",
-  /onClick=\{\(\) => setSheet\("evidenceStatus"\)\}/.test(src) &&
-    /onClick=\{\(\) => setSheet\("walkabout"\)\}/.test(src)
+  /onEvidenceDetails=\{\(\) => setSheet\("evidenceStatus"\)\}/.test(src) &&
+    /onWalkDetails=\{\(\) => setSheet\("walkabout"\)\}/.test(src)
 );
 check(
   "the Issues count only opens its Sheet when there is something raised to show",

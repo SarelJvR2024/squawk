@@ -89,8 +89,8 @@ check(
   /export type EvidenceComplianceRating = "compliant" \| "partial" \| "nonCompliant";/.test(types)
 );
 check(
-  "the app-wide Compliance type is untouched — still exactly C/NC/N-A/NV",
-  /export type Compliance = "C" \| "NC" \| "N\/A" \| "NV";/.test(types)
+  "the app-wide Compliance type is the four old values plus OBS (10 Dec 2026) — nothing renamed",
+  /export type Compliance = "C" \| "NC" \| "N\/A" \| "NV" \| "OBS";/.test(types)
 );
 check(
   "the version bumped again, to at least 42",

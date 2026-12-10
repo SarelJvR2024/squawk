@@ -72,7 +72,7 @@ function pct(n: number, total: number) {
 }
 
 function complianceTone(v: string | null | undefined): Tone {
-  return v === "C" ? "good" : v === "NC" ? "bad" : v === "NV" ? "warn" : "neutral";
+  return v === "C" ? "good" : v === "NC" ? "bad" : v === "NV" ? "warn" : v === "OBS" ? "accent" : "neutral";
 }
 
 export default function DashboardPage() {
@@ -158,6 +158,7 @@ export default function DashboardPage() {
       C: by("C"),
       NC: by("NC"),
       NV: by("NV"),
+      OBS: by("OBS"),
       NA: by("N/A"),
       open: scope.length - captured.length,
     };
@@ -307,7 +308,7 @@ export default function DashboardPage() {
    *  for a quiet labelled row — a dot, a label, a smaller number — the
    *  same "name it, don't just colour it" rule `kpi`'s own tone already
    *  follows. No number here changes; only how loudly it is drawn. */
-  const breakdown = (label: string, value: number, tone?: "good" | "bad" | "warn") => (
+  const breakdown = (label: string, value: number, tone?: "good" | "bad" | "warn" | "acc") => (
     <div key={label} className="flex items-center gap-[7px]">
       <span
         aria-hidden
@@ -512,6 +513,7 @@ export default function DashboardPage() {
                 {breakdown("Compliant", stats.C, "good")}
                 {breakdown("Non-compliant", stats.NC, "bad")}
                 {breakdown("Awaiting evidence", stats.NV, "warn")}
+                {breakdown("Observations", stats.OBS, "acc")}
                 {breakdown("Not applicable", stats.NA)}
               </div>
             </div>

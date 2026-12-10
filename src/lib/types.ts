@@ -3,7 +3,18 @@
  *  instance (what was found on one visit) so the checklist can change
  *  between cycles without corrupting history. */
 
-export type Compliance = "C" | "NC" | "N/A" | "NV";
+/** THE RESULT OF ONE WAY OF CHECKING (Sarel, 10 Dec 2026). Every audit check is
+ *  worked three ways (interview, evidence, walk) and each way ends in one of
+ *  these, or N/A when that way does not apply:
+ *    C   Compliant       everything is as it should be.
+ *    NV  Needs evidence  something is still outstanding (stored "NV" for
+ *                        history; the word on screen is "Needs evidence").
+ *    NC  Non-compliant   a policy or procedure is not adhered to.
+ *    OBS Observation     not perfect, not a non-compliance, but worth logging
+ *                        or mentioning.
+ *  See docs/check-results.md. The check's overall result is the worst of the
+ *  answered ones, NC then NV then OBS then C (`checkOverall`). */
+export type Compliance = "C" | "NC" | "N/A" | "NV" | "OBS";
 
 /** Whether the evidence a check needs has actually been produced — a
  *  question separate from the compliance verdict itself (a check can be
@@ -729,6 +740,9 @@ export interface Response {
    *
    *  Optional, additive. */
   evidenceNA?: boolean;
+  /** The auditor's own "evidence done" tick (10 Dec 2026). With evidence items
+   *  linked to the check, all of them being settled also counts as done. */
+  evidenceDone?: boolean;
   /** THE REVIEWER'S OWN SIGN-OFF, ON THIS CHECK — a separate question from
    *  `compliance` (what the asset is) and from `evidenceStatus` (whether
    *  proof exists). This is "is the RECORD itself done — right observation,

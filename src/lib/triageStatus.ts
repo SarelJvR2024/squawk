@@ -22,7 +22,7 @@ const NONE: ChannelStatus = { tone: "none", label: "not done yet" };
    screen's own Interview / Evidence / Walk row writes, so tapping a button
    there is what moves the icon. */
 
-const isSet = (c: Compliance | null | undefined) => c === "C" || c === "NC" || c === "NV";
+const isSet = (c: Compliance | null | undefined) => c === "C" || c === "NC" || c === "NV" || c === "OBS";
 
 /** Interview: was the audit check discussed? Done is the ✓ on the check, or any
  *  verdict recorded for it (answering the check means it was discussed). */
@@ -37,7 +37,7 @@ export function inspectionStatus(r?: Response): ChannelStatus {
   if (r?.walkNA) return { tone: "na", label: "Walk: not applicable" };
   const verdict = r?.siteInspection ?? r?.fieldCompliance;
   const note = (r?.fieldObservation ?? "").trim();
-  const pickedUp = verdict === "NC" || verdict === "NV" || !!note;
+  const pickedUp = verdict === "NC" || verdict === "NV" || verdict === "OBS" || !!note;
   if (r?.fieldDoneAt || isSet(verdict) || note)
     return { tone: "good", label: pickedUp ? "Walk: done, something picked up" : "Walk: done, nothing picked up" };
   return { tone: "none", label: "Walk: not done yet" };

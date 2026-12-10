@@ -233,7 +233,7 @@ check(
 
 check(
   "raiseFindingFromCheck is declared on the store interface",
-  /raiseFindingFromCheck: \(checkId: string\) => string;/.test(store)
+  /raiseFindingFromCheck: \(checkId: string, type\?: "non-compliance" | "observation"\) => string;/.test(store)
 );
 
 const summary = failures === 0 ? "COMPLIANCE-FINDING OK" : `${failures} FAILURES`;

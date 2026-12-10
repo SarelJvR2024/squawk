@@ -108,9 +108,9 @@ check("evidenceNA exists on Response, additive, same shape as interviewNA/walkNA
 
 const detail = src("src", "components", "CheckDetail.tsx");
 check("the Evidence row has its own N/A button, same pattern as Interview/Walk's", () =>
-  assert.match(detail, /onClick=\{\(\) => patch\(check\.id, \{ evidenceNA: !r\.evidenceNA \}\)\}/));
+  assert.match(detail, /onEvidenceNA=\{\(\) => patch\(check\.id, \{ evidenceNA: !r\.evidenceNA, evidenceDone: false \}\)\}/));
 check("evidenceNA takes priority in the row's own status pill, same as evidenceStatus === 'noneAvailable' already did", () =>
-  assert.match(detail, /r\.evidenceNA \|\| r\.evidenceStatus === "noneAvailable"/));
+  assert.match(src("src", "components", "CheckChannels.tsx"), /r\.evidenceNA \|\| r\.evidenceStatus === "noneAvailable"/));
 
 /* ---------- the By-document view actually uses the new status model ---------- */
 

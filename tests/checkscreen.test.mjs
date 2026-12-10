@@ -43,6 +43,7 @@ const detail = src("components", "CheckDetail.tsx");
    renders it via <AcsaRequirementPanel>, the literal text being checked for
    lives in the extracted file now. */
 const acsaPanel = src("components", "AcsaRequirementPanel.tsx");
+const channelsSrc = src("components", "CheckChannels.tsx");
 const detailAndPanel = detail + acsaPanel;
 const css = src("app", "globals.css");
 
@@ -66,9 +67,9 @@ const at = (needle) => codeOnly.indexOf(needle);
 
 check(
   "THE QUESTION AND THE CHANNEL ROWS ARE NOT BEHIND A SHEET — on screen by default",
-  at("{check.question}") < at('font-semibold">Interview<') &&
-    at('font-semibold">Interview<') < at('font-semibold">Evidence<') &&
-    at('font-semibold">Evidence<') < at('font-semibold">Walk<') &&
+  at("{check.question}") < at("<CheckChannels") &&
+    channelsSrc.indexOf('title="Interview"') < channelsSrc.indexOf('title="Evidence"') &&
+    channelsSrc.indexOf('title="Evidence"') < channelsSrc.indexOf('title="Walk"') &&
     !/role="tablist"/.test(codeOnly),
   "the tab strip is gone outright, not relabelled — everything build prompt 3 names a row is flat content, not a panel you switch to"
 );
@@ -83,7 +84,7 @@ check(
 check(
   "ONLY THE IDENTITY IS PINNED NOW — the question, rows, note and Observation scroll normally",
   at('className="sticky top-0 z-[6] border-b px-5') < at("{check.question}") &&
-    at("{check.question}") < at("Interview"),
+    at("{check.question}") < at("<CheckChannels"),
   "build prompt 3: 'One slim header' — the old version pinned the question and the tab strip too; this one pins only the check's own identity and heading"
 );
 
@@ -120,8 +121,8 @@ const header = codeOnly.slice(
 const pinnedBar = codeOnly.slice(at('className="sticky bottom-0 z-[7]'));
 
 check(
-  "THE COMPLIANCE BUTTONS ARE IN THE PINNED BOTTOM BAR, WITH NEXT CHECK",
-  /STATUSES\.map\(/.test(pinnedBar) && /setCompliance\(check\.id/.test(pinnedBar),
+  "THE CHECK'S OVERALL RESULT IS IN THE PINNED BOTTOM BAR, WITH NEXT CHECK — derived, not a second set of buttons",
+  /checkOverall\(r\)/.test(pinnedBar) && /data-testid="check-overall"/.test(pinnedBar) && !/STATUSES\.map\(/.test(pinnedBar),
   "they were the biggest thing on the screen and they were above the material the decision is made from"
 );
 
@@ -138,32 +139,30 @@ check(
 );
 
 check(
-  "FOUR IN ONE ROW AT EVERY WIDTH, AND BOTH QUALIFIERS STAY VISUALLY QUIETER",
-  /grid min-w-\[280px\] flex-1 grid-cols-4 gap-\[4px\]">/.test(codeOnly) &&
-    /const quiet = st\.group === "qualifier"/.test(codeOnly) &&
-    /quiet \? "border" : "border-\[1\.5px\]"/.test(codeOnly),
-  "two verdicts and two qualifiers (N/A, and NV) fit one row at every width — N/A and NV still shouldn't look like the same kind of answer as Discussed/Non-compliance"
+  "EACH CHANNEL CARD HAS A BIG DONE TOGGLE AND FOUR RESULTS: Compliant, Needs evidence, Non-compliant, Observation",
+  /RESULT_ORDER\.map\(\(k\) => \{/.test(channelsSrc) &&
+    /RESULT_ORDER: Compliance\[\] = \["C", "NV", "NC", "OBS"\]/.test(src("lib", "checkResults.ts")) &&
+    /aria-pressed=\{done && !na\}/.test(channelsSrc) &&
+    /role="radiogroup"/.test(channelsSrc),
+  "10 Dec 2026: the check is tracked three ways (discussion, evidence, inspection); each has a done state and one of four results"
 );
 
 check(
-  "the row comes from ONE list, so the keyboard and the screen cannot disagree",
+  "the hotkeys come from ONE list (STATUSES), so the keyboard and the result words cannot disagree",
   (codeOnly.match(/^export const STATUSES/gm) || []).length === 1 &&
-    /\{STATUSES\.map\(\(st\) => \{/.test(codeOnly),
+    /STATUSES\.find\(\(x\) => x\.hotkey === e\.key\)/.test(codeOnly),
   "a second array would let key 3 mean one thing to the hand and another to the eye"
 );
 
 check(
-  "the outcome buttons show the full word, not the ACSA code, at every width",
-  /<st\.Icon width=\{12\} height=\{12\} className="shrink-0" \/>\s*\n\s*<span>\{st\.label\}<\/span>/.test(
-    codeOnly
-  ) &&
-    !/<span className="sm:hidden">\{st\.short\}<\/span>/.test(codeOnly),
-  "a 390px screenshot showed C/NC — the button must read Discussed/Non-compliance/Not applicable at every width, not just from sm"
+  "the result buttons show the full word, not the ACSA code, at every width",
+  /<span>\{RESULT_LABEL\[k\]\}<\/span>/.test(channelsSrc),
+  "a 390px screenshot showed C/NC — the button must read Compliant / Needs evidence / Non-compliant / Observation in full"
 );
 
 check(
-  "and each is still a 44px target",
-  (codeOnly.match(/min-h-\[44px\] min-w-0 items-center justify-center/g) || []).length === 1
+  "and each result button is still a 40px target, the Done toggle 38px",
+  /min-h-\[40px\] min-w-0 items-center justify-center/.test(channelsSrc) && /min-h-\[38px\]/.test(channelsSrc)
 );
 
 check(
@@ -185,7 +184,7 @@ check(
 
 check(
   "and Next check sits in the same pinned block, not somewhere else",
-  /STATUSES\.map\(\(st\) => \{/.test(pinned) && /onClick=\{onNext\}/.test(pinned),
+  /checkOverall\(r\)/.test(pinned) && /onClick=\{onNext\}/.test(pinned),
   "what writes the answer and what commits it belong together — build prompt 2 (21 Nov 2026) replaced the separate Save/Save & next pair with the one commit-and-advance action onNext already is"
 );
 
@@ -293,18 +292,18 @@ check(
   "Sarel: a text box for what the evidence proves, and Compliant/Non-compliant/Not Verified"
 );
 check(
-  "the verdict buttons are exactly Compliant, Non-compliant and Not Verified — no N/A",
+  "the evidence verdict buttons read Compliant, Needs evidence, Non-compliant, Observation",
   /key: "C", label: "Compliant"/.test(codeOnly) &&
     /key: "NC", label: "Non-compliant"/.test(codeOnly) &&
-    /key: "NV", label: "Not Verified"/.test(codeOnly),
+    /key: "NV", label: "Needs evidence"/.test(codeOnly),
   "evidence cannot answer whether a check applies at all, only what it shows once it does"
 );
 
 check(
   "there is exactly ONE definition of the compliance buttons in the file",
   (codeOnly.match(/^export const STATUSES/gm) || []).length === 1 &&
-    (codeOnly.match(/(?<!EVIDENCE_)STATUSES\.map\(/g) || []).length === 1,
-  "one array, mapped once — a second copy would be a second thing to keep in step"
+    (codeOnly.match(/(?<!EVIDENCE_)STATUSES\.map\(/g) || []).length === 0,
+  "10 Dec 2026: STATUSES only drives the hotkeys now; the on-screen buttons are the channel cards' own RESULT_ORDER"
 );
 
 /* --------------------------- NOTHING WAS DROPPED -------------------------- */
@@ -332,9 +331,9 @@ for (const [field, what] of fields) {
 
 check(
   "Interview, Evidence and Walk each gate on their own channel — a switched-off channel's row is not shown",
-  /\{channels\.interview && \(/.test(codeOnly) &&
-    /\{channels\.evidence && \(/.test(codeOnly) &&
-    /\{channels\.walk && \(/.test(codeOnly),
+  /\{channels\.interview && \(/.test(channelsSrc) &&
+    /\{channels\.evidence && \(/.test(channelsSrc) &&
+    /\{channels\.walk && \(/.test(channelsSrc),
   "build prompt 3: 'A row for a switched-off channel is not shown'"
 );
 
@@ -456,8 +455,8 @@ check(
   /data-testid="check-toolbar"/.test(detail) && /flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail) && !/REFERENCE ROW — always shown/.test(detail)
 );
 check(
-  "Interview / Evidence / Walk hug their content in one wrapping row (no wide empty gaps) and the strip cannot be squashed on a short window",
-  /md:flex-row md:flex-wrap md:items-center/.test(detail) && /flex shrink-0 flex-col gap-x-7/.test(detail) && /flex shrink-0 flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail)
+  "Interview / Evidence / Walk are three cards side by side from md, stacked on a phone, and the strip cannot be squashed on a short window",
+  /md:grid-cols-3/.test(channelsSrc) && /data-testid="check-channels"/.test(channelsSrc) && /flex shrink-0 flex-nowrap items-center gap-\[5px\] overflow-x-auto/.test(detail)
 );
 check(
   "an issue is typed in place: Enter raises it on this check, no Add tap and no sheet first, with no type chosen (it is classified Non-compliance or Observation later), and Details… still opens the full capture sheet",

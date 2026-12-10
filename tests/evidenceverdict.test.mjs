@@ -86,10 +86,11 @@ check(
 /* ---- the UI: a text box, and all four verdicts -------------------------- */
 
 check(
-  "EVIDENCE_VERDICTS carries all four of Compliance's values, including N/A",
+  "EVIDENCE_VERDICTS carries every Compliance value, including N/A and Observation",
   /key: "C", label: "Compliant"/.test(codeOnly) &&
     /key: "NC", label: "Non-compliant"/.test(codeOnly) &&
-    /key: "NV", label: "Not Verified"/.test(codeOnly) &&
+    /key: "NV", label: "Needs evidence"/.test(codeOnly) &&
+    /key: "OBS", label: "Observation"/.test(codeOnly) &&
     /key: "N\/A", label: "Not Applicable"/.test(codeOnly),
   "Sarel, 20 Oct 2026, reviewing the Review screen's button rows: 'should be compliant, non-compliant, not verified, not applicable' — overriding the original three-value set for consistency with the audit check's own verdict"
 );

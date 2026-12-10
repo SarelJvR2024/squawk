@@ -2131,7 +2131,9 @@ function IssuesPageInner() {
                                   ? "good"
                                   : rr.compliance === "NV"
                                     ? "warn"
-                                    : "neutral"
+                                    : rr.compliance === "OBS"
+                                      ? "accent"
+                                      : "neutral"
                           }
                         label={rr?.compliance ?? "Not captured"}
                         />
@@ -2154,7 +2156,9 @@ function IssuesPageInner() {
                                   ? "good"
                                   : rr?.compliance === "NV"
                                     ? "warn"
-                                    : "neutral"
+                                    : rr?.compliance === "OBS"
+                                      ? "accent"
+                                      : "neutral"
                             }
                           >
                             {rr?.compliance ?? "OPEN"}

@@ -55,7 +55,7 @@ export interface CombinePlan {
   system: string;
 }
 
-const bad = (c: unknown) => c === "NC" || c === "NV";
+const bad = (c: unknown) => c === "NC" || c === "NV" || c === "OBS";
 const clean = (s: string | undefined | null) => (s ?? "").trim();
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const keyOf = (stage: NoteStage, text: string) => `${stage}|${norm(text).slice(0, 240)}`;
@@ -262,7 +262,7 @@ export function planPullIn(input: {
         ? "nc"
         : r?.compliance === "NV" || r?.fieldCompliance === "NV" || r?.evidenceVerdict === "NV"
           ? "evidence"
-          : r?.compliance === "C" || r?.fieldCompliance === "C"
+          : r?.compliance === "C" || r?.fieldCompliance === "C" || r?.compliance === "OBS" || r?.fieldCompliance === "OBS" || r?.siteInspection === "OBS"
             ? "discussed"
             : r?.compliance === "N/A"
               ? "na"

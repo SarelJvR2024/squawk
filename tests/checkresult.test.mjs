@@ -44,11 +44,11 @@ const check = (name, cond, detail2 = "") => {
 
 check(
   "Discussed is key C, hotkey 1 — the stored value and ACSA's own code are untouched",
-  /key: "C",\s*hotkey: "1",\s*label: "Discussed – no issues",\s*short: "C",/.test(detail)
+  /key: "C",\s*hotkey: "1",\s*label: "Compliant",\s*short: "C",/.test(detail)
 );
 check(
   "Non-compliance is key NC, hotkey 2",
-  /key: "NC",\s*hotkey: "2",\s*label: "Non-compliance",\s*short: "NC",/.test(detail)
+  /key: "NC",\s*hotkey: "2",\s*label: "Non-compliant",\s*short: "NC",/.test(detail)
 );
 check(
   "Not applicable is key N/A, hotkey 3",
@@ -56,20 +56,21 @@ check(
 );
 check(
   "Requires evidence to verify is still there, key NV, hotkey 6 — not removed",
-  /key: "NV",\s*hotkey: "6",\s*label: "Requires evidence to verify",\s*short: "NV",/.test(
+  /key: "NV",\s*hotkey: "6",\s*label: "Needs evidence",\s*short: "NV",/.test(
     detail
   ),
   "the build-prompts doc's \"exactly three\" describes the three above, not this one"
 );
 check(
-  "exactly four STATUSES entries — no fifth invented, none of the old 4/5 revived",
-  (detail.match(/key: "(C|NC|N\/A|NV)",\s*hotkey: "\d",/g) ?? []).length === 4
+  "exactly five STATUSES entries — Observation (hotkey 7) is the fifth, none of the old 4/5 revived",
+  (detail.match(/key: "(C|NC|N\/A|NV|OBS)",\s*hotkey: "\d",/g) ?? []).length === 5 &&
+    /key: "OBS",\s*hotkey: "7",\s*label: "Observation"/.test(detail)
 );
 
 check(
-  "the stored Compliance type is unchanged — four keys, same as before this prompt",
-  /export type Compliance = "C" \| "NC" \| "N\/A" \| "NV";/.test(types),
-  "no migration needed: the labels moved, the stored values never did"
+  "the stored Compliance type is the four old values plus OBS — nothing renamed, no migration",
+  /export type Compliance = "C" \| "NC" \| "N\/A" \| "NV" \| "OBS";/.test(types),
+  "10 Dec 2026: Observation added as a result; the stored values C/NC/N/A/NV never moved"
 );
 
 /* ----------------- Part 2: SharePoint and exports read the SAME code ----- */

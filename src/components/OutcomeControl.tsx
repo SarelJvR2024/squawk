@@ -1,7 +1,7 @@
 "use client";
 
 import type { Compliance } from "@/lib/types";
-import { IconCheck, IconClock, IconDash, IconX } from "@/components/ui/icons";
+import { IconCheck, IconClock, IconDash, IconEye, IconX } from "@/components/ui/icons";
 
 /** THE OUTCOME OF ONE INSPECTION. One control, four segments.
  *
@@ -45,9 +45,10 @@ import { IconCheck, IconClock, IconDash, IconX } from "@/components/ui/icons";
 
 export const OUTCOMES: { key: Compliance; label: string; Icon: typeof IconCheck }[] = [
   { key: "C", label: "Compliant", Icon: IconCheck },
+  { key: "NV", label: "Needs evidence", Icon: IconClock },
   { key: "NC", label: "Non-compliant", Icon: IconX },
+  { key: "OBS", label: "Observation", Icon: IconEye },
   { key: "N/A", label: "N/A", Icon: IconDash },
-  { key: "NV", label: "Not verified", Icon: IconClock },
 ];
 
 export default function OutcomeControl({
@@ -70,7 +71,7 @@ export default function OutcomeControl({
     <div
       role="radiogroup"
       aria-label="Outcome"
-      className="grid w-full grid-cols-4 gap-[3px] rounded-[11px] border p-[3px]"
+      className="grid w-full grid-cols-5 gap-[3px] rounded-[11px] border p-[3px]"
       /* The trough carries a border as well as a fill. Without it, four white
          segments on a white card read as four separate buttons again — which
          is the thing this replaced. */
@@ -86,7 +87,7 @@ export default function OutcomeControl({
             aria-checked={on}
             aria-label={label}
             onClick={() => onChange(on ? null : key)}
-            className="flex flex-col items-center justify-center gap-[3px] rounded-[8px] font-display text-[10.5px] font-semibold transition-[var(--t)] active:translate-y-[1px]"
+            className="flex flex-col items-center justify-center gap-[3px] rounded-[8px] font-display text-[10px] font-semibold leading-tight transition-[var(--t)] active:translate-y-[1px]"
             style={{
               minHeight: size,
               /* Solid fill, white ink and a lift for the chosen one; a quiet
