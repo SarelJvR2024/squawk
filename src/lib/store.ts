@@ -4561,7 +4561,7 @@ export const useStore = create<State>()(
             adhoc: [...(d.adhoc ?? []), item],
           }));
           set({ lastSavedAt: Date.now() });
-          if (a.outcome === "NC" && a.findingId == null) {
+          if ((a.outcome === "NC" || a.outcome === "OBS") && a.findingId == null) {
             const findingId = get().raiseFindingFromAdhoc(item);
             get().updateAdhoc(id, { findingId });
           }
@@ -4581,7 +4581,7 @@ export const useStore = create<State>()(
              store rather than `p` alone, so a patch that only touches
              outcome still raises from the item's current description/
              discipline/system/area, not from an empty one. */
-          if (p.outcome === "NC" && p.findingId === undefined) {
+          if ((p.outcome === "NC" || p.outcome === "OBS") && p.findingId === undefined) {
             const item = (get().visitData().adhoc ?? []).find((x) => x.id === id);
             if (item && item.findingId == null) {
               const findingId = get().raiseFindingFromAdhoc(item);
@@ -4617,7 +4617,7 @@ export const useStore = create<State>()(
           const stuck = (get().visitData().adhoc ?? []).filter(
             (a) =>
               a.internal &&
-              a.outcome === "NC" &&
+              (a.outcome === "NC" || a.outcome === "OBS") &&
               a.findingId == null &&
               !(a.discipline && excluded.has(a.discipline))
           );

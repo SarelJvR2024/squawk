@@ -335,17 +335,23 @@ check(
 );
 check(
   "an item created already marked NC raises automatically, from the store, not the component that called addAdhoc",
-  /if \(a\.outcome === "NC" && a\.findingId == null\) \{\s*\n\s*const findingId = get\(\)\.raiseFindingFromAdhoc\(item\);\s*\n\s*get\(\)\.updateAdhoc\(id, \{ findingId \}\);/.test(
+  /if \(\(a\.outcome === "NC" \|\| a\.outcome === "OBS"\) && a\.findingId == null\) \{\s*\n\s*const findingId = get\(\)\.raiseFindingFromAdhoc\(item\);\s*\n\s*get\(\)\.updateAdhoc\(id, \{ findingId \}\);/.test(
     store
   ),
   "the one path an outcome-change check on an existing item cannot cover — there is no existing item yet"
 );
 check(
   "an existing item raises automatically the moment updateAdhoc sets its outcome to NC, regardless of which screen called it",
-  /if \(p\.outcome === "NC" && p\.findingId === undefined\) \{[\s\S]{0,200}get\(\)\.raiseFindingFromAdhoc\(item\);/.test(
+  /if \(\(p\.outcome === "NC" \|\| p\.outcome === "OBS"\) && p\.findingId === undefined\) \{[\s\S]{0,200}get\(\)\.raiseFindingFromAdhoc\(item\);/.test(
     store
   ),
   "this is the guarantee Sarel asked for: it fires for EVERY caller of updateAdhoc, not only AddItemSheet's own"
+);
+check(
+  "the same two guarantees also fire for an Observation outcome, not only Non-Compliant",
+  /if \(\(a\.outcome === "NC" \|\| a\.outcome === "OBS"\)/.test(store) &&
+    /if \(\(p\.outcome === "NC" \|\| p\.outcome === "OBS"\)/.test(store),
+  "an internal item marked Observation is just as invisible to the portal with no finding behind it as one marked NC — see externallyVisible() in sharepoint.ts"
 );
 check(
   "capture stays easy in the field — raising never requires a checkId",
@@ -367,7 +373,7 @@ check(
 );
 check(
   "AddItemSheet's outcome control and save() read back what the store already did, rather than raising a second finding on top of it",
-  /if \(o === "NC" && item\) \{\s*\n\s*const saved = useStore\.getState\(\)\.visitData\(\)\.adhoc\?\.find\(\(x\) => x\.id === item\.id\);/.test(
+  /if \(\(o === "NC" \|\| o === "OBS"\) && item\) \{\s*\n\s*const saved = useStore\.getState\(\)\.visitData\(\)\.adhoc\?\.find\(\(x\) => x\.id === item\.id\);/.test(
     sheet
   ) &&
     /const saved = useStore\.getState\(\)\.visitData\(\)\.adhoc\?\.find\(\(x\) => x\.id === id\);/.test(sheet),
@@ -391,8 +397,8 @@ check(
  *  once, for everything already stuck this way. */
 
 check(
-  "backfillInternalNcFindings exists on the store, scoped to internal+NC+un-findinged items",
-  /backfillInternalNcFindings: \(excludedDisciplines\) => \{\s*\n\s*const excluded = new Set\(excludedDisciplines \?\? \[\]\);\s*\n\s*const stuck = \(get\(\)\.visitData\(\)\.adhoc \?\? \[\]\)\.filter\(\s*\n\s*\(a\) =>\s*\n\s*a\.internal &&\s*\n\s*a\.outcome === "NC" &&\s*\n\s*a\.findingId == null/.test(
+  "backfillInternalNcFindings exists on the store, scoped to internal+(NC or OBS)+un-findinged items",
+  /backfillInternalNcFindings: \(excludedDisciplines\) => \{\s*\n\s*const excluded = new Set\(excludedDisciplines \?\? \[\]\);\s*\n\s*const stuck = \(get\(\)\.visitData\(\)\.adhoc \?\? \[\]\)\.filter\(\s*\n\s*\(a\) =>\s*\n\s*a\.internal &&\s*\n\s*\(a\.outcome === "NC" \|\| a\.outcome === "OBS"\) &&\s*\n\s*a\.findingId == null/.test(
     store
   ),
   "the exact condition externallyVisible excludes on — see that function's own comment in sharepoint.ts"
