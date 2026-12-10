@@ -35,6 +35,9 @@ check("the same note under several photographs of one finding is written once", 
 const shared = src("lib", "shared.ts");
 check("a single failed sync shows 'retrying', not the red error state", /FAILS_BEFORE_ERROR = 3/.test(shared) && /fails < FAILS_BEFORE_ERROR\s*\?\s*"retrying"/.test(shared));
 check("a good sync clears the failure count and a wrong passphrase goes straight to error", /setFails\(refused \|\| pushIncomplete \? \(n\) => n \+ 1 : 0\)/.test(shared) && /setFails\(FAILS_BEFORE_ERROR\)/.test(shared));
+check("a sync request has a deadline, so a hung one can no longer block every later tick", /SYNC_TIMEOUT_MS/.test(shared) && /AbortController/.test(shared));
+check("a dropped or non-JSON answer is retried once before it counts as a failed sync", /RETRY_PAUSE_MS/.test(shared) && /"transient" in got/.test(shared));
+check("the stored reason says what actually happened, not one catch-all sentence", /connection dropped/.test(shared) && /took too long/.test(shared) && /without data/.test(shared));
 const panel = src("components", "SharedPanel.tsx");
 check("the panel says Reconnecting / Needs attention, never 'NOT SYNCING'", /Reconnecting/.test(panel) && /Needs attention/.test(panel) && !/Not syncing/.test(panel));
 

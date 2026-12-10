@@ -383,6 +383,9 @@ const EVERY_MS = 30_000;
  *  on a site network is normal and the next tick fixes it — saying "not
  *  syncing" for that taught auditors to ignore the red state (10 Dec 2026). */
 const FAILS_BEFORE_ERROR = 3;
+/** How long one sync request may take, and the pause before its one retry. */
+const SYNC_TIMEOUT_MS = 25_000;
+const RETRY_PAUSE_MS = 2_000;
 
 export function useSharedRecord(): SharedRecord {
   const entity = useStore((s) => s.entity);
@@ -460,12 +463,8 @@ export function useSharedRecord(): SharedRecord {
       const since = Number(local.get(pushedKey(entity, visit)) ?? 0);
       const records = rowsToPush(since);
       const cursor = local.get(cursorKey(entity, visit));
-      const res = await fetch("/api/sync", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ passphrase, entity, visit, since: cursor, records }),
-      });
-      const json = (await res.json()) as {
+      const body = JSON.stringify({ passphrase, entity, visit, since: cursor, records });
+      type Answer = {
         error?: string;
         records?: SharedRow[];
         cursor?: string | null;
@@ -473,6 +472,55 @@ export function useSharedRecord(): SharedRecord {
         pulled?: number;
         confirmed?: ConfirmedRow[];
       };
+      /* ONE ATTEMPT, with a deadline. A request that hangs used to hold
+         `running` for ever, so every later tick returned early and the status
+         never moved. Anything that is not a clean JSON answer — the browser
+         dropping the connection, a gateway timeout page, a 502 from the
+         record store — is the same transient thing from this device's side. */
+      const attempt = async (): Promise<
+        { res: { ok: boolean; status: number }; json: Answer } | { transient: string }
+      > => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), SYNC_TIMEOUT_MS);
+        try {
+          const r = await fetch("/api/sync", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body,
+            signal: ctl.signal,
+          });
+          const j = (await r.json().catch(() => null)) as Answer | null;
+          if (!j) return { transient: `The server answered ${r.status} without data.` };
+          if (r.status >= 502 && r.status <= 504)
+            return { transient: j.error ?? `The shared record answered ${r.status}.` };
+          return { res: { ok: r.ok, status: r.status }, json: j };
+        } catch (e) {
+          return {
+            transient:
+              e instanceof DOMException && e.name === "AbortError"
+                ? "The shared record took too long to answer."
+                : "No answer from the server (connection dropped).",
+          };
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+      /* A dropped request on site signal is normal, and the very next request
+         usually works. Try once more after a short pause before calling it a
+         failed sync — pushing is safe to repeat (the record store keeps the
+         newer row, and the watermark only moves on confirmation). */
+      let got = await attempt();
+      if ("transient" in got) {
+        await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));
+        got = await attempt();
+      }
+      if ("transient" in got) {
+        setLastError(got.transient);
+        setFails((n) => n + 1);
+        setSyncState("error");
+        return;
+      }
+      const { res, json } = got;
       if (!res.ok) {
         /* A wrong passphrase is the one failure that should stop trying: the
            device is not going to guess it on the next tick. */
