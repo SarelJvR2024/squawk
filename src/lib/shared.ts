@@ -352,6 +352,7 @@ export type SharedState =
   | "offline"      // no signal
   | "syncing"
   | "synced"
+  | "retrying"     // the last attempt failed, but not often enough to call it broken
   | "error";
 
 export interface SharedRecord {
@@ -378,6 +379,10 @@ export interface SharedRecord {
  *  a latency nobody is waiting on: two auditors on the same audit need each
  *  other's work within a minute, not within a second. */
 const EVERY_MS = 30_000;
+/** Consecutive failed attempts before the status turns red. One dropped request
+ *  on a site network is normal and the next tick fixes it — saying "not
+ *  syncing" for that taught auditors to ignore the red state (10 Dec 2026). */
+const FAILS_BEFORE_ERROR = 3;
 
 export function useSharedRecord(): SharedRecord {
   const entity = useStore((s) => s.entity);
@@ -400,6 +405,7 @@ export function useSharedRecord(): SharedRecord {
   const [syncState, setSyncState] = useState<"idle" | "syncing" | "synced" | "error">("idle");
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
+  const [fails, setFails] = useState(0);
   const [moved, setMoved] = useState({ pushed: 0, pulled: 0 });
   /* A ref, not state: a re-render in the middle of a sync must not start a
      second one, and two syncs racing is how a device pushes its own stale copy
@@ -473,7 +479,8 @@ export function useSharedRecord(): SharedRecord {
         if (res.status === 401) {
           local.del(PASS_KEY);
           setUnlocked(false);
-        }
+          setFails(FAILS_BEFORE_ERROR);
+        } else setFails((n) => n + 1);
         setLastError(json.error ?? `The shared record answered ${res.status}.`);
         setSyncState("error");
         return;
@@ -569,9 +576,11 @@ export function useSharedRecord(): SharedRecord {
             ? "Some of this device's captures could not be confirmed as shared. Nothing is lost — they stay queued and this device will keep trying."
             : null)
       );
+      setFails(refused || pushIncomplete ? (n) => n + 1 : 0);
       setSyncState(refused || pushIncomplete ? "error" : "synced");
     } catch {
       setLastError("Could not reach the shared record.");
+      setFails((n) => n + 1);
       setSyncState("error");
     } finally {
       running.current = false;
@@ -658,7 +667,9 @@ export function useSharedRecord(): SharedRecord {
           ? "offline"
           : syncState === "idle"
             ? "syncing"
-            : syncState;
+            : syncState === "error" && fails < FAILS_BEFORE_ERROR
+              ? "retrying"
+              : syncState;
 
   return {
     state,

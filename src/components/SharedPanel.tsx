@@ -37,7 +37,18 @@ const WORDS: Record<string, { word: string; tone: string; says: string }> = {
   },
   syncing: { word: "Syncing", tone: "var(--ink-3)", says: "" },
   synced: { word: "Shared", tone: "var(--good)", says: "" },
-  error: { word: "Not syncing", tone: "var(--bad)", says: "" },
+  retrying: {
+    word: "Reconnecting",
+    tone: "var(--warn)",
+    says:
+      "The last attempt did not get through. Your work is saved on this device and this retries on its own.",
+  },
+  error: {
+    word: "Needs attention",
+    tone: "var(--bad)",
+    says:
+      "Several attempts in a row have not got through. Your work is saved on this device and nothing is lost.",
+  },
 };
 
 export default function SharedPanel() {
@@ -101,10 +112,13 @@ export default function SharedPanel() {
                   }.`
                 : "Everyone on this audit sees the same record. It syncs by itself.")}
           </span>
-          {shared.lastError && shared.state === "error" && (
-            <span className="mt-[5px] block text-[11.5px] leading-[1.5]" style={{ color: "var(--bad)" }}>
-              {shared.lastError} Nothing captured here is lost — it stays on this device and
-              goes up when the record answers again.
+          {shared.state === "error" && (
+            <span className="mt-[5px] block text-[11.5px] leading-[1.5]" style={{ color: "var(--ink-2)" }}>
+              {shared.lastSyncAt
+                ? `Last successful sync ${new Date(shared.lastSyncAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}. `
+                : ""}
+              Check your signal, then press Sync now. If it keeps happening, tell the audit lead.
+              {shared.lastError ? ` (${shared.lastError.replace(/\.$/, "")}.)` : ""}
             </span>
           )}
         </div>

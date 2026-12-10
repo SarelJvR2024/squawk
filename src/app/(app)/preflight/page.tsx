@@ -455,8 +455,10 @@ export default function PreflightPage() {
             ? "Waiting for signal — nothing is lost"
             : shared.state === "syncing"
               ? "Syncing…"
-              : shared.state === "error"
-                ? (shared.lastError ?? "The last sync failed")
+              : shared.state === "retrying"
+                ? "Reconnecting — your work is saved on this device"
+                : shared.state === "error"
+                  ? "Sync needs attention — check signal, then Sync now"
                 : `Synced${shared.lastSyncAt ? ` at ${new Date(shared.lastSyncAt).toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}` : ""}`,
     hint:
       !shared || shared.state === "off"
