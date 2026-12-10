@@ -197,10 +197,11 @@ check(
 );
 
 check(
-  "EVIDENCE_VERDICTS carries all four Compliance values, not three — Compliant, Non-compliant, Not Verified, Not Applicable",
+  "EVIDENCE_VERDICTS carries every Compliance value — Compliant, Needs evidence, Non-compliant, Observation, Not Applicable",
   /\{ key: "C", label: "Compliant"/.test(checkDetail) &&
     /\{ key: "NC", label: "Non-compliant"/.test(checkDetail) &&
-    /\{ key: "NV", label: "Not Verified"/.test(checkDetail) &&
+    /\{ key: "NV", label: "Needs evidence"/.test(checkDetail) &&
+    /\{ key: "OBS", label: "Observation"/.test(checkDetail) &&
     /\{ key: "N\/A", label: "Not Applicable"/.test(checkDetail)
 );
 

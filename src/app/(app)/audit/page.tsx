@@ -54,11 +54,11 @@ import OutcomeControl from "@/components/OutcomeControl";
 import { AttachmentStrip, PhotoButton, VoiceNoteButton, forgetMedia } from "@/components/Capture";
 import { Btn, Empty } from "@/components/ui/primitives";
 import { DisciplineSelect } from "@/components/ui/DisciplineSelect";
-import { IconCheck, IconClock, IconDash, IconLoop, IconX } from "@/components/ui/icons";
+import { IconCheck, IconClock, IconDash, IconEye, IconLoop, IconX } from "@/components/ui/icons";
 import auditTopicsData from "@/data/auditTopics.json";
 
-const VERDICT_ICON = { C: IconCheck, NC: IconX, "N/A": IconDash, NV: IconClock } as const;
-const VERDICT_COLOR = { C: "var(--good)", NC: "var(--bad)", "N/A": "var(--ink-3)", NV: "var(--warn)" } as const;
+const VERDICT_ICON = { C: IconCheck, NC: IconX, "N/A": IconDash, NV: IconClock, OBS: IconEye } as const;
+const VERDICT_COLOR = { C: "var(--good)", NC: "var(--bad)", "N/A": "var(--ink-3)", NV: "var(--warn)", OBS: "var(--accent, #3B5BDB)" } as const;
 
 /** THE INTERVIEW GROUPING. Sarel: "Find ways how to group the audit checks
  *  ie by documentation, by compliance certification, by maintenance tasks,

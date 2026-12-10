@@ -540,8 +540,8 @@ check(
   "an icon and a word survive sunlight, a projector and a colour-blind reader"
 );
 check(
-  "it is one control, not four cards",
-  /role="radiogroup"/.test(outcome) && /grid-cols-4/.test(outcome)
+  "it is one control, not five cards",
+  /role="radiogroup"/.test(outcome) && /grid-cols-5/.test(outcome)
 );
 check(
   "the same segment tapped twice clears the outcome",

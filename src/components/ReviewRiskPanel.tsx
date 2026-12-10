@@ -53,16 +53,18 @@ import type { Compliance, Finding } from "@/lib/types";
  *  recomputed here rather than imported since that component is local
  *  (not exported) and this is a presentation detail, not shared logic
  *  worth a new export. */
-const COMPLIANCE_TONE: Record<Compliance, "good" | "bad" | "warn" | "neutral"> = {
+const COMPLIANCE_TONE: Record<Compliance, "good" | "bad" | "warn" | "neutral" | "accent"> = {
   C: "good",
   NC: "bad",
   NV: "warn",
+  OBS: "accent",
   "N/A": "neutral",
 };
 const COMPLIANCE_LABEL: Record<Compliance, string> = {
   C: "Compliant",
   NC: "Non-compliant",
-  NV: "Not verified",
+  NV: "Needs evidence",
+  OBS: "Observation",
   "N/A": "Not applicable",
 };
 
@@ -1327,6 +1329,7 @@ function typeForOverall(overall: Compliance | null, current: Finding["findingTyp
   if (!overall || current === "observation") return null;
   if (overall === "NC") return "non-compliance";
   if (overall === "NV") return "needs-evidence";
+  if (overall === "OBS") return "observation";
   return "compliant";
 }
 
@@ -1349,11 +1352,12 @@ function ComplianceEditRow({
 }) {
   const opts: { key: Compliance; short: string }[] = [
     { key: "C", short: "Compliant" },
+    { key: "NV", short: "Needs evidence" },
     { key: "NC", short: "Non-compliant" },
-    { key: "NV", short: "Not verified" },
+    { key: "OBS", short: "Observation" },
     ...(allowNA ? [{ key: "N/A" as Compliance, short: "N/A" }] : []),
   ];
-  const tone: Record<Compliance, string> = { C: "#1F7A4D", NC: "#B3261E", NV: "#8A5A00", "N/A": "#5B5570" };
+  const tone: Record<Compliance, string> = { C: "#1F7A4D", NC: "#B3261E", NV: "#8A5A00", OBS: "#2F4BB0", "N/A": "#5B5570" };
   return (
     <div role="group" aria-label={label}>
       <div className="mb-[3px] flex items-baseline gap-[6px]">

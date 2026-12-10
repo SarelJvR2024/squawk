@@ -20,6 +20,7 @@ const STATUS_OPENER: Record<string, string> = {
   C: "The requirement was met.",
   NC: "The requirement was not met.",
   NA: "The requirement does not apply at this site.",
+  OBS: "Something was noted that is not a non-compliance but is worth recording.",
   NV: "The position could not be verified during the audit.",
 };
 

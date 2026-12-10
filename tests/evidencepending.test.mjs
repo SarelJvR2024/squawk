@@ -69,8 +69,8 @@ const union = types.match(/export type Compliance = ([^;]+);/);
 ok("Compliance is still declared as a union", !!union);
 const members = (union?.[1] ?? "").split("|").map((m) => m.trim().replace(/"/g, ""));
 ok(
-  "COMPLIANCE STILL HAS EXACTLY FOUR TOKENS — evidence-pending is not a fifth",
-  members.length === 4 && ["C", "NC", "N/A", "NV"].every((m) => members.includes(m)),
+  "COMPLIANCE IS THE FOUR OLD TOKENS PLUS OBS (10 Dec 2026) — evidence-pending is still not another",
+  members.length === 5 && ["C", "NC", "N/A", "NV", "OBS"].every((m) => members.includes(m)),
   members.join(",")
 );
 
@@ -151,8 +151,8 @@ ok(
    used to mean something else. */
 ok(
   "NON-COMPLIANCE IS STILL KEY 2, and the new NV verdict claims 6, never the retired 4/5",
-  /hotkey: "1",[\s\S]{0,200}label: "Discussed – no issues",/.test(detail) &&
-    /hotkey: "2",[\s\S]{0,80}label: "Non-compliance"/.test(detail) &&
+  /hotkey: "1",[\s\S]{0,200}label: "Compliant",/.test(detail) &&
+    /hotkey: "2",[\s\S]{0,80}label: "Non-compliant"/.test(detail) &&
     /hotkey: "3",[\s\S]{0,80}label: "Not applicable"/.test(detail) &&
     !/hotkey: "4"/.test(detail) &&
     !/hotkey: "5"/.test(detail) &&
@@ -181,7 +181,7 @@ ok(
    only one shape, not two, to drift out of step. */
 ok(
   "and the row is rendered by mapping STATUSES directly, so the keyboard and the screen cannot disagree",
-  /STATUSES\.map\(\(st\) => \{/.test(detail) &&
+  /STATUSES\.find\(\(x\) => x\.hotkey === e\.key\)/.test(detail) &&
     (detail.match(/^export const STATUSES/gm) ?? []).length === 1
 );
 

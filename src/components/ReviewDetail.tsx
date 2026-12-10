@@ -68,7 +68,7 @@ import type { Attachment, Check, Compliance } from "@/lib/types";
  *  (CheckDetail.tsx) — kept here rather than imported so this file's three
  *  compliance cells (and the derived combined one) all read it one way. */
 const complianceTone = (v: Compliance | null): Tone =>
-  v === "NC" ? "bad" : v === "C" ? "good" : v === "NV" ? "warn" : "neutral";
+  v === "NC" ? "bad" : v === "C" ? "good" : v === "NV" ? "warn" : v === "OBS" ? "accent" : "neutral";
 
 /** The three editable cells' own option lists, trimmed to what a `<select>`
  *  needs — the full `STATUSES`/`EVIDENCE_VERDICTS` entries also carry an

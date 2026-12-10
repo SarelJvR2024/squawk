@@ -24,6 +24,8 @@ import {
 import { modeLabels, needsDesk, needsField } from "@/lib/verification";
 import { checksOf } from "@/lib/register";
 import { trackingStage } from "@/lib/evidence";
+import CheckChannels, { ResultChip } from "./CheckChannels";
+import { checkOverall } from "@/lib/checkResults";
 import { AttachmentStrip, FileButton, PhotoButton, VoiceNoteButton } from "./Capture";
 import AcsaRequirementPanel from "./AcsaRequirementPanel";
 import { StandardsPanel, EvidenceListPanel } from "./CheckStandardsSheets";
@@ -38,6 +40,7 @@ import {
   IconClipboard,
   IconClock,
   IconDash,
+  IconEye,
   IconFlag,
   IconHelp,
   IconInfo,
@@ -118,7 +121,7 @@ export const STATUSES: {
   {
     key: "C",
     hotkey: "1",
-    label: "Discussed – no issues",
+    label: "Compliant",
     short: "C",
     Icon: IconCheck,
     tone: "good",
@@ -127,7 +130,7 @@ export const STATUSES: {
   {
     key: "NC",
     hotkey: "2",
-    label: "Non-compliance",
+    label: "Non-compliant",
     short: "NC",
     Icon: IconX,
     tone: "bad",
@@ -167,10 +170,21 @@ export const STATUSES: {
   {
     key: "NV",
     hotkey: "6",
-    label: "Requires evidence to verify",
+    label: "Needs evidence",
     short: "NV",
     Icon: IconClock,
     tone: "warn",
+    group: "qualifier",
+  },
+  /* 10 Dec 2026 — OBSERVATION: not perfect, not a non-compliance, but worth
+   *  logging. hotkey "7" (4 and 5 stay retired, see above). */
+  {
+    key: "OBS",
+    hotkey: "7",
+    label: "Observation",
+    short: "OBS",
+    Icon: IconEye,
+    tone: "acc",
     group: "qualifier",
   },
 ];
@@ -255,8 +269,9 @@ export const EVIDENCE_VERDICTS: {
   tone: string;
 }[] = [
   { key: "C", label: "Compliant", Icon: IconCheck, tone: "good" },
+  { key: "NV", label: "Needs evidence", Icon: IconHelp, tone: "warn" },
   { key: "NC", label: "Non-compliant", Icon: IconX, tone: "bad" },
-  { key: "NV", label: "Not Verified", Icon: IconHelp, tone: "warn" },
+  { key: "OBS", label: "Observation", Icon: IconEye, tone: "acc" },
   { key: "N/A", label: "Not Applicable", Icon: IconDash, tone: "neu" },
 ];
 
@@ -289,7 +304,7 @@ function RefText({ children }: { children: React.ReactNode }) {
 export const toneStyle = (tone: string, on: boolean, quiet = false): React.CSSProperties =>
   on
     ? {
-        background: `var(--${tone}-bg)`,
+        background: tone === "acc" ? "var(--acc-soft)" : `var(--${tone}-bg)`,
         borderColor: `var(--${tone})`,
         color: `var(--${tone})`,
         /* The lift (--e1) is new, 20 Oct 2026 — "make them look more modern and
@@ -560,13 +575,14 @@ export default function CheckDetail({
       if (hit) {
         const on = isOn(hit, r.compliance);
         setCompliance(check.id, on ? null : hit.key);
+        if (!on) patch(check.id, { interviewDone: true, interviewNA: false });
       }
       if (e.key === "ArrowRight") onNext();
       if (e.key === "ArrowLeft") onPrev();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [check.id, r.compliance, setCompliance, onNext, onPrev]);
+  }, [check.id, r.compliance, setCompliance, patch, onNext, onPrev]);
 
   /* ONE TABBED SPACE, not two columns of stacked panels.
    *
@@ -1166,11 +1182,6 @@ export default function CheckDetail({
    *  "done" and its Evidence channel reads "Open", because those are three
    *  different questions (was it asked, is the document in, was the asset
    *  seen), not three votes toward one answer. */
-  const interviewState: "done" | "na" | "empty" = r.interviewNA
-    ? "na"
-    : r.interviewDone
-      ? "done"
-      : "empty";
   /* Every EvidenceItem that names this check among its checkIds — the same
      many-to-many EvidenceReviewView.tsx already reads (one item can satisfy
      several checks, a check can need several items). "Settled" is received,
@@ -1181,7 +1192,14 @@ export default function CheckDetail({
   const evidenceSettled = evidenceItems.filter((e) =>
     ["received", "analysis", "returned"].includes(trackingStage(e))
   ).length;
-  const walkState: "done" | "na" | "empty" = r.walkNA ? "na" : r.fieldDoneAt ? "done" : "empty";
+  /* Evidence is done when the auditor ticks it, or when every evidence item
+     linked to the check has been received. */
+  const evidenceDone = !!r.evidenceDone || (evidenceItems.length > 0 && evidenceSettled === evidenceItems.length);
+  /* Choosing an interview result also marks the discussion done. */
+  const setInterviewResult = (v: Compliance | null) => {
+    setCompliance(check.id, v);
+    if (v) patch(check.id, { interviewDone: true, interviewNA: false });
+  };
 
   /* THE HEADER'S "N / M" — desk progress for THIS asset system only, the
      same pair capture/page.tsx's own per-system row already computes
@@ -1345,133 +1363,44 @@ export default function CheckDetail({
         </div>
       )}
 
-      {/* THE THREE CHANNEL ROWS, FIXED ORDER, SAME COLOURS EVERY TIME — build
-          prompt 3. A row for a channel Setup has switched off for this check
-          is not shown at all (channels.interview/evidence/walk, same test
-          every other screen in this redesign uses). Each row is a summary;
-          the detail each one used to be a whole tab for — the walkabout
-          chip picker, the four-state evidence picker, "what the interview
-          actually found" — opens in its own Sheet on tap, reusing that tab's
-          exact body rather than rebuilding it. */}
-      {/* One row on a wide screen, three side by side, instead of three full-width
-            rows each leaving the middle empty; stacked on a phone. */}
-      <div className="flex shrink-0 flex-col gap-x-7 gap-y-0 border-b px-5 py-[3px] md:flex-row md:flex-wrap md:items-center" style={{ borderColor: "var(--line)", background: "var(--panel)" }}>
-        {channels.interview && (
-          <div className="flex min-h-[36px] items-center justify-between gap-3 py-[3px] md:justify-start">
-            <span className="text-[12.5px] font-semibold">Interview</span>
-            <div className="flex items-center gap-[6px]">
-              <button
-                type="button"
-                onClick={() => patch(check.id, { interviewDone: !r.interviewDone, interviewNA: false })}
-                aria-pressed={interviewState === "done"}
-                aria-label="Interview done"
-                className="flex h-[30px] w-[30px] items-center justify-center rounded-full border"
-                style={toneStyle("good", interviewState === "done", true)}
-              >
-                <IconCheck width={14} height={14} />
-              </button>
-              <button
-                type="button"
-                onClick={() => patch(check.id, { interviewNA: !r.interviewNA, interviewDone: false })}
-                aria-pressed={interviewState === "na"}
-                className="rounded-full border px-[9px] py-[5px] text-[10px] font-semibold"
-                style={toneStyle("neu", interviewState === "na", true)}
-              >
-                N/A
-              </button>
-            </div>
-          </div>
-        )}
-        {channels.evidence && (
-          <div className="flex min-h-[36px] items-center justify-between gap-3 py-[3px] md:justify-start">
-            <button
-              type="button"
-              onClick={() => setSheet("evidenceStatus")}
-              className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left md:flex-none"
-            >
-              <span className="min-w-0">
-                <span className="text-[12.5px] font-semibold">Evidence</span>
-                {/* What ACSA's own wording names, or the register's own
-                    evidence sentence — the same text the old "evidence line"
-                    carried above the tab strip, now the Evidence row's own
-                    secondary line rather than a separate always-visible
-                    banner. */}
-                {evidenceLine && (
-                  <span className="block max-w-[46ch] truncate text-[10.5px] md:max-w-[20ch]" style={{ color: "var(--ink-4)" }}>
-                    {evidenceLine}
-                  </span>
-                )}
-              </span>
-              <span className="flex shrink-0 items-center gap-[6px] font-mono text-[11px]" style={{ color: "var(--ink-3)" }}>
-                {r.evidenceNA || r.evidenceStatus === "noneAvailable" ? (
-                  <Pill tone="neutral">N/A</Pill>
-                ) : evidenceItems.length > 0 ? (
-                  <>
-                    {evidenceSettled} of {evidenceItems.length}
-                    <Pill tone={evidenceSettled === evidenceItems.length ? "good" : "warn"}>
-                      {evidenceSettled === evidenceItems.length ? "Complete" : "Open"}
-                    </Pill>
-                  </>
-                ) : (
-                  <Pill tone={r.evidenceStatus ? "warn" : "neutral"}>
-                    {r.evidenceStatus
-                      ? EVIDENCE_STATUSES.find((s) => s.key === r.evidenceStatus)?.label
-                      : "Open"}
-                  </Pill>
-                )}
-              </span>
-            </button>
-            {/* EVIDENCE N/A — build prompt 6, same shape as Interview/Walk's
-                own N/A buttons just above/below: a per-audit answer on a row
-                that is still shown, independent of evidenceStatus (a
-                narrative about the document) and of any EvidenceItems
-                already linked to this check. */}
-            <button
-              type="button"
-              onClick={() => patch(check.id, { evidenceNA: !r.evidenceNA })}
-              aria-pressed={!!r.evidenceNA}
-              className="shrink-0 rounded-full border px-[9px] py-[5px] text-[10px] font-semibold"
-              style={toneStyle("neu", !!r.evidenceNA, true)}
-            >
-              N/A
-            </button>
-          </div>
-        )}
-        {channels.walk && (
-          <div className="flex min-h-[36px] items-center justify-between gap-3 py-[3px] md:justify-start">
-            <button
-              type="button"
-              onClick={() => setSheet("walkabout")}
-              className="flex flex-1 items-center gap-2 text-left md:flex-none"
-            >
-              <span className="text-[12.5px] font-semibold">Walk</span>
-              {photos > 0 && (
-                <span className="font-mono text-[10.5px]" style={{ color: "var(--ink-3)" }}>
-                  {photos} photo{photos > 1 ? "s" : ""}
-                </span>
-              )}
-            </button>
-            <div className="flex items-center gap-[6px]">
-              <span
-                aria-label={walkState === "done" ? "Walk done" : "Walk not yet done"}
-                className="flex h-[30px] w-[30px] items-center justify-center rounded-full border"
-                style={toneStyle("good", walkState === "done", true)}
-              >
-                <IconCheck width={14} height={14} />
-              </span>
-              <button
-                type="button"
-                onClick={() => patch(check.id, { walkNA: !r.walkNA })}
-                aria-pressed={walkState === "na"}
-                className="rounded-full border px-[9px] py-[5px] text-[10px] font-semibold"
-                style={toneStyle("neu", walkState === "na", true)}
-              >
-                N/A
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+      {/* THE THREE WAYS A CHECK IS TRACKED (Sarel, 10 Dec 2026): Interview (the
+          discussion), Evidence, Walk (the inspection). Each card has a big
+          Done toggle and four results; see CheckChannels.tsx and
+          docs/check-results.md. A channel Setup has switched off is not shown. */}
+      <CheckChannels
+        r={r}
+        channels={channels}
+        evidenceDone={evidenceDone}
+        evidenceSub={evidenceLine || undefined}
+        evidenceStatusText={
+          evidenceItems.length > 0
+            ? `${evidenceSettled} of ${evidenceItems.length} received`
+            : r.evidenceStatus
+              ? EVIDENCE_STATUSES.find((s) => s.key === r.evidenceStatus)?.label
+              : undefined
+        }
+        walkSub={photos > 0 ? `${photos} photo${photos > 1 ? "s" : ""}` : undefined}
+        onInterviewDone={() => patch(check.id, { interviewDone: !r.interviewDone, interviewNA: false })}
+        onInterviewNA={() => patch(check.id, { interviewNA: !r.interviewNA, interviewDone: false })}
+        onInterviewResult={setInterviewResult}
+        onEvidenceDone={() => patch(check.id, { evidenceDone: !evidenceDone, evidenceNA: false })}
+        onEvidenceNA={() => patch(check.id, { evidenceNA: !r.evidenceNA, evidenceDone: false })}
+        onEvidenceResult={(v) =>
+          patch(check.id, { evidenceVerdict: v, evidenceNA: false, ...(v && v !== "NV" ? { evidenceDone: true } : {}), ...(v === "NV" ? { evidenceDone: false } : {}) })
+        }
+        onEvidenceDetails={() => setSheet("evidenceStatus")}
+        onWalkDone={() => patch(check.id, { fieldDoneAt: r.fieldDoneAt ? null : Date.now(), walkNA: false })}
+        onWalkNA={() => patch(check.id, { walkNA: !r.walkNA })}
+        onWalkResult={(v) =>
+          patch(check.id, {
+            fieldCompliance: v,
+            walkNA: false,
+            ...(r.siteInspection != null ? { siteInspection: v } : {}),
+            ...(v && !r.fieldDoneAt ? { fieldDoneAt: Date.now() } : {}),
+          })
+        }
+        onWalkDetails={() => setSheet("walkabout")}
+      />
 
       {/* ONE TOOLBAR, NOT TWO ROWS OF BIG BUTTONS (28 Nov 2026, Sarel: "the row
           to indicate the evidence checks and audit check buttons or icons
@@ -2098,54 +2027,12 @@ export default function CheckDetail({
             )}
           </div>
 
-          {/* FOUR, ONE ROW AT EVERY WIDTH — back up from three, 19 November
-              2026 (see STATUSES' own note), now that "requires evidence to
-              verify" is a verdict button again, not only the Evidence
-              status panel's job. N/A and the new NV entry both keep the
-              quieter styling (transparent, lighter border) toneStyle's
-              `quiet` flag gives them — the two qualifiers among the two
-              verdicts still read as a different kind of answer. */}
-          <div className="grid min-w-[280px] flex-1 grid-cols-4 gap-[4px]">
-            {STATUSES.map((st) => {
-              const on = isOn(st, r.compliance);
-              const quiet = st.group === "qualifier";
-              return (
-                <button
-                  key={st.label}
-                  onClick={() => setCompliance(check.id, on ? null : st.key)}
-                  aria-pressed={on}
-                  title={st.label}
-                  /* min-w-0 lets the grid keep all three columns the same
-                     width — without it a flex child's default min-width is
-                     its own content, so a long label forces its column
-                     wider than the others. */
-                  /* outline-none, and deliberately no focus ring in its
-                     place — see the identical note this block carried
-                     before the merge: the browser's own default outline
-                     stacks outside the tone ring on a button that is both
-                     tapped AND still focused, which on a tablet is every
-                     tap, and reads as one oversized box. The selected
-                     state itself (background, border, tone, aria-pressed)
-                     is already the affordance. */
-                  /* text-[9.5px] below sm, not st.short's code. Sarel,
-                     reviewing a 390px screenshot: "the outcome buttons must
-                     read 'Compliant', 'Non-compliant', 'N/A', not C/NC."
-                     "Non-compliant" is the long one — 9.5px plus the tight
-                     gap/padding already on this button is what gets all
-                     three full words onto one row of three columns at 390px
-                     without wrapping or shrinking the 44px target. st.short
-                     stays on the STATUSES entries themselves (it is still
-                     ACSA's own code, still read by whatever exports off of
-                     it) — it is just no longer what this button shows or
-                     says, at any width. */
-                  className={`flex min-h-[44px] min-w-0 items-center justify-center gap-[4px] rounded-[9px] px-[4px] py-1 text-center font-display text-[9.5px] leading-tight font-semibold outline-none transition-[var(--t)] active:translate-y-[1px] sm:px-[6px] sm:text-[10.5px] ${quiet ? "border" : "border-[1.5px]"}`}
-                  style={toneStyle(st.tone, on, quiet)}
-                >
-                  <st.Icon width={12} height={12} className="shrink-0" />
-                  <span>{st.label}</span>
-                </button>
-              );
-            })}
+          {/* THE CHECK'S OVERALL RESULT, DERIVED, NEVER SET HERE (10 Dec 2026).
+              It is the worst of the answered channels above:
+              Non-compliant > Needs evidence > Observation > Compliant. */}
+          <div className="flex min-w-[200px] flex-1 items-center gap-2" data-testid="check-overall">
+            <span className="label-xs" style={{ color: "var(--ink-3)" }}>Check result</span>
+            <ResultChip value={checkOverall(r)} />
           </div>
 
           {/* CENTERED, ON ITS OWN ROW. Sarel: "centre the save, save next

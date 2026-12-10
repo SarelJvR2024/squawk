@@ -16,7 +16,7 @@ import type { Compliance, EvidenceComplianceRating, EvidenceItem } from "./types
  *  both a clean outcome — N/A only reaches this ranking through `compliance`
  *  itself (evidenceVerdict/siteInspection never offer it), so it is ranked
  *  alongside C rather than given a worse slot of its own. */
-const RANK: Record<Compliance, number> = { NC: 0, NV: 1, "N/A": 2, C: 2 };
+const RANK: Record<Compliance, number> = { NC: 0, NV: 1, OBS: 2, "N/A": 3, C: 3 };
 
 /** `null` means "not yet answered" and is excluded from the comparison
  *  rather than treated as a value — a check with one axis still unanswered

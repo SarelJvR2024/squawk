@@ -94,6 +94,7 @@ const STATUS_WORD: Record<string, string> = {
   NC: "Non-compliant",
   "N/A": "Not applicable",
   NV: "Not available",
+  OBS: "Observation",
 };
 
 const when = (ms: number | null | undefined) => (ms ? new Date(ms) : null);
@@ -2128,6 +2129,7 @@ export function summarySheet(x: ExportInput): Sheet {
       count("NC"),
       count("N/A"),
       count("NV"),
+      count("OBS"),
       fs.length,
       agreed.length,
       fs.length - agreed.length,
@@ -2156,6 +2158,7 @@ export function summarySheet(x: ExportInput): Sheet {
       { header: "Non-compliant", width: 14 },
       { header: "Not applicable", width: 14 },
       { header: "Not available", width: 13 },
+      { header: "Observation", width: 13 },
       { header: "Findings raised", width: 15 },
       { header: "Rating agreed", width: 13 },
       { header: "Rating outstanding", width: 17 },

@@ -214,7 +214,9 @@ function CaptureInner() {
         ? ("good" as const)
         : r?.compliance === "NV"
           ? ("warn" as const)
-          : ("neutral" as const);
+          : r?.compliance === "OBS"
+            ? ("accent" as const)
+            : ("neutral" as const);
   };
   const dotTone = (c: Check) => {
     const r = responses[c.id];

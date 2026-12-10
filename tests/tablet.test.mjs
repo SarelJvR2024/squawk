@@ -27,6 +27,7 @@ const src = (...p) => fs.readFileSync(path.join(here, "..", "src", ...p), "utf8"
 
 const css = src("app", "globals.css");
 const detail = src("components", "CheckDetail.tsx");
+const channelsSrc = src("components", "CheckChannels.tsx");
 const acsaPanel = src("components", "AcsaRequirementPanel.tsx");
 /* build prompt 7 (22 Nov 2026): /field is now a redirect; moved to walk/page.tsx. */
 const field = src("app", "(app)", "walk", "page.tsx");
@@ -101,9 +102,10 @@ check(
 );
 check(
   "each channel row (Interview, Evidence, Walk) appears exactly once, not duplicated across a layout split",
-  (detail.match(/font-semibold">Interview</g) || []).length === 1 &&
-    (detail.match(/font-semibold">Evidence</g) || []).length === 1 &&
-    (detail.match(/font-semibold">Walk</g) || []).length === 1
+  (detail.match(/<CheckChannels\b/g) || []).length === 1 &&
+    (channelsSrc.match(/title="Interview"/g) || []).length === 1 &&
+    (channelsSrc.match(/title="Evidence"/g) || []).length === 1 &&
+    (channelsSrc.match(/title="Walk"/g) || []).length === 1
 );
 
 /* CAPTURE STILL COMES BEFORE REFERENCE — same concern the old strip-
@@ -115,7 +117,7 @@ check(
    only on request. */
 check(
   "the channel rows sit ahead of any reference content in the DOM, not behind it",
-  detail.indexOf('font-semibold">Interview<') <
+  detail.indexOf("<CheckChannels") <
     detail.indexOf('<Sheet open={sheet === "standard"}'),
   "the reference used to be first in the DOM and sat above the controls when the panes stacked — it must not be first again"
 );

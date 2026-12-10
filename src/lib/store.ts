@@ -1136,7 +1136,7 @@ interface State {
    *  setCompliance's own comment for why it exists and when it is (and is
    *  not) called. Not meant to be called from a component directly, same
    *  reasoning as raiseFindingFromAdhoc above. */
-  raiseFindingFromCheck: (checkId: string) => string;
+  raiseFindingFromCheck: (checkId: string, type?: "non-compliance" | "observation") => string;
   addAdhoc: (a: Omit<AdHocItem, "id" | "createdAt">) => string;
   updateAdhoc: (id: string, p: Partial<AdHocItem>) => void;
   /** One-time catch-up for an internal item marked NC before the
@@ -1594,12 +1594,16 @@ export const useStore = create<State>()(
             compliance: c,
             evidencePending: c === "C" ? evidencePending : false,
           });
-          if (c === "NC") {
+          /* NON-COMPLIANT AND OBSERVATION BOTH GET LOGGED (Sarel, 10 Dec 2026:
+             "not perfect but not a non-compliance, but we still want to log it
+             or mention it, we call it an observation"). An open finding on the
+             check already carries it; otherwise one is raised, typed to match. */
+          if (c === "NC" || c === "OBS") {
             const entity = get().entity;
             const hasOpenFinding = get().findings.some(
-              (f) => f.checkId === checkId && f.entity === entity && f.actionStatus !== "Closed" && !f.deletedAt
+              (f) => f.checkId === checkId && f.entity === entity && f.actionStatus !== "Closed" && !f.deletedAt && (c === "NC" || f.findingType !== "compliant")
             );
-            if (!hasOpenFinding) get().raiseFindingFromCheck(checkId);
+            if (!hasOpenFinding) get().raiseFindingFromCheck(checkId, c === "OBS" ? "observation" : undefined);
           }
         },
 
@@ -4518,15 +4522,16 @@ export const useStore = create<State>()(
            register, not something seen free-form on the walk. `title` falls
            back to a plain label rather than the check's own requirement text
            being silently blank if the register entry is ever missing one. */
-        raiseFindingFromCheck: (checkId) => {
+        raiseFindingFromCheck: (checkId, type) => {
           const c = checkById.get(checkId);
           const r = get().response(checkId);
           return get().addFinding({
+            ...(type === "observation" ? { findingType: "observation" as const } : {}),
             checkId,
             discipline: c?.discipline ?? "",
             system: c?.system ?? "",
             area: c?.area ?? "",
-            title: c?.requirement || "Not compliant",
+            title: c?.requirement || (type === "observation" ? "Observation" : "Not compliant"),
             description: r.observation || c?.requirement || "",
             issueIndex: null,
             severity: null,
