@@ -189,6 +189,62 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
     start = end;
   }
 
+  /* ---- full-size photographs ----
+     The page above is drawn to a picture at 2x, which shrinks a 1600 px
+     photograph to roughly 700 px and then re-compresses it (Sarel, 11 Dec 2026:
+     "the quality of the photos in the pdf report is not good enough"). Each
+     annexure photograph is flagged, and its ORIGINAL bytes are laid over its
+     spot on the page, so the PDF keeps the full image. A photograph cut by a
+     page break stays as the picture. */
+  interface Photo { src: string; left: number; top: number; w: number; h: number }
+  const photos: Photo[] = [];
+  const rootLeft = root.getBoundingClientRect().left;
+  root.querySelectorAll<HTMLImageElement>("img[data-pdf-photo]").forEach((img) => {
+    if (!img.complete || !img.naturalWidth) return;
+    const r = img.getBoundingClientRect();
+    /* object-fit: contain — the picture sits centred inside its box. */
+    const k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+    const w = img.naturalWidth * k;
+    const h = img.naturalHeight * k;
+    photos.push({
+      src: img.currentSrc || img.src,
+      left: r.left - rootLeft + (r.width - w) / 2,
+      top: r.top - rootTop + (r.height - h) / 2,
+      w,
+      h,
+    });
+  });
+  const jpegCache = new Map<string, string | null>();
+  const originalJpeg = async (src: string): Promise<string | null> => {
+    if (jpegCache.has(src)) return jpegCache.get(src) ?? null;
+    let out: string | null = null;
+    try {
+      const blob = await (await fetch(src)).blob();
+      if (blob.type === "image/jpeg") {
+        out = await new Promise<string>((res, rej) => {
+          const fr = new FileReader();
+          fr.onload = () => res(String(fr.result));
+          fr.onerror = () => rej(fr.error);
+          fr.readAsDataURL(blob);
+        });
+      } else {
+        const bmp = await createImageBitmap(blob);
+        const c = document.createElement("canvas");
+        c.width = bmp.width;
+        c.height = bmp.height;
+        const cx = c.getContext("2d")!;
+        cx.fillStyle = "#FFFFFF";
+        cx.fillRect(0, 0, c.width, c.height);
+        cx.drawImage(bmp, 0, 0);
+        out = c.toDataURL("image/jpeg", 0.95);
+      }
+    } catch {
+      out = null; // keep the picture of the page
+    }
+    jpegCache.set(src, out);
+    return out;
+  };
+
   const stamp = new Date().toLocaleString("en-ZA", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   for (let i = 0; i < slices.length; i++) {
     const { y0, y1, head } = slices[i];
@@ -200,6 +256,16 @@ export async function downloadReportPdf(root: HTMLElement, filename: string, met
       yMm += h;
     }
     pdf.addImage(await cropJpeg(y0, y1), "JPEG", MX, yMm, pageW - 2 * MX, (y1 - y0) * mmPerPx);
+    for (const ph of photos) {
+      if (ph.top < y0 - 1 || ph.top + ph.h > y1 + 1) continue;
+      const data = await originalJpeg(ph.src);
+      if (!data) continue;
+      try {
+        pdf.addImage(data, "JPEG", MX + ph.left * mmPerPx, yMm + (ph.top - y0) * mmPerPx, ph.w * mmPerPx, ph.h * mmPerPx);
+      } catch {
+        /* a photograph jsPDF cannot read keeps the page picture of it */
+      }
+    }
 
     pdf.setFontSize(7.5);
     pdf.setTextColor(110);
