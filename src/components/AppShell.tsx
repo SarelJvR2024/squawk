@@ -302,8 +302,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           ? "Syncing with the team record now"
           : shared?.state === "offline"
             ? "Joined — waiting for signal, nothing is lost"
-            : shared?.state === "error"
-              ? "Not syncing — open to see why"
+            : shared?.state === "retrying"
+              ? "Reconnecting — your work is saved on this device"
+              : shared?.state === "error"
+                ? "Sync needs attention — open for details"
               : "Not set up on this deployment";
   const visitId = useVisitId();
 
