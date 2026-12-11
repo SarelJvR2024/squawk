@@ -46,6 +46,8 @@ const TABLE = "squawk_records";
    under a couple of thousand. 4 MB is generous for that and still refuses a
    client trying to use the route as free storage. */
 const MAX_BODY = 4 * 1024 * 1024;
+/** A pulled page stays well under the host's ~4.5 MB response limit. */
+const PAGE_CHARS = 2_500_000;
 
 /** Compared as digests, so the comparison is constant time and does not leak
  *  the length of the real passphrase along the way. */
@@ -285,7 +287,28 @@ export async function POST(req: NextRequest) {
         { status: 502 }
       );
     }
-    const rows = (await res.json()) as Row[];
+    const all = (await res.json()) as Row[];
+
+    /* ONE RESPONSE MAY NOT EXCEED THE HOST'S LIMIT (about 4.5 MB on Vercel,
+       answered with a bare non-JSON error the app reads as "answered 413/500
+       without data"). A device pulling an audit from the start gets every row
+       in one go — with a few hundred findings carrying thumbnails that is over
+       the limit, the push in the same request has already landed, the answer
+       is lost, the watermark does not move, and the next sync does the same:
+       data flows, yet the panel says it is failing. So a page is cut at
+       PAGE_CHARS and the rest is fetched on the next call (`more`). It is cut
+       only at a change of server_at, because the cursor is a timestamp and
+       one transaction's rows share one. */
+    let end = 0;
+    let size = 0;
+    while (end < all.length) {
+      size += JSON.stringify(all[end]).length;
+      end++;
+      if (size > PAGE_CHARS) break;
+    }
+    while (end < all.length && all[end].server_at === all[end - 1].server_at) end++;
+    const more = end < all.length;
+    const rows = all.slice(0, end);
 
     /* Optional on the row type, because a record store that stopped sending it
        must leave the cursor where it was rather than reset it to the start. */
@@ -312,7 +335,10 @@ export async function POST(req: NextRequest) {
          wins, evidence is unioned — so a row arriving twice changes nothing the
          second time. Losing a captured check at a national key point is not
          affordable at all. */
-      cursor: newest ? rewind(newest) : since,
+      /* A page that is not the last moves the cursor to exactly its end —
+         rewinding a full page by a minute could land before where it began. */
+      cursor: newest ? (more ? newest : rewind(newest)) : since,
+      more,
       written,
       pulled: rows.length,
       confirmed,

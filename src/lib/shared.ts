@@ -426,6 +426,7 @@ export function useSharedRecord(): SharedRecord {
      second one, and two syncs racing is how a device pushes its own stale copy
      over the answer it just pulled. */
   const running = useRef(false);
+  const pageAgain = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -488,6 +489,7 @@ export function useSharedRecord(): SharedRecord {
         written?: number;
         pulled?: number;
         confirmed?: ConfirmedRow[];
+        more?: boolean;
       };
       /* ONE ATTEMPT, with a deadline. A request that hangs used to hold
          `running` for ever, so every later tick returned early and the status
@@ -679,12 +681,19 @@ export function useSharedRecord(): SharedRecord {
       );
       setFails(refused || pushIncomplete ? (n) => n + 1 : 0);
       setSyncState(refused || pushIncomplete ? "error" : "synced");
+      /* More of the audit is waiting on the server — fetch the next page now
+         rather than in 30 seconds. */
+      if (json.more && !refused) pageAgain.current = true;
     } catch {
       setLastError("Could not reach the shared record.");
       setFails((n) => n + 1);
       setSyncState("error");
     } finally {
       running.current = false;
+      if (pageAgain.current) {
+        pageAgain.current = false;
+        setTimeout(() => void sync(), 300);
+      }
     }
   }, [available, hydrated, entity, visit, importBundle, resetVisit]);
 
