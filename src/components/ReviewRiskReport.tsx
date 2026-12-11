@@ -256,6 +256,11 @@ function AnnexureFigure({ attachment, n, system, brief, entityCode, visitId, whe
       <img
         src={url}
         alt={attachment.caption?.trim() || `Figure ${n}`}
+        /* The PDF draws the page as a picture, which would cut a 1600 px
+           photograph to about 700 px. This flag tells it to lay the original
+           over that spot at full size (reportPdf.ts). A thumbnail-only figure
+           has nothing better to lay down, so it is not flagged. */
+        {...(thumbOnly ? {} : { "data-pdf-photo": "1" })}
         onLoad={(e) => setPx(e.currentTarget.naturalWidth)}
         style={{ display: "block", width: "100%", height: "auto", maxHeight: 330, objectFit: "contain", background: "#F3F1F8", borderRadius: 6, border: `1px solid ${LINE}` }}
       />
