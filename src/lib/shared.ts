@@ -23,7 +23,7 @@
  *  the building. */
 
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { useStore } from "./store";
+import { scopeKey, useStore } from "./store";
 import type { Bundle } from "./merge";
 import { BUNDLE_KIND, BUNDLE_VERSION } from "./merge";
 import { batchRows, nextPushWatermark, type ConfirmedRow } from "./syncWatermark";
@@ -122,6 +122,7 @@ export interface SharedRow {
     | "capture"
     | "adhoc"
     | "reset"
+    | "auditMeta" // an audit's own label, dates and note — see rowsToPush
     | "safetyFinding"
     | "interviewDay"
     | "siteDay"
@@ -192,6 +193,14 @@ export function rowsToPush(since: number): SharedRow[] {
   const add = (kind: SharedRow["kind"], id: string, at: number, payload: unknown) => {
     if (at > since) rows.push({ kind, id, updated_at: at, payload });
   };
+
+  /* THE AUDIT'S OWN NAME. A label or dates edited with the pencil on the
+     Audits screen lived only on the device that edited it: Sarel renamed the
+     2025-09 audit "KSIA - NOV 2026" and Ashish's list still said "Sep 2025,
+     not audited", so he never opened it (11 Dec 2026). It rides with the audit
+     it names and is applied on the other side only if newer. */
+  const meta = s.auditDateOverrides?.[scopeKey(s.entity, s.visit)];
+  if (meta) add("auditMeta", "meta", meta.updatedAt, meta);
 
   for (const [checkId, r] of Object.entries(d.responses)) add("response", checkId, when(r), r);
   for (const [pf, v] of Object.entries(d.verifications)) add("verification", pf, when(v), v);
@@ -607,6 +616,10 @@ export function useSharedRecord(): SharedRecord {
       const applicable = rows.filter(
         (r) => r.kind !== "reset" && (Date.parse(r.server_at ?? "") || 0) > boundary
       );
+      for (const r of applicable) {
+        if (r.kind === "auditMeta")
+          useStore.getState().applyAuditMeta(entity, visit, r.payload as Parameters<ReturnType<typeof useStore.getState>["applyAuditMeta"]>[2]);
+      }
 
       /* How many of the pulled rows CHANGED something on this device.
 
