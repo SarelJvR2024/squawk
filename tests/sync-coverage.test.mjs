@@ -210,7 +210,7 @@ check(
 );
 check(
   "an unseen RESYNC_VERSION rewinds the watermark to zero before rowsToPush runs, not after",
-  /if \(local\.get\(pushResyncKey\(entity, visit\)\) !== RESYNC_VERSION\) \{\s*\n\s*local\.del\(pushedKey\(entity, visit\)\);\s*\n\s*local\.set\(pushResyncKey\(entity, visit\), RESYNC_VERSION\);\s*\n\s*\}\s*\n\s*const since = Number\(local\.get\(pushedKey\(entity, visit\)\) \?\? 0\);\s*\n\s*const records = rowsToPush\(since\);/.test(shared),
+  /if \(local\.get\(pushResyncKey\(entity, visit\)\) !== RESYNC_VERSION\) \{\s*\n\s*local\.del\(pushedKey\(entity, visit\)\);\s*\n\s*local\.set\(pushResyncKey\(entity, visit\), RESYNC_VERSION\);\s*\n\s*\}\s*\n\s*const since = Number\(local\.get\(pushedKey\(entity, visit\)\) \?\? 0\);\s*\n\s*const allRecords = rowsToPush\(since\);/.test(shared),
   "rewinding after `since` is read would do nothing — this sync would still use the stale watermark"
 );
 check(

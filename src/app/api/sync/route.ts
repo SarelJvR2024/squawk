@@ -173,6 +173,9 @@ export async function POST(req: NextRequest) {
     visit?: string;
     since?: string | null;
     records?: Row[];
+    /** false = push only. The client sends a large backlog in several requests and
+     *  only the last one needs the pull. */
+    pull?: boolean;
   };
   try {
     body = JSON.parse(raw);
@@ -249,6 +252,16 @@ export async function POST(req: NextRequest) {
          check every key it sent, not just count them. */
       confirmed = (await res.json()) as ConfirmedRow[];
       written = confirmed.length;
+    }
+
+    if (body.pull === false) {
+      return Response.json({
+        records: [],
+        cursor: typeof body.since === "string" && body.since ? body.since : null,
+        written,
+        pulled: 0,
+        confirmed,
+      });
     }
 
     /* PULL: everything in this audit the caller has not seen. The cursor is the
