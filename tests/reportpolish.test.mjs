@@ -46,6 +46,11 @@ check("a large push is split into requests under the size limit, oldest first", 
 check("a batch never ends inside a run of rows with the same timestamp", bs.every((b, i) => i === 0 || b[0].updated_at > bs[i - 1][bs[i - 1].length - 1].updated_at));
 check("nothing to push still makes one request, and a small push is one batch", batchRows([], 4000).length === 0 && batchRows(big(2, 5), 4000).length === 1);
 check("earlier batches are push-only and the watermark moves as each is confirmed", /pull: false/.test(shared) && /local\.set\(pushedKey\(entity, visit\), String\(pushedTo\)\)/.test(shared) && /body\.pull === false/.test(fs.readFileSync(path.join(here, "..", "src", "app", "api", "sync", "route.ts"), "utf8")));
+const pdfsrc = fs.readFileSync(path.join(here, "..", "src", "lib", "reportPdf.ts"), "utf8");
+const rr = src("components", "ReviewRiskReport.tsx");
+check("annexure photographs that have a full-size image are flagged for the PDF; thumbnail-only ones are not", /thumbOnly \? \{\} : \{ "data-pdf-photo": "1" \}/.test(rr));
+check("the PDF lays the original photograph over its place on the page", /img\[data-pdf-photo\]/.test(pdfsrc) && /pdf\.addImage\(data, "JPEG"/.test(pdfsrc));
+check("a photograph cut by a page break is left as the page picture", /ph\.top < y0 - 1 \|\| ph\.top \+ ph\.h > y1 \+ 1/.test(pdfsrc));
 const panel = src("components", "SharedPanel.tsx");
 check("the panel says Reconnecting / Needs attention, never 'NOT SYNCING'", /Reconnecting/.test(panel) && /Needs attention/.test(panel) && !/Not syncing/.test(panel));
 
