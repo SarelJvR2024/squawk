@@ -2165,11 +2165,15 @@ export function buildPlan(
    *  — see store.ts's backfillInternalNcFindings for the one-time catch-up
    *  this warning exists to point at. */
   const internalNcNoFinding = (x.adhoc ?? []).filter(
-    (a) => a.internal && a.outcome === "NC" && a.findingId == null && !(a.discipline && excluded.has(a.discipline))
+    (a) =>
+      a.internal &&
+      (a.outcome === "NC" || a.outcome === "OBS") &&
+      a.findingId == null &&
+      !(a.discipline && excluded.has(a.discipline))
   ).length;
   if (internalNcNoFinding) {
     warnings.push({
-      what: "internal working-area items marked non-compliant have no finding behind them",
+      what: "internal working-area items marked non-compliant or Observation have no finding behind them",
       why: "an internal item only reaches the portal once it is a finding — these, and their photographs, will not sync at all until each one has its finding raised",
       count: internalNcNoFinding,
     });

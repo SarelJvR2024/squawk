@@ -2455,11 +2455,27 @@ check(
     );
     return p.warnings.some(
       (w) =>
-        w.what === "internal working-area items marked non-compliant have no finding behind them" &&
+        w.what === "internal working-area items marked non-compliant or Observation have no finding behind them" &&
         w.count === 1
     );
   })(),
   "an internal item never reaches the portal without one — see externallyVisible"
+);
+
+check(
+  "an internal item marked OBS with no finding is warned about too, not only NC",
+  (() => {
+    const p = sp.buildPlan(
+      { ...BASE, adhoc: [{ id: "WALK-1", internal: true, outcome: "OBS", findingId: null }] },
+      NOTHING
+    );
+    return p.warnings.some(
+      (w) =>
+        w.what === "internal working-area items marked non-compliant or Observation have no finding behind them" &&
+        w.count === 1
+    );
+  })(),
+  "Observation is just as invisible to the portal with no finding behind it as NC is — see externallyVisible"
 );
 
 check(
@@ -2504,7 +2520,9 @@ check(
 check(
   "store.ts's backfillInternalNcFindings exists to fix exactly this gap, one press away",
   /backfillInternalNcFindings: \(excludedDisciplines\) => \{/.test(src("lib", "store.ts")) &&
-    /a\.internal &&\s*\n\s*a\.outcome === "NC" &&\s*\n\s*a\.findingId == null/.test(src("lib", "store.ts")),
+    /a\.internal &&\s*\n\s*\(a\.outcome === "NC" \|\| a\.outcome === "OBS"\) &&\s*\n\s*a\.findingId == null/.test(
+      src("lib", "store.ts")
+    ),
   "the same shape raiseFindingFromAdhoc always builds, called once per stuck item"
 );
 

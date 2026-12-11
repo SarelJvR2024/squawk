@@ -447,10 +447,13 @@ export default function AddItemSheet({
                      a brand new one takes save()'s own read-back path
                      instead, once there is an id for the store to have
                      raised against. */
-                  if (o === "NC" && item) {
+                  if ((o === "NC" || o === "OBS") && item) {
                     const saved = useStore.getState().visitData().adhoc?.find((x) => x.id === item.id);
                     if (saved?.findingId) {
-                      onSaved?.(saved.findingId, `${saved.findingId} raised automatically — marked Non-Compliant`);
+                      onSaved?.(
+                        saved.findingId,
+                        `${saved.findingId} raised automatically — marked ${o === "NC" ? "Non-Compliant" : "Observation"}`
+                      );
                     }
                   }
                 }}
