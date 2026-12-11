@@ -38,6 +38,14 @@ check("a good sync clears the failure count and a wrong passphrase goes straight
 check("a sync request has a deadline, so a hung one can no longer block every later tick", /SYNC_TIMEOUT_MS/.test(shared) && /AbortController/.test(shared));
 check("a dropped or non-JSON answer is retried once before it counts as a failed sync", /RETRY_PAUSE_MS/.test(shared) && /"transient" in got/.test(shared));
 check("the stored reason says what actually happened, not one catch-all sentence", /connection dropped/.test(shared) && /took too long/.test(shared) && /without data/.test(shared));
+const { batchRows } = await import("../src/lib/syncWatermark.ts");
+const big = (n, at) => Array.from({ length: n }, (_, i) => ({ kind: "finding", id: `f${at}-${i}`, updated_at: at, payload: "x".repeat(1000) }));
+const rowsIn = [...big(3, 30), ...big(2, 10), ...big(2, 20)];
+const bs = batchRows(rowsIn, 4000);
+check("a large push is split into requests under the size limit, oldest first", bs.length > 1 && bs.every((b) => JSON.stringify(b).length < 6000) && bs.flat().length === rowsIn.length && bs.flat().every((r, i, a) => i === 0 || a[i - 1].updated_at <= r.updated_at));
+check("a batch never ends inside a run of rows with the same timestamp", bs.every((b, i) => i === 0 || b[0].updated_at > bs[i - 1][bs[i - 1].length - 1].updated_at));
+check("nothing to push still makes one request, and a small push is one batch", batchRows([], 4000).length === 0 && batchRows(big(2, 5), 4000).length === 1);
+check("earlier batches are push-only and the watermark moves as each is confirmed", /pull: false/.test(shared) && /local\.set\(pushedKey\(entity, visit\), String\(pushedTo\)\)/.test(shared) && /body\.pull === false/.test(fs.readFileSync(path.join(here, "..", "src", "app", "api", "sync", "route.ts"), "utf8")));
 const pdfsrc = fs.readFileSync(path.join(here, "..", "src", "lib", "reportPdf.ts"), "utf8");
 const rr = src("components", "ReviewRiskReport.tsx");
 check("annexure photographs that have a full-size image are flagged for the PDF; thumbnail-only ones are not", /thumbOnly \? \{\} : \{ "data-pdf-photo": "1" \}/.test(rr));

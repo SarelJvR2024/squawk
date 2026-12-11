@@ -26,7 +26,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useRe
 import { useStore } from "./store";
 import type { Bundle } from "./merge";
 import { BUNDLE_KIND, BUNDLE_VERSION } from "./merge";
-import { nextPushWatermark, type ConfirmedRow } from "./syncWatermark";
+import { batchRows, nextPushWatermark, type ConfirmedRow } from "./syncWatermark";
 import type {
   AdHocItem,
   Attachment,
@@ -386,6 +386,9 @@ const FAILS_BEFORE_ERROR = 3;
 /** How long one sync request may take, and the pause before its one retry. */
 const SYNC_TIMEOUT_MS = 25_000;
 const RETRY_PAUSE_MS = 2_000;
+/** Largest push request, in characters. Under the host's ~4.5 MB limit with room
+ *  for the passphrase, cursor and JSON framing. */
+const BATCH_CHARS = 1_500_000;
 
 export function useSharedRecord(): SharedRecord {
   const entity = useStore((s) => s.entity);
@@ -461,9 +464,14 @@ export function useSharedRecord(): SharedRecord {
         local.set(pushResyncKey(entity, visit), RESYNC_VERSION);
       }
       const since = Number(local.get(pushedKey(entity, visit)) ?? 0);
-      const records = rowsToPush(since);
+      const allRecords = rowsToPush(since);
       const cursor = local.get(cursorKey(entity, visit));
-      const body = JSON.stringify({ passphrase, entity, visit, since: cursor, records });
+      /* Oldest first, in requests that each fit the host's body limit. Every
+         batch but the last is push-only; the last one also pulls. */
+      const batches = allRecords.length ? batchRows(allRecords, BATCH_CHARS) : [[]];
+      let pushedTo = since;
+      const records: SharedRow[] = batches[batches.length - 1];
+      let body = "";
       type Answer = {
         error?: string;
         records?: SharedRow[];
@@ -509,17 +517,49 @@ export function useSharedRecord(): SharedRecord {
          usually works. Try once more after a short pause before calling it a
          failed sync — pushing is safe to repeat (the record store keeps the
          newer row, and the watermark only moves on confirmation). */
-      let got = await attempt();
-      if ("transient" in got) {
-        await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));
-        got = await attempt();
-      }
-      if ("transient" in got) {
-        setLastError(got.transient);
+      const send = async () => {
+        let g = await attempt();
+        if ("transient" in g) {
+          await new Promise((r) => setTimeout(r, RETRY_PAUSE_MS));
+          g = await attempt();
+        }
+        return g;
+      };
+      const fail = (message: string) => {
+        setLastError(message);
         setFails((n) => n + 1);
         setSyncState("error");
-        return;
+      };
+      /* Earlier batches: push only, and move the watermark as each one is
+         confirmed, so a failure part-way still keeps what already got through. */
+      for (let b = 0; b < batches.length - 1; b++) {
+        body = JSON.stringify({
+          passphrase, entity, visit, since: cursor, records: batches[b], pull: false,
+        });
+        const g = await send();
+        if ("transient" in g) return fail(g.transient);
+        if (!g.res.ok) {
+          if (g.res.status === 401) {
+            local.del(PASS_KEY);
+            setUnlocked(false);
+            setFails(FAILS_BEFORE_ERROR);
+            setLastError(g.json.error ?? "That team passphrase is not right.");
+            setSyncState("error");
+            return;
+          }
+          return fail(g.json.error ?? `The shared record answered ${g.res.status}.`);
+        }
+        const next = nextPushWatermark(batches[b], g.json.confirmed ?? [], pushedTo);
+        if (next === pushedTo)
+          return fail(
+            "Some of this device's captures could not be confirmed as shared. Nothing is lost — they stay queued and this device will keep trying."
+          );
+        pushedTo = next;
+        local.set(pushedKey(entity, visit), String(pushedTo));
       }
+      body = JSON.stringify({ passphrase, entity, visit, since: cursor, records });
+      const got = await send();
+      if ("transient" in got) return fail(got.transient);
       const { res, json } = got;
       if (!res.ok) {
         /* A wrong passphrase is the one failure that should stop trying: the
@@ -611,9 +651,9 @@ export function useSharedRecord(): SharedRecord {
          enough on its own. A record this round could not confirm stays
          below the watermark, so the very next sync sends it again rather
          than silently never sending it again. */
-      const watermark = nextPushWatermark(records, json.confirmed ?? [], since);
-      const pushIncomplete = records.length > 0 && watermark === since;
-      if (records.length) local.set(pushedKey(entity, visit), String(watermark));
+      const watermark = nextPushWatermark(records, json.confirmed ?? [], pushedTo);
+      const pushIncomplete = records.length > 0 && watermark === pushedTo;
+      if (records.length && watermark !== pushedTo) local.set(pushedKey(entity, visit), String(watermark));
       setMoved({ pushed: json.written ?? 0, pulled: changed });
       setLastSyncAt(Date.now());
       /* Said, not swallowed. The next sync will fetch the same rows again and
