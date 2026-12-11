@@ -618,6 +618,10 @@ interface State {
   ) => void;
   /** Revert a visit to exactly what the programme file says. */
   clearAuditDateOverride: (entityCode: string, visitId: string) => void;
+  /** An audit's label/dates/note arriving from the shared record. Keeps the
+   *  sender's updatedAt/updatedBy (so it is not re-stamped as this device's
+   *  edit and bounced back) and loses to a newer local edit. */
+  applyAuditMeta: (entityCode: string, visitId: string, meta: AuditDateOverride) => boolean;
   /** Turn interview / evidence / walk on or off for a set of checks. */
   setCheckChannels: (checkIds: string[], patch: Partial<CheckChannels>) => void;
   /** Sets the same note on every given check id — one id for a single
@@ -1519,6 +1523,28 @@ export const useStore = create<State>()(
             delete next[key];
             return { auditDateOverrides: next };
           });
+        },
+
+        applyAuditMeta: (entityCode, visitId, meta) => {
+          if (!meta || typeof meta.updatedAt !== "number") return false;
+          const key = scopeKey(entityCode, visitId);
+          const have = get().auditDateOverrides[key];
+          if (have && have.updatedAt >= meta.updatedAt) return false;
+          set((s) => ({
+            auditDateOverrides: {
+              ...s.auditDateOverrides,
+              [key]: {
+                auditFrom: meta.auditFrom,
+                auditTo: meta.auditTo,
+                auditTbc: meta.auditTbc,
+                label: meta.label,
+                note: meta.note,
+                updatedAt: meta.updatedAt,
+                updatedBy: String(meta.updatedBy ?? ""),
+              },
+            },
+          }));
+          return true;
         },
 
         openAudit: (entityCode, visitId) => set({ entity: entityCode, visit: visitId }),
