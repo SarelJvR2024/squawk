@@ -31,6 +31,14 @@ const FINDING = (over = {}) => ({
   area: "Airside", title: "t", description: "d", issueIndex: null, severity: null, likelihood: null,
   ratingConfirmed: false, createdAt: 1, createdBy: "Sarel", actions: [], ...over,
 });
+const EVIDENCE = (over = {}) => ({
+  id: "DOC-TEST1", entity: "FALE", originVisit: "2026-09", title: "Test document", documentNo: "",
+  revision: "", documentDate: null, requestedAt: null, requestedFrom: "", receivedAt: null,
+  receivedFrom: "", receivedBy: "", medium: null, isOriginal: false, returnedAt: null, returnedTo: "",
+  unavailableAt: null, unavailableReason: "", analysisAt: null, analysisNote: "", insufficientAt: null,
+  insufficientReason: "", checkIds: [], attachments: [], signature: null, notes: "", createdAt: 1,
+  updatedAt: 1, ...over,
+});
 
 const state = {
   byVisit: {
@@ -44,6 +52,10 @@ const state = {
     FINDING({ id: "nc1", findingType: "non-compliance", originVisit: "2025-09", title: "Cracked", description: "crack" }),
   ],
   hazards: [],
+  evidenceItems: [
+    EVIDENCE({ checkIds: [c1], complianceRating: "nonCompliant" }),
+    EVIDENCE({ id: "DOC-OTHER", entity: "FAOR", checkIds: [c1], complianceRating: "nonCompliant" }),
+  ],
 };
 
 const parts = all.auditParts(state, null);
@@ -62,6 +74,11 @@ check("the field note and field verdict sit beside the desk ones", cell(rv, sep,
 check("both audits contribute a row for every check-point", rv.rows.length === 2 * checks.length, `${rv.rows.length} vs ${2 * checks.length}`);
 check("the Status header no longer carries the audit name", col(rv, "Status") >= 0 && !rv.columns.some((c) => /^Status \(/.test(c.header)));
 
+const sepC1 = rv.rows.find((r) => r[1] === labels[1] && cell(rv, r, "Check") === c1);
+check("an Evidence item's own rating reaches the Evidence compliance column", cell(rv, sepC1, "Evidence compliance") === "Non-compliant", String(cell(rv, sepC1, "Evidence compliance")));
+check("the Evidence axis worst-of's into Combined compliance even though the desk verdict alone is compliant", cell(rv, sepC1, "Combined compliance") === "Non-compliant", String(cell(rv, sepC1, "Combined compliance")));
+check("an Evidence item belonging to a different entity is not threaded into this entity's audits", parts.every((p) => p.x.evidenceItems.every((e) => e.entity === "FALE")));
+
 const cn = by["Compliant notes"];
 check("compliant notes get their own sheet with the note text", cn.rows.length === 1 && cn.rows[0].includes("All lamps lit, tested 12 Sep"));
 check("a deleted compliant note is not exported", !cn.rows.some((r) => r.includes("Deleted")));
@@ -71,7 +88,7 @@ check("airport-wide forms are not stacked per audit", !by["Interviews"] && !by["
 check("the cover lists each audit with its counts", by["About this export"].rows.filter((r) => r[0] === "FALE").length === 2);
 
 let threw = false;
-try { all.allAuditsWorkbook(all.auditParts({ byVisit: {}, findings: [], hazards: [] }, null)); } catch { threw = true; }
+try { all.allAuditsWorkbook(all.auditParts({ byVisit: {}, findings: [], hazards: [], evidenceItems: [] }, null)); } catch { threw = true; }
 check("with nothing captured it says so instead of writing an empty file", threw);
 
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");

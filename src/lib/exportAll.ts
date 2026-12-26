@@ -1,4 +1,4 @@
-import type { Finding } from "./types";
+import type { EvidenceItem, Finding } from "./types";
 import type { Sheet, CellValue } from "./xlsx";
 import {
   closureSheet,
@@ -72,6 +72,7 @@ export interface AllState {
   byVisit: Record<string, VisitData>;
   findings: Finding[];
   hazards: ExportInput["hazards"];
+  evidenceItems: EvidenceItem[];
 }
 
 /** Every audit the device holds data for, as export inputs. */
@@ -110,6 +111,12 @@ export function auditParts(
         prior: priorFindingsAt(entity),
         verifications: d.verifications ?? {},
         systems: d.systems ?? {},
+        /* Entity-wide, same as `useEvidenceItems()` for the single-audit
+           export — NOT filtered by visit too: registerSheet's own evidence
+           axis matches by checkId across every visit's evidence for this
+           entity, same as the Review screen. photographsSheet filters its
+           own photos down to `x.visit` already. */
+        evidenceItems: (s.evidenceItems ?? []).filter((e) => e.entity === entity),
         library,
       },
     });

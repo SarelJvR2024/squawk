@@ -484,7 +484,10 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
     try {
       const library = await loadAnswers();
       const st = useStore.getState();
-      const parts = auditParts({ byVisit: st.byVisit, findings: st.findings, hazards: st.hazards }, library);
+      const parts = auditParts(
+        { byVisit: st.byVisit, findings: st.findings, hazards: st.hazards, evidenceItems: st.evidenceItems },
+        library
+      );
       const n = parts.length;
       downloadWorkbook(allAuditsWorkbook(parts), `${entityCode}_all-audits_compliance-and-notes_${new Date().toISOString().slice(0, 10)}.xlsx`);
       setNote(`${n} audit${n === 1 ? "" : "s"} exported. Only audits this device holds are included.`);
