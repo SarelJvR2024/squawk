@@ -24,6 +24,7 @@ import {
   useVisitId,
 } from "@/lib/store";
 import { loadAnswers } from "@/lib/answers";
+import { allAuditsWorkbook, auditParts } from "@/lib/exportAll";
 import { assist, combineContext, useAssistAvailable } from "@/lib/assist";
 import { formatBytes, isStoragePersisted, photoBudget } from "@/lib/media";
 import { fullPhotoBlob } from "@/lib/recordimage";
@@ -246,7 +247,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   const visitId = useVisitId();
   const patch = useStore((s) => s.patch);
   const assistAvailable = useAssistAvailable();
-  const [busy, setBusy] = useState<Kind | "images" | "merge" | null>(null);
+  const [busy, setBusy] = useState<Kind | "images" | "merge" | "all" | null>(null);
   const [mergeProgress, setMergeProgress] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   /* A partial result is not a failure and must not be dressed as one. The zip
@@ -474,6 +475,26 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
     }
   };
 
+  /* EVERY AUDIT THIS DEVICE HOLDS, in one workbook — see lib/exportAll.ts.
+     Read from the store at the moment of the press, not from the hooks above,
+     which are all scoped to the one audit in view. */
+  const downloadAll = async () => {
+    setBusy("all");
+    setError(null);
+    try {
+      const library = await loadAnswers();
+      const st = useStore.getState();
+      const parts = auditParts({ byVisit: st.byVisit, findings: st.findings, hazards: st.hazards }, library);
+      const n = parts.length;
+      downloadWorkbook(allAuditsWorkbook(parts), `${entityCode}_all-audits_compliance-and-notes_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      setNote(`${n} audit${n === 1 ? "" : "s"} exported. Only audits this device holds are included.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The export could not be built.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const captured = Object.values(responses).filter((r) => r.captured).length;
 
   return (
@@ -669,6 +690,26 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
 
         {tab === "download" && (
           <>
+        <div
+          className="mb-[7px] flex flex-wrap items-start gap-3 rounded-[11px] border p-3"
+          style={{ borderColor: "var(--acc)", background: "var(--sunken)" }}
+        >
+          <div className="min-w-[180px] flex-1">
+            <b className="block font-display text-[12.5px] font-semibold">All audits — compliance &amp; notes</b>
+            <span className="mt-[3px] block text-[11.5px] leading-[1.5]" style={{ color: "var(--ink-2)" }}>
+              One workbook for every audit on this device. Start at <i>Compliance &amp; notes</i>: every
+              verdict (desk, field, evidence, site inspection, combined) and every note beside it, one
+              row per check-point per audit. <i>Compliant notes</i> holds the notes written on checks that
+              are fine. A blank verdict means not captured, never compliant.
+            </span>
+          </div>
+          <div className="flex shrink-0 gap-[6px]">
+            <Btn disabled={busy !== null} onClick={downloadAll}>
+              <IconDownload width={13} height={13} />
+              {busy === "all" ? "Building…" : "Excel"}
+            </Btn>
+          </div>
+        </div>
         <div className="flex flex-col gap-[7px]">
           {OPTIONS.map((o) => (
             <div
